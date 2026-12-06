@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LinkedWallets } from "./linked-wallets";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Mark } from "./nav";
 
@@ -68,6 +69,7 @@ export function SignedIn({ handle, email, next, busy, onSignOut }: {
         <b aria-hidden>{handle.slice(0, 1)}</b>
         <span>@{handle}{email && <small>{email}</small>}</span>
       </div>
+      <LinkedWallets />
       <Link href={next} className="auth-primary">Continue</Link>
       <button type="button" disabled={busy} className="auth-secondary auth-switch" onClick={onSignOut}>Sign out</button>
     </>
