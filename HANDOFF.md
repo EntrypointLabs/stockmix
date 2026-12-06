@@ -138,7 +138,14 @@ connected wallet holds shares and the basket is locked:
 Code: `src/lib/vault-access.ts`, the wallet functions in `desk-db.ts`, `walletCommand` in `api/desk/route.ts`.
 Chain reads and signature checks run before the database write, never inside it. Limits: only a current balance
 counts (someone who already redeemed and never linked isn't recognised; there's no event scan); access, like a
-sold order, stays after unlinking or redeeming; there is no UI to unlink yet (the `wallet-unlink` action exists).
+sold order, stays after unlinking or redeeming.
+
+**Unlinking** (`/account`, "Linked wallets", `src/components/linked-wallets.tsx`): deletes the `wallets` row only.
+A link just records that this account controls the address; nothing on-chain changes, shares stay in the wallet,
+and baskets already unlocked stay unlocked (`vault_access` is kept). Reasons to unlink: a wrong or compromised
+wallet, or moving it to another Mandate account (one account per wallet). The confirm step warns creators: a
+vault published from that wallet stops unlocking their basket for buyers until it is linked again, because
+`indexPublishers` only trusts linked wallets. Screenshots: `screenshots/account-wallets-*.png`.
 
 **On-chain fee gap.** `MandateVault.feeBps` is immutable, capped at 1% a year (`MAX_FEE_BPS = 100`) and streamed
 on assets held. The app's fee is per purchase, up to 5%, and editable. `vaultRules()` (`src/lib/chain.ts`) clamps
