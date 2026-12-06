@@ -15,8 +15,20 @@ import type { Index } from "./index-model";
  * and the app keeps using the simulated ledger.
  */
 
-type Deployment = { factory: Address | null; usdc: Address | null; stocks: Record<string, Address> };
+type Deployment = { factory: Address | null; usdc: Address | null; publisher?: Address | null; stocks: Record<string, Address> };
 const config = deployment as unknown as Deployment;
+
+/** Factories deployed since the permit change record their `publisher`; older ones take `create` without a permit. */
+export const factoryNeedsPermit = Boolean(config.publisher);
+
+/** `create` as the pre-permit factory still on Base Sepolia declares it, until deploy.mjs is run again. */
+const legacyCreateAbi = [{
+  type: "function", name: "create", stateMutability: "nonpayable",
+  inputs: mandateFactoryAbi.find((item) => item.type === "function" && item.name === "create")!.inputs.slice(0, 6),
+  outputs: [{ name: "vault", type: "address", internalType: "contract MandateVault" }],
+}] as const;
+
+export type PublishPermit = { deadline: string; signature: `0x${string}` };
 
 export const chain = baseSepolia;
 export const onchainReady = Boolean(config.factory && config.usdc);
@@ -168,15 +180,26 @@ export function vaultRules(index: Index, stocks: Record<string, Address> = confi
   };
 }
 
-/** Deploys a vault for this index through the factory. The connected wallet becomes its creator. */
-export async function publishOnchain(wallet: WalletClient, index: Index) {
+/**
+ * Deploys a vault for this index through the factory. The connected wallet becomes its creator. `permit` is the
+ * server's signature allowing this wallet to publish this index ID (required by permit-checking factories).
+ */
+export async function publishOnchain(wallet: WalletClient, index: Index, permit: PublishPermit | null) {
   const missing = missingTokens(index);
   if (missing.length) throw new ChainError(`No test token yet for ${missing.join(", ")}.`);
   const { tokens, targetBps, rules } = vaultRules(index);
   const symbol = index.name.replace(/[^A-Za-z]/g, "").slice(0, 6).toUpperCase() || "MDX";
+  const args = [index.id, `Mandate: ${index.name}`, symbol, tokens, targetBps, rules] as const;
+  if (!factoryNeedsPermit) {
+    await confirm(await wallet.writeContract({
+      account: wallet.account!, chain, address: config.factory!, abi: legacyCreateAbi, functionName: "create", args,
+    }));
+    return;
+  }
+  if (!permit) throw new ChainError("Mandate couldn’t authorise this publication. Try again.");
   await confirm(await wallet.writeContract({
     account: wallet.account!, chain, address: config.factory!, abi: mandateFactoryAbi, functionName: "create",
-    args: [index.id, `Mandate: ${index.name}`, symbol, tokens, targetBps, rules],
+    args: [...args, { deadline: BigInt(permit.deadline), signature: permit.signature }],
   }));
 }
 
@@ -185,6 +208,8 @@ export function describeError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   if (/user rejected|denied/i.test(message)) return "You cancelled the request in your wallet.";
   if (/NeedsCreatorApproval/.test(message)) return "This trim needs the creator’s approval.";
+  if (/InvalidPermit|PermitExpired/.test(message)) return "Mandate’s permission to publish expired or didn’t match. Try again.";
+  if (/AlreadyPublished/.test(message)) return "A vault already exists for this index.";
   if (/NothingToTrim/.test(message)) return "Every holding is within its cap. Nothing to trim.";
   if (/TooFewShares|slippage/i.test(message)) return "The price moved. Try again.";
   if (/insufficient funds/i.test(message)) return "Your wallet needs a little Base Sepolia ETH for gas.";

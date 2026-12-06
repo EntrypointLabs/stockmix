@@ -485,14 +485,17 @@ export function linkWallet(user: UserRow, address: string, message: string, unlo
   });
 }
 
-/** Wallets that may have published `indexId`'s vault: those linked to its owner. Null if the index doesn't exist. */
-export function indexPublishers(indexId: string) {
+/**
+ * Wallets that may have published `indexId`'s vault: those linked to its owner. `owned` says whether `accountId`
+ * owns it. Null if the index doesn't exist.
+ */
+export function indexPublishers(indexId: string, accountId?: string) {
   const index = db().prepare("SELECT owner_id FROM indexes WHERE id = ?").get(indexId);
   if (!index) return null;
-  if (index.owner_id == null) return { sample: true, wallets: [] as `0x${string}`[] };
+  if (index.owner_id == null) return { sample: true, owned: false, wallets: [] as `0x${string}`[] };
   const wallets = db().prepare("SELECT address FROM wallets WHERE account_id = ?").all(String(index.owner_id))
     .map((row) => String(row.address) as `0x${string}`);
-  return { sample: false, wallets };
+  return { sample: false, owned: accountId === String(index.owner_id), wallets };
 }
 
 export function grantVaultAccess(user: UserRow, indexIds: string[], now = Date.now()) {

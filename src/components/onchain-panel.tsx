@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Address, WalletClient } from "viem";
 import {
-  ChainError, buy, connectWallet, describeError, explorer, faucet, hasWallet, missingTokens, onchainReady, publishOnchain,
+  ChainError, buy, connectWallet, factoryNeedsPermit, type PublishPermit, describeError, explorer, faucet, hasWallet, missingTokens, onchainReady, publishOnchain,
   readVault, rebalance, redeem, vaultFor, type VaultState,
 } from "@/lib/chain";
 import { usd } from "@/lib/format";
@@ -97,8 +97,12 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   /** Buyers' shares only count once the vault's creator wallet is linked to the index's owner, so link it first. */
   async function publish(client: WalletClient) {
     const [address] = await client.getAddresses();
-    if (address && !linked.includes(address.toLowerCase() as Address)) await guard(() => linkWallet(client, address));
-    await publishOnchain(client, index);
+    if (!address) throw new ChainError("No wallet account was shared.");
+    if (!linked.includes(address.toLowerCase() as Address)) await guard(() => linkWallet(client, address));
+    const permit = factoryNeedsPermit
+      ? (await guard(() => transact<{ permit?: PublishPermit }>({ action: "vault-permit", indexId: index.id, address: address.toLowerCase() }))).permit ?? null
+      : null;
+    await publishOnchain(client, index, permit);
   }
 
   async function guard<T>(action: () => Promise<T>) {

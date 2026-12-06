@@ -6,7 +6,7 @@ import { deployAll } from "../scripts/deploy-core.mjs";
 import { seedIndexes } from "../../src/lib/seeds";
 import snapshot from "../../src/lib/stocks.snapshot.json";
 import { PROFILES } from "../../src/lib/universe";
-import { Chain, type Contract } from "./evm";
+import { Chain, account, deployAdapter, permitFor, publisherAccount } from "./evm";
 
 describe("testnet deployment", () => {
   it("matches the app's sample index", () => {
@@ -29,11 +29,8 @@ describe("testnet deployment", () => {
 
   it("deploys a working vault that a user can buy into and redeem", async () => {
     const chain = await Chain.create();
-    const adapter = {
-      deploy: (name: string, args: unknown[]) => chain.deploy(name, args),
-      send: (contract: Contract, fn: string, args: unknown[]) => contract.send(fn, args),
-    };
-    const out = await deployAll(adapter, sample, universe) as { usdc: Address; factory: Address };
+    const adapter = deployAdapter(chain);
+    const out = await deployAll(adapter, sample, universe, publisherAccount.address) as { usdc: Address; factory: Address };
     const factory = chain.at("MandateFactory", out.factory);
     const vault = chain.at("MandateVault", await factory.read("vaultOf", [keccak256(toHex(sample.id))]));
     const usdc = chain.at("MockUSDC", out.usdc);
@@ -52,17 +49,15 @@ describe("publishing app indexes on-chain", () => {
   it("turns every sample index's rules into a vault the constructor accepts", async () => {
     const { vaultRules } = await import("../../src/lib/chain");
     const chain = await Chain.create();
-    const adapter = {
-      deploy: (name: string, args: unknown[]) => chain.deploy(name, args),
-      send: (contract: Contract, fn: string, args: unknown[]) => contract.send(fn, args),
-    };
-    const out = await deployAll(adapter, sample, universe) as unknown as { factory: Address; stocks: Record<string, Address> };
+    const adapter = deployAdapter(chain);
+    const out = await deployAll(adapter, sample, universe, publisherAccount.address) as unknown as { factory: Address; stocks: Record<string, Address> };
     const factory = chain.at("MandateFactory", out.factory);
     let published = 0;
     for (const index of seedIndexes()) {
       if (index.positions.some((p) => !out.stocks[p.symbol])) continue;
       const { tokens, targetBps, rules } = vaultRules(index, out.stocks);
-      await factory.send("create", [`app-${index.id}`, index.name, "MDX", tokens, targetBps, rules]);
+      const id = `app-${index.id}`;
+      await factory.send("create", [id, index.name, "MDX", tokens, targetBps, rules, await permitFor(factory, id, account("deployer"))]);
       published++;
     }
     expect(published).toBeGreaterThan(1);

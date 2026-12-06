@@ -86,12 +86,13 @@ describe("vault share checks", () => {
 
   it("trusts only wallets linked to the index's owner as publishers", () => {
     expect(indexPublishers("no-such-index")).toBeNull();
-    expect(indexPublishers("robots-at-work")).toEqual({ sample: true, wallets: [] });
-    expect(indexPublishers(gated.id)).toEqual({ sample: false, wallets: [] });
+    expect(indexPublishers("robots-at-work")).toEqual({ sample: true, owned: false, wallets: [] });
+    expect(indexPublishers(gated.id)).toEqual({ sample: false, owned: false, wallets: [] });
+    expect(indexPublishers(gated.id, creator.id)?.owned).toBe(true);
     const wallet = "0x00000000000000000000000000000000000000f5";
     saveWalletChallenge(creator, wallet, "pub", Date.now() + WALLET_CHALLENGE_MS);
     linkWallet(creator, wallet, "pub", []);
-    expect(indexPublishers(gated.id)).toEqual({ sample: false, wallets: [wallet] });
+    expect(indexPublishers(gated.id)).toEqual({ sample: false, owned: false, wallets: [wallet] });
   });
 });
 

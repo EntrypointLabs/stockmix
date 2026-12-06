@@ -3,10 +3,19 @@
 //
 //   chain.deploy(name, args) -> { address }
 //   chain.send(contract, functionName, args)
+//   chain.read(contract, functionName, args) -> result
+//   chain.account                       the address sending transactions (becomes the sample vault's creator)
+//   chain.signDigest(hash) -> signature  signed with the publisher key, which the factory trusts for permits
 import { parseUnits } from "viem";
 
-/** `universe`: every stock an index may hold, [{ symbol, price }]. `sample`: the vault to publish first. */
-export async function deployAll(chain, sample, universe) {
+/** The sample's permit never expires: it is used once, in this script. */
+const FOREVER = 2n ** 64n;
+
+/**
+ * `universe`: every stock an index may hold, [{ symbol, price }]. `sample`: the vault to publish first.
+ * `publisher`: the address whose signatures the factory accepts as publish permits (Mandate's server key).
+ */
+export async function deployAll(chain, sample, universe, publisher) {
   const usdc = await chain.deploy("MockUSDC", []);
   const oracle = await chain.deploy("MockOracle", []);
   const swap = await chain.deploy("MockSwap", [usdc.address, oracle.address]);
@@ -22,11 +31,13 @@ export async function deployAll(chain, sample, universe) {
     universe.map(({ symbol }) => stocks[symbol]), universe.map(({ price }) => parseUnits(String(price), 18)),
   ]);
 
-  const factory = await chain.deploy("MandateFactory", [usdc.address, oracle.address, swap.address]);
+  const factory = await chain.deploy("MandateFactory", [usdc.address, oracle.address, swap.address, publisher]);
+  const digest = await chain.read(factory, "publishDigest", [sample.id, chain.account, FOREVER]);
   await chain.send(factory, "create", [
     sample.id, `Mandate: ${sample.name}`, sample.symbol,
     sample.holdings.map((h) => stocks[h.symbol]), sample.holdings.map((h) => h.targetBps), sample.rules,
+    { deadline: FOREVER, signature: await chain.signDigest(digest) },
   ]);
 
-  return { usdc: usdc.address, oracle: oracle.address, swap: swap.address, factory: factory.address, stocks };
+  return { usdc: usdc.address, oracle: oracle.address, swap: swap.address, factory: factory.address, publisher, stocks };
 }

@@ -5,6 +5,7 @@ import { createBlock } from "@ethereumjs/block";
 import { Common, Hardfork, Mainnet } from "@ethereumjs/common";
 import { createAddressFromString } from "@ethereumjs/util";
 import { createVM, type VM } from "@ethereumjs/vm";
+import { privateKeyToAccount } from "viem/accounts";
 import {
   BaseError, bytesToHex, getAddress, decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData,
   hexToBytes, keccak256, toHex, type Abi, type Address, type Hex,
@@ -83,4 +84,23 @@ export class Contract {
   constructor(public chain: Chain, public address: Address, public abi: Abi) {}
   read(fn: string, args: unknown[] = []) { return this.chain.read(this, fn, args) as Promise<any>; } // eslint-disable-line @typescript-eslint/no-explicit-any
   send(fn: string, args: unknown[] = [], from?: Address) { return this.chain.send(this, fn, args, from) as Promise<any>; } // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+/** Mandate's publish-permit key in tests, and permits signed with it for `MandateFactory.create`. */
+export const publisherAccount = privateKeyToAccount(keccak256(toHex("publisher")));
+
+export async function permitFor(factory: Contract, indexId: string, creator: Address, deadline = 2n ** 64n, signer = publisherAccount) {
+  const digest = await factory.read("publishDigest", [indexId, creator, deadline]) as Hex;
+  return { deadline, signature: await signer.sign({ hash: digest }) };
+}
+
+/** The adapter contracts/scripts/deploy-core.mjs expects, signing permits with `publisherAccount`. */
+export function deployAdapter(chain: Chain) {
+  return {
+    account: account("deployer"),
+    deploy: (name: string, args: unknown[]) => chain.deploy(name, args),
+    send: (contract: Contract, fn: string, args: unknown[]) => contract.send(fn, args),
+    read: (contract: Contract, fn: string, args: unknown[]) => contract.read(fn, args),
+    signDigest: (hash: Hex) => publisherAccount.sign({ hash }),
+  };
 }

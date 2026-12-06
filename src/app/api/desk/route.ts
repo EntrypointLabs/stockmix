@@ -4,6 +4,7 @@ import { DeskError, endSession, getAccount, grantVaultAccess, indexPublishers, i
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
+import { signPublishPermit } from "@/lib/publish-permit";
 import { checkVaultShares, SAMPLE_PUBLISHER, verifyWalletSignature, WALLET_CHALLENGE_MS, walletChallenge } from "@/lib/vault-access";
 
 const SESSION = "mandate_session";
@@ -28,6 +29,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("wallet-link"), address: walletAddress, signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000), indexId: indexes.optional() }),
   z.object({ action: z.literal("wallet-unlink"), address: walletAddress }),
   z.object({ action: z.literal("vault-access"), indexId: indexes }),
+  z.object({ action: z.literal("vault-permit"), indexId: indexes, address: walletAddress }),
 ]);
 
 const json = (value: unknown, status = 200) => NextResponse.json(value, {
@@ -89,7 +91,8 @@ export async function POST(request: NextRequest) {
     }
 
     const stocks = await getStocks();
-    if (command.action === "wallet-challenge" || command.action === "wallet-link" || command.action === "vault-access") {
+    if (command.action === "wallet-challenge" || command.action === "wallet-link" || command.action === "vault-access" ||
+      command.action === "vault-permit") {
       return json(await walletCommand(request, command, oldToken, stocks));
     }
     const result = await syncedWrite(() => {
@@ -129,7 +132,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" }>;
+type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" }>;
 
 /**
  * Linking a wallet and unlocking baskets through vault shares. Signature checks and chain reads are awaited
@@ -158,6 +161,16 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
       linkWallet(user, command.address, message, unlocked, now);
       return { desk: readDesk(user, stocks), unlocked: unlocked.length > 0, check };
     });
+  }
+  if (command.action === "vault-permit") {
+    // Only the owner may publish their index on-chain, and only from a wallet linked to their account, so the
+    // vault's creator is always a wallet the owner proved they control.
+    const publishers = await syncedRead(() => indexPublishers(command.indexId, user.id));
+    if (!publishers?.owned) throw new DeskError("Only the creator can publish this index on-chain.", 403);
+    if (!publishers.wallets.includes(command.address)) throw new DeskError("Link this wallet to your account first.", 409);
+    const permit = await signPublishPermit(command.indexId, command.address);
+    if (!permit) throw new DeskError("On-chain publishing isn’t set up on this server.", 503);
+    return { permit };
   }
   const wallets = await syncedRead(() => linkedWallets(user));
   if (!wallets.length) throw new DeskError("Link a wallet first.", 409);
