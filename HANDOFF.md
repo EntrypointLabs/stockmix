@@ -22,7 +22,7 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Landing | Our own code (`src/components/landing.tsx`, `src/app/landing.css`) |
 | Creator fees | Any fee from 0% to 5% per purchase, editable in Creator Studio (cuts at once, rises after 7 days' notice) |
 | Gated baskets | Full holdings only for the creator, holders and past buyers; redacted on the server |
-| Tests | 82, Vitest: engine, fees, gating, wallet linking, Blob sync, vault, deploy |
+| Tests | 87, Vitest: engine, fees, gating, wallet linking, Blob sync, vault, deploy |
 
 ## To do by hand
 
@@ -123,8 +123,18 @@ connected wallet holds shares and the basket is locked:
    could deploy a vault under a gated index's ID and buy shares in it. A vault only counts when its `creator()` is
    a wallet linked to the index owner's account (`indexPublishers`), or the deployer in `84532.json` for sample
    indexes. Publishing from the on-chain panel links the publishing wallet first; a creator whose vault predates
-   this sees "Link this wallet". A squatted ID still blocks the real creator from publishing on-chain (a
-   contract issue: the factory would need a signature from Mandate to bind IDs).
+   this sees "Link this wallet".
+5. **Index IDs can't be squatted (publish permits).** `MandateFactory.create` now needs an EIP-712 permit
+   signed by the factory's `publisher` for (indexId, `msg.sender`, deadline). The server signs one
+   (`vault-permit` action, `src/lib/publish-permit.ts`, 15-minute deadline) only for the index's owner and only
+   for a wallet linked to their account. A forged, expired or other wallet's permit reverts `InvalidPermit` /
+   `PermitExpired`; the permit names the sender, so one seen in the mempool is useless to anyone else.
+   **Not live yet:** the factory on Base Sepolia predates this. Until `deploy.mjs` is re-run (it writes
+   `publisher` into `84532.json`), the app calls the old `create` without a permit and the check in step 4 is
+   what protects gated baskets. To switch over: run `PRIVATE_KEY=0x... node contracts/scripts/deploy.mjs`
+   (optionally `PUBLISHER_KEY=0x...`, defaulting to the deploy key), commit the new `84532.json`, and set
+   `MANDATE_PUBLISHER_KEY` on Vercel to the publisher key. Redeploying starts a fresh factory: vaults on the old
+   one are no longer shown.
 Code: `src/lib/vault-access.ts`, the wallet functions in `desk-db.ts`, `walletCommand` in `api/desk/route.ts`.
 Chain reads and signature checks run before the database write, never inside it. Limits: only a current balance
 counts (someone who already redeemed and never linked isn't recognised; there's no event scan); access, like a
@@ -177,6 +187,7 @@ volume instead (single Node host). Environment variables, all optional:
 | `MANDATE_ALLOW_DEMO_ACCOUNTS=1` | Keep password accounts alongside Privy |
 | `NEXT_PUBLIC_MANDATE_CONTACT` | Contact on Terms and Privacy |
 | `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | RPC for on-chain reads (defaults to the public one) |
+| `MANDATE_PUBLISHER_KEY` | Signs publish permits for the vault factory; must be the key whose address is `publisher` in `84532.json` |
 
 Next.js is version 16 with Cache Components. Read `node_modules/next/dist/docs/` before changing routing
 or data fetching. Things that already caught us out:

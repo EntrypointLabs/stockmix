@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { parseUnits, type Address } from "viem";
-import { Chain, Reverted, account, artifact, type Contract } from "./evm";
+import { Chain, Reverted, account, artifact, permitFor, publisherAccount, type Contract } from "./evm";
 
 const deployer = account("deployer");
 const creator = account("creator");
@@ -39,7 +39,7 @@ async function setPrice(i: number, factor: number) {
 }
 
 async function createVault(id: string, rules: Rules = RULES, basket = BASKET, from = creator) {
-  await factory.send("create", [id, `Mandate ${id}`, "MDX", basket.map((_, i) => stocks[i].address), basket.map((b) => b.bps), rules], from);
+  await factory.send("create", [id, `Mandate ${id}`, "MDX", basket.map((_, i) => stocks[i].address), basket.map((b) => b.bps), rules, await permitFor(factory, id, from)], from);
   return chain.at("MandateVault", await factory.read("vaultOf", [await keyOf(id)]) as Address);
 }
 
@@ -75,7 +75,7 @@ beforeEach(async () => {
     await oracle.send("setPrice", [token.address, e18(price)]);
     stocks.push(token);
   }
-  factory = await chain.deploy("MandateFactory", [usdc.address, oracle.address, swap.address]);
+  factory = await chain.deploy("MandateFactory", [usdc.address, oracle.address, swap.address, publisherAccount.address]);
   vault = await createVault("robots-at-work");
 });
 
@@ -287,7 +287,58 @@ describe("locked rules", () => {
   });
 
   it("rejects a duplicate stock", async () => {
-    await expectRevert(factory.send("create", ["dup", "Dup", "D", [stocks[0].address, stocks[0].address], [1000, 1000], RULES], creator), "InvalidRules");
+    await expectRevert(factory.send("create", ["dup", "Dup", "D", [stocks[0].address, stocks[0].address], [1000, 1000], RULES, await permitFor(factory, "dup", creator)], creator), "InvalidRules");
+  });
+
+  describe("publish permits", () => {
+    const args = (id: string) => [id, `Mandate ${id}`, "MDX", BASKET.map((_, i) => stocks[i].address), BASKET.map((b) => b.bps), RULES];
+
+    it("refuses to publish an index ID without Mandate's permit, so nobody can squat it", async () => {
+      const { privateKeyToAccount, generatePrivateKey } = await import("viem/accounts");
+      const forged = await permitFor(factory, "gated", bob, 2n ** 64n, privateKeyToAccount(generatePrivateKey()));
+      await expectRevert(factory.send("create", [...args("gated"), forged], bob), "InvalidPermit");
+      await expectRevert(factory.send("create", [...args("gated"), { deadline: 2n ** 64n, signature: "0x" }], bob), "InvalidPermit");
+      expect(await factory.read("vaultOf", [await keyOf("gated")])).toBe("0x0000000000000000000000000000000000000000");
+    });
+
+    it("binds the permit to the wallet and the index ID it was signed for", async () => {
+      const forCreator = await permitFor(factory, "gated", creator);
+      await expectRevert(factory.send("create", [...args("gated"), forCreator], bob), "InvalidPermit");
+      await expectRevert(factory.send("create", [...args("other-id"), forCreator], creator), "InvalidPermit");
+      await factory.send("create", [...args("gated"), forCreator], creator);
+      expect(await chain.at("MandateVault", await factory.read("vaultOf", [await keyOf("gated")])).read("creator")).toBe(creator);
+    });
+
+    it("refuses an expired permit", async () => {
+      const permit = await permitFor(factory, "late", creator, BigInt(chain.time + 60));
+      chain.warp(61);
+      await expectRevert(factory.send("create", [...args("late"), permit], creator), "PermitExpired");
+    });
+
+    it("accepts a permit signed by the web server's helper", async () => {
+      const { signPublishPermit, publishTypedData } = await import("../../src/lib/publish-permit");
+      const { recoverTypedDataAddress } = await import("viem");
+      const { keccak256, toHex } = await import("viem");
+      const key = keccak256(toHex("publisher")); // publisherAccount's key, as derived in evm.ts
+      const now = chain.time * 1000;
+      const permit = (await signPublishPermit("gated", creator, now, key))!;
+      expect(await signPublishPermit("gated", creator, now, "")).toBeNull();
+      // The helper signs for the deployed factory on Base Sepolia; check the signer, then the same key on this chain.
+      const { factory: deployed } = (await import("../deployments/84532.json")).default as { factory: Address };
+      expect(await recoverTypedDataAddress({
+        ...publishTypedData({ factory: deployed, chainId: 84532, indexId: "gated", creator, deadline: BigInt(permit.deadline) }),
+        signature: permit.signature,
+      })).toBe(publisherAccount.address);
+      await factory.send("create", [...args("gated"), await permitFor(factory, "gated", creator, BigInt(permit.deadline))], creator);
+    });
+
+    it("matches the typed data the web server signs", async () => {
+      const { hashTypedData } = await import("viem");
+      const { publishTypedData } = await import("../../src/lib/publish-permit");
+      const typed = publishTypedData({ factory: factory.address, chainId: 1, indexId: "gated", creator, deadline: 123n });
+      expect(hashTypedData(typed)).toBe(await factory.read("publishDigest", ["gated", creator, 123n]));
+      expect(await factory.read("publisher")).toBe(publisherAccount.address);
+    });
   });
 
   it("publishes each index id once", async () => {
