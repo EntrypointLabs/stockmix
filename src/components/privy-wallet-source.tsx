@@ -19,6 +19,10 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
   const wallet = wallets.find((item) => item.walletClientType === "privy");
   const latest = useRef<ConnectedWallet | undefined>(wallet);
   useEffect(() => { latest.current = wallet; }, [wallet]);
+  // Privy hands back a new createWallet on every render. Keep it in a ref so the report below runs only when the
+  // wallet itself changes; otherwise each report re-renders the page and reports again, without end.
+  const create = useRef(createWallet);
+  useEffect(() => { create.current = createWallet; }, [createWallet]);
 
   const signedIn = ready && walletsReady && authenticated;
   const address = (wallet?.address ?? null) as Address | null;
@@ -26,7 +30,7 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
     report({
       signedIn, address,
       async connect() {
-        if (!latest.current) await createWallet();
+        if (!latest.current) await create.current();
         // The new wallet reaches `useWallets` on a later render.
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
         const current = latest.current;
@@ -35,6 +39,6 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
         return { provider: await current.getEthereumProvider() as EIP1193Provider, address: current.address as Address };
       },
     });
-  }, [report, signedIn, address, createWallet]);
+  }, [report, signedIn, address]);
   return null;
 }

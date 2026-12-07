@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import type { Address, EIP1193Provider } from "viem";
 
 /** The wallet Privy keeps for a signed-in user: no extension, no seed phrase, no pop-ups. */
@@ -21,5 +21,8 @@ export const useEmbeddedWallet = () => useContext(Context);
 
 export function EmbeddedWalletProvider({ appId, children }: { appId: string; children: ReactNode }) {
   const [wallet, setWallet] = useState<EmbeddedWallet | null>(null);
-  return <Context.Provider value={appId ? wallet : undefined}>{children}{appId && <Source appId={appId} report={setWallet} />}</Context.Provider>;
+  // Ignore reports that change nothing, so a noisy source can never loop the page.
+  const report = useCallback((next: EmbeddedWallet) => setWallet((current) =>
+    current && current.signedIn === next.signedIn && current.address === next.address ? current : next), []);
+  return <Context.Provider value={appId ? wallet : undefined}>{children}{appId && <Source appId={appId} report={report} />}</Context.Provider>;
 }
