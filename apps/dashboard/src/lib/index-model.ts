@@ -36,6 +36,16 @@ export type LockedView = {
   pendingTrim: boolean;
 };
 
+/** The coin a creator launched for their index on BaseStonk (Base mainnet). */
+export type IndexCoin = {
+  address: `0x${string}`;
+  symbol: string;
+  name: string;
+  /** The wallet that launched it and earns its creator fees. */
+  creator: `0x${string}`;
+  launchedAt: number;
+};
+
 export type Index = {
   id: string;
   name: string;
@@ -66,6 +76,8 @@ export type Index = {
   feeChange?: FeeChange | null;
   /** Set when this index was started from another one. */
   remixOf?: RemixSource;
+  /** The index's coin, once the creator has launched one. */
+  coin?: IndexCoin;
   /** Present only on a redacted copy: the basket is hidden from this reader. */
   locked?: LockedView;
 };

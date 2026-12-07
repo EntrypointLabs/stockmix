@@ -11,8 +11,8 @@ export type EmbeddedWallet = {
   /** True when this browser holds a Privy session, so the wallet can be opened (or created). */
   signedIn: boolean;
   address: Address | null;
-  /** Opens the wallet on Base Sepolia, creating it first if the user doesn't have one yet. */
-  connect: () => Promise<{ provider: EIP1193Provider; address: Address }>;
+  /** Opens the wallet on `chainId` (Base Sepolia unless told otherwise), creating it first if the user doesn't have one yet. */
+  connect: (chainId?: number) => Promise<{ provider: EIP1193Provider; address: Address }>;
   /** Ends the Privy session, so signing out of Stockmix doesn't sign straight back in. */
   logout: () => Promise<void>;
   /** Opens Privy's Add funds sheet (card, exchange or transfer) to send `asset` to this wallet on `chain` (CAIP-2). */

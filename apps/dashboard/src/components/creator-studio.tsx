@@ -10,6 +10,7 @@ import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { Spark } from "./chart";
+import { CoinButton, CoinLauncher } from "./coin-launcher";
 import { DashboardSkeleton } from "./skeletons";
 import { BUY_BUTTON, Delta, EmptyIcons, EmptyState, IndexMark, Info, PRIMARY_PILL, Toggle } from "./ui";
 
@@ -19,7 +20,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
   const { ready, account, creator, indexes, error } = useStore();
   const market = useMarket(stocks);
   const [metric, setMetric] = useState<"fees" | "volume">("fees");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ id: string; panel: "settings" | "coin" } | null>(null);
   // Read the clock on the client only; prerendering cannot use the current time.
   const today = useSyncExternalStore(noop, currentDay, () => 0);
   if (error) return <p role="alert" className="pt-10 text-down">{error}</p>;
@@ -35,6 +36,9 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
       </div>
     </section>
   );
+
+  const shown = (id: string, panel: "settings" | "coin") => open?.id === id && open.panel === panel;
+  const toggle = (id: string, panel: "settings" | "coin") => setOpen(shown(id, panel) ? null : { id, panel });
 
   const rows = creator.flatMap((item) => {
     const index = indexes.find((candidate) => candidate.id === item.indexId);
@@ -111,13 +115,13 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                 action={<Link href="/create" className={PRIMARY_PILL}>Build an index</Link>} />
             ) : (
               <>
-                <div className="hidden grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_110px] gap-3 px-5 pb-2 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink-3 md:grid">
+                <div className="hidden grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_140px] 2xl:grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_196px] gap-3 px-5 pb-2 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink-3 md:grid">
                   <span>Index</span><span className="text-right">Price</span><span className="text-right">30D</span><span className="text-right">Assets</span><span className="text-right">Holders</span><span className="text-right">Fees</span><span />
                 </div>
                 <ul className="divide-y divide-line">
                   {rows.map(({ item, index, nav, d30, series, weights, assets: indexAssets }) => (
                     <li key={index.id}>
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 md:grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_110px]">
+                      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-3 px-5 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_140px] 2xl:grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_196px]">
                         <div className="flex min-w-0 items-center gap-3">
                           <IndexMark weights={weights} hue={index.hue} size={30} />
                           <div className="min-w-0">
@@ -133,15 +137,17 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                         <span className="num hidden text-right text-[14px] md:block">{compactUsd(indexAssets)}</span>
                         <span className="num hidden text-right text-[14px] md:block">{item.holders.length}</span>
                         <span className="num hidden text-right text-[14px] font-semibold text-up md:block">{usd(item.earnings)}</span>
-                        <div className="flex items-center justify-end gap-2">
-                          <Spark values={series.slice(-30)} className="hidden h-6 w-12 xl:block" />
-                          <button type="button" aria-expanded={open === index.id} onClick={() => setOpen(open === index.id ? null : index.id)}
+                        <div className="flex items-center gap-2 pl-[42px] sm:justify-end sm:pl-0">
+                          <Spark values={series.slice(-30)} className="hidden h-6 w-12 2xl:block" />
+                          <CoinButton index={index} open={shown(index.id, "coin")} onToggle={() => toggle(index.id, "coin")} />
+                          <button type="button" aria-expanded={shown(index.id, "settings")} onClick={() => toggle(index.id, "settings")}
                             className="rounded-full border border-line px-3 py-1.5 text-[12.5px] font-semibold transition-colors hover:bg-tray">
-                            {open === index.id ? "Close" : "Manage"}
+                            {shown(index.id, "settings") ? "Close" : "Manage"}
                           </button>
                         </div>
                       </div>
-                      {open === index.id && <div className="px-5 pb-5"><IndexSettings index={index} /></div>}
+                      {shown(index.id, "settings") && <div className="px-5 pb-5"><IndexSettings index={index} /></div>}
+                      {shown(index.id, "coin") && <div className="px-5 pb-5"><CoinLauncher index={index} stocks={stocks} /></div>}
                     </li>
                   ))}
                 </ul>
