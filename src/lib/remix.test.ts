@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => { process.env.MANDATE_DEMO_DB = ":memory:"; });
 
-import { getAccount, publication, publishIndex, readDesk, recordUnlock, saveUnlockQuote, signIn, unlockQuote } from "./desk-db";
+import { getAccount, publication, publishIndex, readDesk, recordUnlock, saveUnlockQuote, signIn, unlockQuotes } from "./desk-db";
 import type { Index } from "./index-model";
 import { REMIX_UNLOCK_CENTS } from "./remix";
 import snapshot from "./stocks.snapshot.json";
@@ -71,14 +71,22 @@ describe("remixing a gated index", () => {
     expect(publicCopy.remixOf?.id).toBe(source.id);
   });
 
-  it("keeps the quoted recipient per account and index until the unlock is recorded", () => {
+  it("keeps every recipient quoted to an account for an index until the unlock is recorded", () => {
     const other = publish(author, "Fourth Basket");
-    const payee = `0x${"2".repeat(40)}` as const;
-    saveUnlockQuote(remixer, other.id, { payee, toCreator: true });
-    expect(unlockQuote(remixer, other.id)).toEqual({ payee, toCreator: true });
-    expect(unlockQuote(author, other.id)).toBeNull();
+    const first = `0x${"2".repeat(40)}` as const;
+    const second = `0x${"3".repeat(40)}` as const;
+    saveUnlockQuote(remixer, other.id, { payee: first, toCreator: false });
+    saveUnlockQuote(remixer, other.id, { payee: second, toCreator: true });
+    expect(unlockQuotes(remixer, other.id)).toEqual([{ payee: first, toCreator: false }, { payee: second, toCreator: true }]);
+    expect(unlockQuotes(author, other.id)).toEqual([]);
     recordUnlock(remixer, other.id, { tx: tx(5), toCreator: true });
-    expect(unlockQuote(remixer, other.id)).toBeNull();
+    expect(unlockQuotes(remixer, other.id)).toEqual([]);
+  });
+
+  it("records a payment for a basket the account can already see", () => {
+    const own = publish(remixer, "Own Basket");
+    recordUnlock(remixer, own.id, { tx: tx(6), toCreator: false });
+    expect(() => recordUnlock(author, source.id, { tx: tx(6), toCreator: true })).toThrow(/already unlocked/);
   });
 
   it("unlocks a Mandate sample", () => {

@@ -100,7 +100,7 @@ function db() {
     CREATE INDEX IF NOT EXISTS basket_unlocks_by_index ON basket_unlocks(index_id);
     CREATE TABLE IF NOT EXISTS unlock_quotes (
       account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
-      payee TEXT NOT NULL, to_creator INTEGER NOT NULL, PRIMARY KEY(account_id, index_id)
+      payee TEXT NOT NULL, to_creator INTEGER NOT NULL, PRIMARY KEY(account_id, index_id, payee)
     );
     CREATE INDEX IF NOT EXISTS wallets_by_account ON wallets(account_id);
     CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
@@ -386,32 +386,33 @@ export function publishIndex(user: UserRow, input: z.infer<typeof publication>, 
 type UnlockQuote = { payee: `0x${string}`; toCreator: boolean };
 
 /**
- * Remembers who `user` was told to pay for this basket. The payment is checked against this recipient, so the
- * creator changing their linked wallets afterwards can't strand a payment that was already sent.
+ * Remembers who `user` was told to pay for this basket. A payment is checked against every recipient they were
+ * quoted, so neither a newer quote nor the creator changing their linked wallets can strand one already sent.
  */
 export function saveUnlockQuote(user: UserRow, indexId: string, quote: UnlockQuote) {
-  db().prepare("INSERT OR REPLACE INTO unlock_quotes VALUES (?, ?, ?, ?)").run(user.id, indexId, quote.payee, quote.toCreator ? 1 : 0);
+  db().prepare("INSERT OR REPLACE INTO unlock_quotes VALUES (?, ?, ?, ?)").run(user.id, indexId, quote.payee.toLowerCase(), quote.toCreator ? 1 : 0);
 }
 
-export function unlockQuote(user: UserRow, indexId: string): UnlockQuote | null {
-  const row = db().prepare("SELECT payee, to_creator FROM unlock_quotes WHERE account_id = ? AND index_id = ?").get(user.id, indexId);
-  return row ? { payee: String(row.payee) as `0x${string}`, toCreator: Boolean(row.to_creator) } : null;
+export function unlockQuotes(user: UserRow, indexId: string): UnlockQuote[] {
+  return db().prepare("SELECT payee, to_creator FROM unlock_quotes WHERE account_id = ? AND index_id = ?").all(user.id, indexId)
+    .map((row) => ({ payee: String(row.payee) as `0x${string}`, toCreator: Boolean(row.to_creator) }));
 }
 
-export function basketVisible(user: UserRow, indexId: string) {
-  return canSeeBasket(storedIndex(indexId), readerOf(user));
+/** True once `user` has paid to unlock this basket. Unlike seeing it, this outlasts the creator's visibility setting. */
+export function hasUnlock(user: UserRow, indexId: string) {
+  return Boolean(db().prepare("SELECT 1 FROM basket_unlocks WHERE account_id = ? AND index_id = ?").get(user.id, indexId));
 }
 
 /**
  * Keeps a gated basket open for `user` after their unlock payment was verified on-chain. `tx` is that payment's
  * transaction, which can open one basket only; `toCreator` says whether it reached the creator's own wallet,
- * and so whether it counts as their earnings. A no-op when they can already see the basket.
+ * and so whether it counts as their earnings. A no-op when they have already paid for this basket.
  */
 export function recordUnlock(user: UserRow, indexId: string, payment: { tx: string; toCreator: boolean }, now = Date.now()) {
   atomic(() => {
     const connection = db();
     const index = storedIndex(indexId);
-    if (canSeeBasket(index, readerOf(user))) return;
+    if (hasUnlock(user, index.id)) return;
     const tx = payment.tx.toLowerCase();
     if (connection.prepare("SELECT 1 FROM basket_unlocks WHERE tx = ?").get(tx)) {
       throw new DeskError("That payment already unlocked a basket.", 409);

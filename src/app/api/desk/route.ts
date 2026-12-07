@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, basketVisible, recordUnlock, saveUnlockQuote, unlockQuote } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, hasUnlock, recordUnlock, saveUnlockQuote, unlockQuotes } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
@@ -219,16 +219,18 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
       await syncedWrite(() => saveUnlockQuote(user, command.indexId, quote));
       return { ...quote, cents: REMIX_UNLOCK_CENTS };
     }
-    if (!await syncedRead(() => basketVisible(user, command.indexId))) {
-      // The quoted recipient is accepted even if the creator has since unlinked that wallet; the creator's
-      // current wallets and Mandate's cover a payment whose quote was replaced by a later one.
-      const quoted = await syncedRead(() => unlockQuote(user, command.indexId));
+    // Checked against the paid entitlement, not visibility: a basket that is public for now may be gated again.
+    if (!await syncedRead(() => hasUnlock(user, command.indexId))) {
+      // Only recipients this account was quoted count, so a creator's fee can't be redirected to Mandate. With
+      // no quote on record, the recipient a quote would name now is the only one accepted.
+      const quoted = await syncedRead(() => unlockQuotes(user, command.indexId));
+      const accepted = quoted.length ? quoted : [{ payee: publishers.wallets[0] ?? MANDATE_PAYEE, toCreator: publishers.wallets.length > 0 }];
       const payee = await unlockPaymentRecipient({
         hash: command.hash as `0x${string}`, payers: await syncedRead(() => linkedWallets(user)),
-        payees: [...(quoted ? [quoted.payee] : []), ...publishers.wallets, MANDATE_PAYEE], cents: REMIX_UNLOCK_CENTS,
+        payees: accepted.map((quote) => quote.payee), cents: REMIX_UNLOCK_CENTS,
       });
       if (!payee) throw new DeskError("We couldn’t confirm that payment yet. Try again in a moment.", 409);
-      const toCreator = quoted && same(quoted.payee, payee) ? quoted.toCreator : publishers.wallets.some((wallet) => same(wallet, payee));
+      const toCreator = accepted.find((quote) => same(quote.payee, payee))!.toCreator;
       await syncedWrite(() => recordUnlock(user, command.indexId, { tx: command.hash, toCreator }, now));
     }
     return { desk: await syncedRead(() => readDesk(user, stocks)) };
