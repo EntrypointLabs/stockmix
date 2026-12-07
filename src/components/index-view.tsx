@@ -159,7 +159,9 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
                 <div className="min-w-0">
                   <h1 className="break-words text-[24px] font-semibold tracking-[-0.01em]">{index.name}</h1>
                   <div className="mt-1 flex flex-wrap gap-1.5">
-                    <Chip>{index.snapshotPrices && index.creator === "you" ? "Shared by creator" : `@${index.creator}`}</Chip>
+                    {index.snapshotPrices
+                      ? <Chip>{index.creator === "you" ? "Shared by creator" : `@${index.creator}`}</Chip>
+                      : <Link href={`/u/${encodeURIComponent(index.creator)}`} className="rounded-full hover:opacity-70"><Chip>@{index.creator}</Chip></Link>}
                     {index.themes.map((t) => (
                       <Chip key={t}>{THEME_LABEL[t]}</Chip>
                     ))}
