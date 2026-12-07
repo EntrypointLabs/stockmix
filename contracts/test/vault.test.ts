@@ -83,8 +83,9 @@ describe("deposit", () => {
   it("buys the basket at target weights and mints at the $100 launch price", async () => {
     const shares = await deposit(alice, 1000);
     // Token amounts round down, so a deposit is worth a few wei less than paid. That dust stays with holders.
-    expect(shares).toBeLessThanOrEqual(e18(10));
-    expect(e18(10) - shares).toBeLessThan(1000n);
+    const minted = shares + await balance(vault, creator); // the creator's 0.5% comes out of the shares minted
+    expect(minted).toBeLessThanOrEqual(e18(10));
+    expect(e18(10) - minted).toBeLessThan(1000n);
     expect(await balance(vault, alice)).toBe(shares);
     expect(e18(1000) - (await navOf())).toBeLessThan(100_000n);
     const w = await weights();
@@ -100,7 +101,7 @@ describe("deposit", () => {
     await deposit(bob, 500);
     const priceAfter = await vault.read("sharePrice") as bigint;
     expect(Number(priceAfter)).toBeCloseTo(Number(priceBefore), -6); // equal to within a millionth of a cent
-    expect(Number(await balance(vault, bob))).toBeCloseTo(Number(e18(500)) * 1e18 / Number(priceBefore), -8);
+    expect(Number(await balance(vault, bob))).toBeCloseTo(Number(e18(500)) * 0.995 * 1e18 / Number(priceBefore), -8);
   });
 
   it("charges swap costs to the depositor, not to existing holders", async () => {
@@ -132,12 +133,11 @@ describe("redeem", () => {
     const shares = (await balance(vault, alice)) / 4n;
     const held = await Promise.all(stocks.map((s) => balance(s, vault.address)));
     const cash = await balance(usdc, vault.address);
-    const feeShares = await vault.read("pendingFeeShares") as bigint;
     await vault.send("redeem", [shares], alice);
     for (let i = 0; i < stocks.length; i++) {
-      expect(await balance(stocks[i], alice)).toBe(held[i] * shares / (supply + feeShares));
+      expect(await balance(stocks[i], alice)).toBe(held[i] * shares / supply);
     }
-    expect(await balance(usdc, alice)).toBe(cash * shares / (supply + feeShares));
+    expect(await balance(usdc, alice)).toBe(cash * shares / supply);
   });
 
   it("works after prices move, and even when the oracle has no price at all", async () => {
@@ -148,6 +148,7 @@ describe("redeem", () => {
     const shares = await balance(vault, alice);
     await vault.send("redeem", [shares], alice);
     expect(await balance(vault, alice)).toBe(0n);
+    await vault.send("redeem", [await balance(vault, creator)], creator);
     for (const s of stocks) expect(await balance(s, vault.address)).toBeLessThanOrEqual(1n);
     expect(await balance(stocks[2], alice)).toBeGreaterThan(0n);
   });
@@ -224,36 +225,39 @@ describe("rebalance", () => {
 });
 
 describe("creator fee", () => {
-  it("streams feeBps a year on assets held, paid in shares", async () => {
+  it("takes feeBps of each deposit's shares for the creator", async () => {
     await deposit(alice, 1000);
-    const supply = await vault.read("totalSupply") as bigint;
-    chain.warp(YEAR);
-    expect(await vault.read("pendingFeeShares")).toBe(supply * 50n / BPS);
-    await vault.send("accrueFee", [], keeper);
-    expect(await balance(vault, creator)).toBe(supply * 50n / BPS);
-    expect(await vault.read("pendingFeeShares")).toBe(0n);
+    const mine = await balance(vault, alice);
+    const fee = await balance(vault, creator);
+    expect(fee).toBeGreaterThan(0n);
+    expect(fee).toBe((mine + fee) * 50n / BPS);
+    expect(await vault.read("totalSupply")).toBe(mine + fee);
   });
 
-  it("accrues by the second and before every deposit and redemption", async () => {
+  it("charges the same rate on later deposits and nothing as time passes", async () => {
     await deposit(alice, 1000);
-    const supply = await vault.read("totalSupply") as bigint;
-    chain.warp(YEAR / 12);
+    const first = await balance(vault, creator);
+    chain.warp(YEAR);
+    expect(await balance(vault, creator)).toBe(first);
     await deposit(bob, 1000);
-    expect(await balance(vault, creator)).toBe(supply * 50n * BigInt(YEAR / 12) / (BPS * BigInt(YEAR)));
+    const bobs = await balance(vault, bob);
+    const second = await balance(vault, creator) - first;
+    expect(second).toBe((bobs + second) * 50n / BPS);
   });
 
   it("charges nothing on a vault with no fee", async () => {
     vault = await createVault("free", { ...RULES, feeBps: 0 });
     await deposit(alice, 1000);
-    chain.warp(YEAR);
-    await vault.send("accrueFee", [], keeper);
     expect(await balance(vault, creator)).toBe(0n);
+  });
+
+  it("charges the creator nothing on their own deposit", async () => {
+    await deposit(creator, 1000);
+    expect(await balance(vault, creator)).toBe(await vault.read("totalSupply"));
   });
 
   it("gives the creator shares, which they redeem like anyone else", async () => {
     await deposit(alice, 1000);
-    chain.warp(YEAR);
-    await vault.send("accrueFee", [], keeper);
     const shares = await balance(vault, creator);
     await vault.send("redeem", [shares], creator);
     expect(await balance(usdc, creator)).toBeGreaterThan(0n);
@@ -266,7 +270,7 @@ describe("locked rules", () => {
       .filter((item) => item.type === "function" && item.stateMutability !== "view" && item.stateMutability !== "pure")
       .map((item) => (item as { name: string }).name)
       .sort();
-    expect(writes).toEqual(["accrueFee", "approve", "deposit", "rebalance", "redeem", "transfer", "transferFrom"]);
+    expect(writes).toEqual(["approve", "deposit", "rebalance", "redeem", "transfer", "transferFrom"]);
   });
 
   it("exposes the basket it was published with", async () => {
@@ -278,7 +282,7 @@ describe("locked rules", () => {
   it("rejects rules that break the mandate", async () => {
     const bad: [string, Rules, typeof BASKET][] = [
       ["target above cap", { ...RULES, maxWeightBps: 2000 }, BASKET],
-      ["fee above 1%", { ...RULES, feeBps: 101 }, BASKET],
+      ["fee above 5%", { ...RULES, feeBps: 501 }, BASKET],
       ["cash below floor", { ...RULES, cashFloorBps: 600 }, BASKET],
       ["auto-trim with no limit", { ...RULES, maxAutoTradeBps: 0 }, BASKET],
       ["over 100%", RULES, BASKET.map((b) => ({ ...b, bps: b.bps + 200 }))],

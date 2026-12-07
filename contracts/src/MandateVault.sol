@@ -14,7 +14,7 @@ import {IPriceOracle, ISwapVenue} from "./Interfaces.sol";
  *         basket at its locked target weights. Its rules are fixed at deployment and make three promises true:
  *
  *   1. The creator never has custody. No function sends assets to the creator; the creator is paid only in
- *      newly minted index shares (the streaming fee), which they redeem like anyone else.
+ *      index shares taken from each deposit (the entry fee), which they redeem like anyone else.
  *   2. Any holder can redeem at any time. `redeem` pays out a pro-rata slice of every holding plus USDC
  *      ("in kind"). It needs no oracle or swap, so neither can block it, and nobody can pause it.
  *   3. The basket can never change. The token list and target weights have no setter. The only trade the
@@ -29,9 +29,8 @@ contract MandateVault is ERC20, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant BPS = 10_000;
-    uint256 public constant YEAR = 365 days;
     uint256 public constant MAX_HOLDINGS = 20;
-    uint256 public constant MAX_FEE_BPS = 100;
+    uint256 public constant MAX_FEE_BPS = 500;
     /// @notice Worst price a trim accepts relative to the oracle, so a bad venue quote can't drain value.
     uint256 public constant MAX_SLIPPAGE_BPS = 100;
     /// @notice NAV per share at launch, in 18-decimal USD (matches LAUNCH_PRICE = 100 in index-model.ts).
@@ -74,13 +73,11 @@ contract MandateVault is ERC20, ReentrancyGuard {
     address[] private _tokens;
     uint16[] private _targetBps;
 
-    uint256 public lastFeeAccrual;
-
     event Deposited(address indexed account, uint256 usdcIn, uint256 shares, uint256 navBefore);
     event Redeemed(address indexed account, uint256 shares, uint256 usdcOut);
     event Trimmed(address indexed token, uint256 amountSold, uint256 usdcReceived, uint256 weightBefore);
     event Rebalanced(address indexed caller, uint256 turnoverBps, bool approvedByCreator);
-    event FeeAccrued(uint256 shares);
+    event FeePaid(address indexed account, uint256 shares);
 
     error InvalidRules();
     error ZeroAmount();
@@ -124,7 +121,6 @@ contract MandateVault is ERC20, ReentrancyGuard {
         usdcScale = 10 ** (18 - IERC20Metadata(address(p.usdc)).decimals());
         _tokens = p.tokens;
         _targetBps = p.targetBps;
-        lastFeeAccrual = block.timestamp;
     }
 
     // ---------------------------------------------------------------- views
@@ -159,10 +155,10 @@ contract MandateVault is ERC20, ReentrancyGuard {
         }
     }
 
-    /// @notice NAV per share in 18-decimal USD, including fee shares owed but not yet minted.
+    /// @notice NAV per share in 18-decimal USD.
     function sharePrice() external view returns (uint256) {
         (uint256 total,) = nav();
-        uint256 supply = totalSupply() + pendingFeeShares();
+        uint256 supply = totalSupply();
         return supply == 0 ? LAUNCH_PRICE : total * 1e18 / supply;
     }
 
@@ -175,35 +171,18 @@ contract MandateVault is ERC20, ReentrancyGuard {
         cashBps = cashValue() * BPS / total;
     }
 
-    /// @notice Index shares the creator has earned since the last accrual.
-    /// @dev feeBps per year, pro-rata by the second, charged on the shares outstanding (i.e. assets held).
-    function pendingFeeShares() public view returns (uint256) {
-        uint256 supply = totalSupply();
-        if (supply == 0 || feeBps == 0) return 0;
-        return supply * feeBps * (block.timestamp - lastFeeAccrual) / (BPS * YEAR);
-    }
-
-    // ---------------------------------------------------------------- fee
-
-    function accrueFee() public {
-        uint256 shares = pendingFeeShares();
-        lastFeeAccrual = block.timestamp;
-        if (shares > 0) {
-            _mint(creator, shares);
-            emit FeeAccrued(shares);
-        }
-    }
-
     // ---------------------------------------------------------------- deposit and redeem
 
     /**
      * @notice Buys the basket at its target weights with `usdcIn` and mints shares for the value added.
      *         Shares are priced on value actually added, so swap costs fall on the depositor, not on holders.
-     * @param minShares Reverts if fewer shares would be minted (protects against price moves and donations).
+     *         The creator's fee is `feeBps` of the shares minted, sent to the creator; the creator's own deposits
+     *         pay none. It is fixed at deployment, so a buyer never pays more than the vault shows.
+     * @param minShares Reverts if the depositor would receive fewer shares, after the fee (protects against
+     *        price moves and donations).
      */
     function deposit(uint256 usdcIn, uint256 minShares) external nonReentrant returns (uint256 shares) {
         if (usdcIn == 0) revert ZeroAmount();
-        accrueFee();
         (uint256 before,) = nav();
         uint256 supply = totalSupply();
 
@@ -219,8 +198,14 @@ contract MandateVault is ERC20, ReentrancyGuard {
         (uint256 afterNav,) = nav();
         uint256 added = afterNav - before;
         shares = supply == 0 ? added * 1e18 / LAUNCH_PRICE : added * supply / before;
+        uint256 feeShares = msg.sender == creator ? 0 : shares * feeBps / BPS;
+        shares -= feeShares;
         if (shares == 0 || shares < minShares) revert TooFewShares(shares, minShares);
         _mint(msg.sender, shares);
+        if (feeShares > 0) {
+            _mint(creator, feeShares);
+            emit FeePaid(msg.sender, feeShares);
+        }
         emit Deposited(msg.sender, usdcIn, shares, before);
     }
 
@@ -230,7 +215,6 @@ contract MandateVault is ERC20, ReentrancyGuard {
      */
     function redeem(uint256 shares) external nonReentrant returns (uint256[] memory amounts, uint256 usdcOut) {
         if (shares == 0) revert ZeroAmount();
-        accrueFee();
         uint256 supply = totalSupply();
         _burn(msg.sender, shares);
 
@@ -282,7 +266,6 @@ contract MandateVault is ERC20, ReentrancyGuard {
         if (!anyBreach) revert NothingToTrim();
         bool byCreator = msg.sender == creator;
         if (!allowed && !byCreator) revert NeedsCreatorApproval();
-        accrueFee();
 
         for (uint256 i; i < sell.length; ++i) {
             if (sell[i] == 0) continue;

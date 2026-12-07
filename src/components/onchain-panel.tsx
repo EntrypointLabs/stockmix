@@ -152,6 +152,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
             <dl className="num grid grid-cols-2 gap-y-2">
               <dt className="text-ink-3">Share price</dt><dd className="text-right font-medium">{state.supply > 0 && state.nav < 0.01 ? "—" : usd(state.sharePrice)}</dd>
               <dt className="text-ink-3">Vault value</dt><dd className="text-right font-medium">{usd(state.nav)}</dd>
+              <dt className="text-ink-3">Creator fee</dt><dd className="text-right font-medium">{state.fee ? `${(state.fee * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}% per buy` : "None"}</dd>
               {wallet && <>
                 <dt className="text-ink-3">Your shares</dt><dd className="text-right font-medium">{state.shares.toFixed(4)} ({usd(state.shares * state.sharePrice)})</dd>
                 <dt className="text-ink-3">Test USDC</dt><dd className="text-right font-medium">{usd(state.usdc)}</dd>
