@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { webUrl } from "@mandate/config";
 import { useStore } from "@/lib/store";
 import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, useMode } from "./mode";
 
@@ -68,13 +69,14 @@ export function Nav() {
   if (LIGHT_ONLY.has(path)) return null;
   const items = creator ? CREATOR : INVEST;
   const active = (href: string) => path === href || (href !== "/explore" && path.startsWith(`${href}/`));
-  const home = account ? (creator ? "/creator" : "/portfolio") : "/";
+  const home = account ? (creator ? "/creator" : "/portfolio") : webUrl();
+  const HomeLink = account ? Link : "a";
 
   return (
     <>
       {/* Desktop icon rail */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[80px] flex-col items-center border-r border-line bg-paper lg:flex">
-        <Link href={home} aria-label="Mandate home" className="grid h-[60px] w-full place-items-center"><Logo /></Link>
+        <HomeLink href={home} aria-label="Mandate home" className="grid h-[60px] w-full place-items-center"><Logo /></HomeLink>
         <nav aria-label="Main navigation" className="mt-1 grid w-full gap-1 px-2">
           {items.map((item) => {
             const on = active(item.href);
@@ -93,7 +95,7 @@ export function Nav() {
       <header className={`sticky top-0 z-20 border-b border-line bg-paper ${SIDEBAR}`}>
         <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href={home} aria-label="Mandate home" className="lg:hidden"><Logo /></Link>
+            <HomeLink href={home} aria-label="Mandate home" className="lg:hidden"><Logo /></HomeLink>
             <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path)}</p>
           </div>
           <div className="flex items-center gap-2.5">

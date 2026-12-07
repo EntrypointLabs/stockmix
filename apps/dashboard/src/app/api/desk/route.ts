@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { SESSION_COOKIE } from "@mandate/config";
 import { z } from "zod";
 import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
@@ -8,7 +9,7 @@ import { dripGas } from "@/lib/gas";
 import { signPublishPermit } from "@/lib/publish-permit";
 import { checkVaultShares, SAMPLE_PUBLISHER, verifyWalletSignature, WALLET_CHALLENGE_MS, walletChallenge } from "@/lib/vault-access";
 
-const SESSION = "mandate_session";
+const SESSION = SESSION_COOKIE;
 const indexes = z.string().min(1).max(120);
 const credentials = z.object({
   email: z.email().trim().toLowerCase().max(254),

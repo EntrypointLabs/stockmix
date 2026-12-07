@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { dashboardUrl } from "@mandate/config";
 
 type Tone = "red" | "light" | "dark";
 
@@ -118,7 +119,7 @@ function SceneSection({ scene }: { scene: Scene }) {
         <h2>{scene.title}</h2>
         <div className="l-scene-copy">
           <p>{scene.copy}</p>
-          <Link href={scene.href} className="l-btn">{scene.action}</Link>
+          <a href={dashboardUrl(scene.href)} className="l-btn">{scene.action}</a>
         </div>
       </div>
     </section>
@@ -288,8 +289,8 @@ export function Landing({ fontClass }: { fontClass: string }) {
           Mandate
         </Link>
         <div className="l-actions">
-          <Link href="/account" className="l-pill l-pill--signup">Sign up <Arrow /></Link>
-          <Link href="/account" className="l-pill l-pill--login">Log in</Link>
+          <a href={dashboardUrl("/account")} className="l-pill l-pill--signup">Sign up <Arrow /></a>
+          <a href={dashboardUrl("/account")} className="l-pill l-pill--login">Log in</a>
           <button
             type="button"
             className="l-menu-button"
@@ -307,10 +308,10 @@ export function Landing({ fontClass }: { fontClass: string }) {
         <ul>
           {MENU.map((item) => (
             <li key={item.label}>
-              <Link href={item.href} onClick={() => setMenuOpen(false)}>
+              <a href={dashboardUrl(item.href)} onClick={() => setMenuOpen(false)}>
                 <Image src={art(item.art)} alt="" width={552} height={552} sizes="(min-width: 1024px) 20vw, 50vw" />
                 <span>{item.label}</span>
-              </Link>
+              </a>
             </li>
           ))}
         </ul>
@@ -330,7 +331,7 @@ export function Landing({ fontClass }: { fontClass: string }) {
           </div>
           <div className="l-hero-copy">
             <p>Pick the stocks you believe in, set their weights, and share them as one index. Nothing to install to try it.</p>
-            <Link href="/create" className="l-btn l-btn--solid">Build your index <Arrow /></Link>
+            <a href={dashboardUrl("/create")} className="l-btn l-btn--solid">Build your index <Arrow /></a>
           </div>
         </div>
       </section>
@@ -345,7 +346,7 @@ export function Landing({ fontClass }: { fontClass: string }) {
               <h2>Build it your way.</h2>
               <p>Start with a theme or pick stocks yourself. Review the result and decide what to publish.</p>
             </div>
-            <Link href="/create" className="l-btn">Open the builder</Link>
+            <a href={dashboardUrl("/create")} className="l-btn">Open the builder</a>
           </div>
           <ul className="l-builder-grid">
             {BUILDER_TILES.map((tile) => (
@@ -374,10 +375,10 @@ export function Landing({ fontClass }: { fontClass: string }) {
                 </li>
               ))}
               <li>
-                <Link href="/account" className="l-footer-card l-footer-card--cta">
+                <a href={dashboardUrl("/account")} className="l-footer-card l-footer-card--cta">
                   <h3>Get started</h3>
                   <Arrow diagonal />
-                </Link>
+                </a>
               </li>
             </ul>
           </div>
@@ -385,13 +386,13 @@ export function Landing({ fontClass }: { fontClass: string }) {
             <p>Mandate</p>
             <p>Stock indexes on <br />Base</p>
             <ul>
-              {FOOTER_LINKS.map((link) => <li key={link.label}><Link href={link.href}>{link.label}</Link></li>)}
+              {FOOTER_LINKS.map((link) => <li key={link.label}><a href={dashboardUrl(link.href)}>{link.label}</a></li>)}
             </ul>
           </div>
         </div>
       </footer>
 
-      <Link href="/explore" className="l-floating">Explore stock indexes <Arrow /></Link>
+      <a href={dashboardUrl("/explore")} className="l-floating">Explore stock indexes <Arrow /></a>
     </div>
   );
 }

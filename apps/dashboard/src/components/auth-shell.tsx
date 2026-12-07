@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LinkedWallets } from "./linked-wallets";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Mark } from "./nav";
+import { webUrl } from "@mandate/config";
 
 export function SignInLink({ next, children = "Sign in to continue", className = "" }: {
   next: string; children?: ReactNode; className?: string;
@@ -30,7 +31,7 @@ export function AuthShell({ next, onBack, busy = false, children }: {
             <path d="M16 10H4.5m0 0L9.5 5m-5 5 5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <Link href="/" className="auth-brand"><Mark />Mandate</Link>
+        <a href={webUrl()} className="auth-brand"><Mark />Mandate</a>
         <Link href={exitFor(next)} className="auth-icon" aria-label="Close sign-in">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
             <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -47,7 +48,7 @@ export function AuthShell({ next, onBack, busy = false, children }: {
 function AuthArt() {
   return (
     <aside className="auth-art" aria-hidden>
-      <Link href="/" className="auth-art-brand" tabIndex={-1}>
+      <a href={webUrl()} className="auth-art-brand" tabIndex={-1}>
         <svg width="22" height="22" viewBox="0 0 20 20">
           <circle cx="5.2" cy="5.2" r="4.2" fill="currentColor" />
           <circle cx="14.8" cy="5.2" r="4.2" fill="currentColor" />
@@ -55,7 +56,7 @@ function AuthArt() {
           <circle cx="14.8" cy="14.8" r="4.2" fill="currentColor" opacity="0.45" />
         </svg>
         Mandate
-      </Link>
+      </a>
       <div className="auth-art-visual">
         <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">
           <defs>
