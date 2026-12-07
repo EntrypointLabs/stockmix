@@ -5,7 +5,7 @@ import { useMarket } from "@/lib/market";
 import { useStore, type Index } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { ManualBuilder, type ManualSeed } from "./manual-builder";
-import { BUY_BUTTON, IndexMark } from "./ui";
+import { EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 
 const TOTAL = 10_000;
 
@@ -30,16 +30,12 @@ export function RemixBuilder({ stocks, id }: { stocks: Stock[]; id: string }) {
   const { stats } = useMarket(stocks);
 
   if (!source || source.locked) return (
-    <div className="max-w-md rounded-2xl border border-line bg-panel p-5">
-      <h2 className="text-lg font-semibold">{source ? `Unlock ${source.name} to remix it` : "That index isn’t available"}</h2>
-      <p className="mt-2 text-sm text-ink-2">
-        {source ? "A remix starts from the full basket. Unlock it on the index page, then come back here."
-          : "It may have been renamed or removed. Pick another index to remix."}
-      </p>
-      <Link href={source ? `/i/${source.id}#trade` : "/explore"} className={`${BUY_BUTTON} mt-4 grid place-items-center`}>
-        {source ? "Go to the index" : "Browse Markets"}
-      </Link>
-    </div>
+    <EmptyState className="max-w-md rounded-2xl border border-line bg-panel"
+      icon={source ? EmptyIcons.lock : EmptyIcons.search}
+      title={source ? `Unlock ${source.name} to remix it` : "That index isn’t available"}
+      body={source ? "A remix starts from the full basket. Unlock it on the index page, then come back here."
+        : "It may have been renamed or removed. Pick another index to remix."}
+      action={<Link href={source ? `/i/${source.id}#trade` : "/explore"} className={PRIMARY_PILL}>{source ? "Go to the index" : "Browse Markets"}</Link>} />
   );
 
   return (
