@@ -6,6 +6,8 @@ export type Stock = {
   /** Live NAV from Coinbase. Null means the token is listed on Base but has no price feed yet. */
   price: number | null;
   icon: string | null;
+  /** The underlying share's last 90 daily closes as multiples of the latest one, when a price history is available. */
+  history?: number[];
 };
 
 export type Theme =

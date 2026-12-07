@@ -15,12 +15,30 @@ function seeded(seed: string) {
 }
 
 const cache = new Map<string, number[]>();
+let real: Record<string, number[]> = {};
 
 /**
- * Demo price path for a stock: a repeatable random walk, expressed as multiples of
- * today's live price so the last point is always 1. There is no real history feed yet.
+ * Supplies real daily closes (see `price-history.ts`), carried on the stock list. Call before computing a series,
+ * on the server and in the browser alike, so both draw the same chart.
+ */
+export function loadHistory(stocks: { symbol: string; history?: number[] }[]) {
+  const next = Object.fromEntries(stocks.flatMap((s) => s.history?.length === HISTORY_DAYS ? [[s.symbol, s.history]] : []));
+  if (Object.keys(next).length || Object.keys(real).length) real = next;
+}
+
+/** True when charts are a backtest on real closes rather than the simulated random walk. */
+export const hasRealHistory = () => Object.keys(real).length > 0;
+const FLAT = new Array<number>(HISTORY_DAYS).fill(1);
+/** How to label a chart: a backtest on real closes, or simulated. */
+export const historyLabel = () => hasRealHistory() ? "Backtest" : "Simulated";
+
+/**
+ * Price path for a stock as multiples of today's live price, so the last point is always 1: real daily closes
+ * when they're loaded, otherwise a repeatable random walk.
  */
 export function stockPath(symbol: string): number[] {
+  // With real history loaded, a stock without any (a company that isn't publicly traded) is held flat.
+  if (hasRealHistory()) return real[symbol] ?? FLAT;
   const hit = cache.get(symbol);
   if (hit) return hit;
   const rand = seeded(symbol);

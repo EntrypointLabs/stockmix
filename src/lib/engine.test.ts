@@ -258,3 +258,20 @@ describe("a model's reading of a request", () => {
     expect(basket.cash).toBeGreaterThanOrEqual(0.1 - 1e-9);
   });
 });
+
+describe("price history", () => {
+  it("uses real closes when loaded, holds unlisted companies flat, and falls back to simulated paths", async () => {
+    const { HISTORY_DAYS, hasRealHistory, loadHistory, stockPath } = await import("./history");
+    expect(hasRealHistory()).toBe(false);
+    const simulated = stockPath("NVDA");
+    expect(simulated.at(-1)).toBe(1);
+    const closes = Array.from({ length: HISTORY_DAYS }, (_, i) => 0.5 + (i + 1) / (2 * HISTORY_DAYS));
+    loadHistory([{ symbol: "NVDA", history: closes }, { symbol: "ANT" }, { symbol: "TSLA", history: [1, 1] }]);
+    expect(hasRealHistory()).toBe(true);
+    expect(stockPath("NVDA")).toBe(closes);
+    expect(new Set(stockPath("ANT"))).toEqual(new Set([1]));
+    expect(new Set(stockPath("TSLA"))).toEqual(new Set([1])); // a history of the wrong length is ignored
+    loadHistory([]);
+    expect(stockPath("NVDA")).toEqual(simulated);
+  });
+});

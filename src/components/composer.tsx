@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearDrafts, readDraft, writeDraft } from "@/lib/draft";
 import { buildBasket, parsePrefs, type Basket, type Mandate, type Prefs } from "@/lib/engine";
-import { change, indexSeries } from "@/lib/history";
+import { change, hasRealHistory, indexSeries } from "@/lib/history";
 import { feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
 import { exactPct, pct, slug, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
@@ -172,7 +172,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
         <div className="space-y-8">
           {!empty && preview === "performance" && (
             <section aria-label="Performance preview">
-              <p className="mb-2 text-sm font-semibold text-ink-3">Simulated history</p>
+              <p className="mb-2 text-sm font-semibold text-ink-3">{hasRealHistory() ? "Backtest: these stocks at these weights over the past 90 trading days" : "Simulated history"}</p>
               <p className="text-[14px] font-medium text-ink-3">Illustrative value of $100 over 90 days</p>
               <div className="num mt-1 text-[34px] font-semibold tracking-[-0.02em]">
                 {usd((shownValue / series[0]) * 100)}

@@ -1,11 +1,12 @@
 "use client";
 
 import { valueOf } from "./engine";
-import { change, indexSeries, stockSeries } from "./history";
+import { change, indexSeries, stockSeries, loadHistory } from "./history";
 import { pricesFrom, type Index } from "./index-model";
 import type { Stock } from "./universe";
 
 export function useMarket(stocks: Stock[]) {
+  loadHistory(stocks);
   const live = pricesFrom(stocks, {});
   const pricesFor = (index: Index) => index.snapshotPrices ?? pricesFrom(stocks, index.priceFactors ?? {});
   const bySymbol = new Map(stocks.map((s) => [s.symbol, s]));

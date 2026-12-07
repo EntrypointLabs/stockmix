@@ -1,4 +1,5 @@
 import { cacheLife } from "next/cache";
+import { getPriceHistory } from "./price-history";
 import snapshot from "./stocks.snapshot.json";
 import type { Stock } from "./universe";
 
@@ -10,8 +11,14 @@ type ApiToken = {
   icon_url?: string;
 };
 
-/** Live Coinbase prices, refreshed about once a minute. Falls back to the bundled snapshot if the API is unreachable. */
+/** Live Coinbase prices with each stock's price history attached, where one is available. */
 export async function getStocks(): Promise<Stock[]> {
+  const [stocks, history] = await Promise.all([getQuotes(), getPriceHistory().catch(() => ({} as Record<string, number[]>))]);
+  return stocks.map((stock) => history[stock.symbol] ? { ...stock, history: history[stock.symbol] } : stock);
+}
+
+/** Live Coinbase prices, refreshed about once a minute. Falls back to the bundled snapshot if the API is unreachable. */
+async function getQuotes(): Promise<Stock[]> {
   "use cache";
   cacheLife("minutes");
   try {

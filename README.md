@@ -41,7 +41,7 @@ Details and tests: [`contracts/README.md`](contracts/README.md).
 | Stock list and prices in the app | Live from Coinbase's public tokenized-stocks API |
 | Accounts | Privy: email code and Google |
 | Demo orders, balances and creator fees | Simulated, stored on the server. Demo accounts start with $10,000 |
-| Chart history | Simulated |
+| Chart history | A backtest: each index's current holdings over the underlying stocks' real daily closes (Yahoo Finance chart data, about 90 trading days). Tokens of companies that aren't publicly traded are held flat. Falls back to a simulated path if the source is unreachable |
 
 Contract addresses are in [`contracts/deployments/84532.json`](contracts/deployments/84532.json). The sample
 index "Robots at Work" has a vault; a creator can publish their own index as a vault from its page.
@@ -93,7 +93,7 @@ A code map, the demo script and known gaps are in [`HANDOFF.md`](HANDOFF.md).
 ## Roadmap
 
 1. Make the vault the main way to buy, with a wallet created at sign-in and no gas to manage.
-2. Real price history in place of simulated charts.
+2. A licensed price-history source in place of the public chart data.
 3. Mainnet: real tokenized stocks, a production price feed and a trading venue, after an audit.
 
 Mandate is a testnet demo and nothing here is investment advice. Buying and publishing are blocked for visitors
