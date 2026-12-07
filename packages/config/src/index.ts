@@ -1,7 +1,7 @@
 export const SESSION_COOKIE = "mandate_session";
 
 const origin = (value: string | undefined, devPort: number) =>
-  (value ?? (process.env.NODE_ENV === "development" ? `http://localhost:${devPort}` : "")).replace(/\/+$/, "");
+  (value?.trim() || (process.env.NODE_ENV === "development" ? `http://localhost:${devPort}` : "")).replace(/\/+$/, "");
 
 /** Empty when both apps are served from one domain, so links between them stay relative. */
 export const WEB_URL = origin(process.env.NEXT_PUBLIC_WEB_URL, 3000);
