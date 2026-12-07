@@ -255,7 +255,7 @@ export function EmptyState({ icon, title, body, action, className = "" }: {
 
 /** Pill links used inside empty states and section headers. */
 export const PRIMARY_PILL = "inline-flex rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep";
-export const GREY_PILL = "inline-flex rounded-full bg-tray px-4 py-2 text-[13px] font-semibold text-ink hover:bg-[#2b2e35]";
+export const GREY_PILL = "inline-flex rounded-full bg-tray px-4 py-2 text-[13px] font-semibold text-ink hover:bg-tray-hover";
 
 const line = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 /** Icons for empty states. */

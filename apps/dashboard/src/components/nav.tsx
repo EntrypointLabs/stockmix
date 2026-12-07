@@ -109,7 +109,7 @@ export function Nav() {
               </>
             ) : account ? (
               <>
-                <Link href="/transfer" className={`grid h-10 place-items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${path === "/transfer" ? "bg-ink text-paper" : "bg-tray text-ink hover:bg-[#2b2e35]"}`} aria-current={path === "/transfer" ? "page" : undefined}>Transfer</Link>
+                <Link href="/transfer" className={`grid h-10 place-items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${path === "/transfer" ? "bg-ink text-paper" : "bg-tray text-ink hover:bg-tray-hover"}`} aria-current={path === "/transfer" ? "page" : undefined}>Transfer</Link>
                 <Avatar handle={account.handle} photo={account.avatar} current={path === "/profile"} />
               </>
             ) : (

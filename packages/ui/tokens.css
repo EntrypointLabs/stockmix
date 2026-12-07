@@ -1,4 +1,4 @@
-/* Colours live in variables so the app's dark theme can swap the whole palette (see [data-theme="dark"]). */
+/* Colours live in variables so the app's themes can swap the whole palette (see [data-theme]). */
 :root {
   --ink: #0b0607;
   --ink-2: rgb(11 6 7 / 0.72);
@@ -6,6 +6,7 @@
   --paper: #fff;
   --panel: #fff;
   --tray: rgb(11 6 7 / 0.05);
+  --tray-hover: rgb(11 6 7 / 0.09);
   --line: rgb(11 6 7 / 0.11);
   --brand: #d1373d;
   --brand-deep: #b52b31;
@@ -18,8 +19,28 @@
   color-scheme: light;
 }
 
-/* The app itself is dark, after Coinbase Advanced: near-black surfaces split by hairlines, white type, grey
-   secondary text. Red is kept for CTAs and active states only. The landing and sign-in pages stay light. */
+/* The app follows Coinbase Advanced: flat surfaces split by hairlines, neutral greys, red kept for CTAs and
+   active states. Invest is the light palette and Creator the dark one. The landing and sign-in pages use :root. */
+[data-theme="light"] {
+  --ink: #0a0b0d;
+  --ink-2: #3b3f47;
+  --ink-3: #5b616e;
+  --paper: #fff;
+  --panel: #fff;
+  --tray: #eef0f3;
+  --tray-hover: #e2e5ea;
+  --line: #dee1e7;
+  --brand: #d1373d;
+  --brand-deep: #b52b31;
+  --brand-wash: rgb(209 55 61 / 0.1);
+  --up: #098551;
+  --up-line: #098551;
+  --down: #cf202f;
+  --down-line: #cf202f;
+  --note: rgb(209 55 61 / 0.08);
+  color-scheme: light;
+}
+
 [data-theme="dark"] {
   --ink: #fff;
   --ink-2: #c5c9d0;
@@ -27,6 +48,7 @@
   --paper: #0a0b0d;
   --panel: #0a0b0d;
   --tray: #1e2025;
+  --tray-hover: #2b2e35;
   --line: #22252b;
   --brand: #d93a40;
   --brand-deep: #c2333a;
@@ -47,6 +69,7 @@
   --color-paper: var(--paper);
   --color-panel: var(--panel);
   --color-tray: var(--tray);
+  --color-tray-hover: var(--tray-hover);
   --color-line: var(--line);
   --color-brand: var(--brand);
   --color-brand-deep: var(--brand-deep);

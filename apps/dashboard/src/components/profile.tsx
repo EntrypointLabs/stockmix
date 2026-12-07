@@ -121,7 +121,7 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
 
       <Section title="Session">
         <Row label="This browser" value="Sign out of Stockmix on this browser." action={
-          <button type="button" onClick={() => void signOut()} disabled={busy} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-[#2b2e35] disabled:text-ink-3">Sign out</button>
+          <button type="button" onClick={() => void signOut()} disabled={busy} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">Sign out</button>
         } />
       </Section>
     </div>
@@ -151,7 +151,7 @@ function Row({ label, value, action, children }: { label: string; value?: string
 }
 
 function EditButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-[#2b2e35]">Edit</button>;
+  return <button type="button" onClick={onClick} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover">Edit</button>;
 }
 
 function Stat({ label, value }: { label: string; value: number }) {

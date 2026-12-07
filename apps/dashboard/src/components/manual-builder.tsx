@@ -112,7 +112,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
                 <button type="button" aria-label={`${selected ? "Added" : "Add"} ${stock.symbol}`}
                   disabled={selected || !available || allocations.length >= MAX_HOLDINGS}
                   onClick={() => setAllocations((current) => [...current, { stock, weight: "" }])}
-                  className="min-h-10 min-w-[68px] rounded-full bg-tray px-3.5 text-sm font-semibold hover:bg-[#2b2e35] disabled:bg-transparent disabled:text-ink-3">
+                  className="min-h-10 min-w-[68px] rounded-full bg-tray px-3.5 text-sm font-semibold hover:bg-tray-hover disabled:bg-transparent disabled:text-ink-3">
                   {selected ? "Added" : "Add"}
                 </button>
               </li>

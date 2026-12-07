@@ -163,7 +163,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
         <div>
           <p className="mb-2 text-[13px] font-medium text-ink-3">Receive USDC</p>
           <div className="flex flex-col items-center gap-4 rounded-2xl border border-line p-5">
-            <div className="relative grid h-[184px] w-[184px] place-items-center rounded-xl bg-white p-3">
+            <div className="relative grid h-[184px] w-[184px] place-items-center rounded-xl border border-line bg-white p-3">
               {qr ? <span className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-label="QR code of your deposit address" role="img" dangerouslySetInnerHTML={{ __html: qr }} />
                 : <span className="text-[12px] text-[#5b616e]">Creating your wallet…</span>}
               {qr && <Image src="/brand/usdc.svg" alt="" width={36} height={36} className="absolute h-9 w-9 rounded-full ring-4 ring-white" />}
@@ -174,7 +174,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
                 <code className="block truncate text-[13px]" title={address ?? undefined}>{address ?? "Creating your wallet…"}</code>
               </span>
               <button type="button" onClick={() => void copy()} disabled={!address}
-                className="shrink-0 rounded-full bg-paper px-3.5 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35] disabled:text-ink-3">
+                className="shrink-0 rounded-full bg-paper px-3.5 py-1.5 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
