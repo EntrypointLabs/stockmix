@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, hasUnlock, recordUnlock, saveUnlockQuote, unlockQuotes } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
 import { dripGas } from "@/lib/gas";
 import { signPublishPermit } from "@/lib/publish-permit";
+import { REMIX_UNLOCK_CENTS } from "@/lib/remix";
+import { MANDATE_PAYEE, unlockPaymentRecipient } from "@/lib/unlock-payment";
 import { checkVaultShares, SAMPLE_PUBLISHER, verifyWalletSignature, WALLET_CHALLENGE_MS, walletChallenge } from "@/lib/vault-access";
 
 const SESSION = "mandate_session";
@@ -22,6 +24,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("privy-login"), token: z.string().min(1).max(12000) }),
   z.object({ action: z.literal("publish"), index: publication }),
   z.object({ action: z.literal("trade"), order: tradeOrder }),
+  z.object({ action: z.literal("unlock-quote"), indexId: indexes }),
+  z.object({ action: z.literal("unlock"), indexId: indexes, hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }),
   z.object({ action: z.literal("move"), indexId: indexes, symbol: z.string().max(15), factor: z.union([z.literal(1.15), z.literal(1.6), z.literal(0.8)]) }),
   z.object({ action: z.literal("reset"), indexId: indexes }),
   z.object({ action: z.literal("approve"), indexId: indexes }),
@@ -108,7 +112,7 @@ export async function POST(request: NextRequest) {
 
     const stocks = await getStocks();
     if (command.action === "wallet-challenge" || command.action === "wallet-link" || command.action === "vault-access" ||
-      command.action === "vault-permit" || command.action === "gas") {
+      command.action === "vault-permit" || command.action === "gas" || command.action === "unlock-quote" || command.action === "unlock") {
       return json(await walletCommand(request, command, oldToken, stocks));
     }
     const result = await syncedWrite(() => {
@@ -156,10 +160,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" | "gas" }>;
+type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" | "gas" | "unlock-quote" | "unlock" }>;
 
 /**
- * Linking a wallet and unlocking baskets through vault shares. Signature checks and chain reads are awaited
+ * Linking a wallet and unlocking baskets through vault shares or an unlock payment. Signature checks and chain reads are awaited
  * before the database write, so a slow RPC never holds the write lock; the write then re-checks the challenge.
  */
 async function walletCommand(request: NextRequest, command: WalletCommand, token: string | undefined, stocks: Awaited<ReturnType<typeof getStocks>>) {
@@ -204,6 +208,32 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
     const permit = await signPublishPermit(command.indexId, command.address);
     if (!permit) throw new DeskError("On-chain publishing isn’t set up on this server.", 503);
     return { permit };
+  }
+  if (command.action === "unlock-quote" || command.action === "unlock") {
+    const publishers = await syncedRead(() => indexPublishers(command.indexId));
+    if (!publishers) throw new DeskError("That index doesn’t exist.", 404);
+    if (!MANDATE_PAYEE) throw new DeskError("Unlocking isn’t available right now.", 503);
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    if (command.action === "unlock-quote") {
+      const quote = { payee: publishers.wallets[0] ?? MANDATE_PAYEE, toCreator: publishers.wallets.length > 0 };
+      await syncedWrite(() => saveUnlockQuote(user, command.indexId, quote));
+      return { ...quote, cents: REMIX_UNLOCK_CENTS };
+    }
+    // Checked against the paid entitlement, not visibility: a basket that is public for now may be gated again.
+    if (!await syncedRead(() => hasUnlock(user, command.indexId))) {
+      // Only recipients this account was quoted count, so a creator's fee can't be redirected to Mandate. With
+      // no quote on record, the recipient a quote would name now is the only one accepted.
+      const quoted = await syncedRead(() => unlockQuotes(user, command.indexId));
+      const accepted = quoted.length ? quoted : [{ payee: publishers.wallets[0] ?? MANDATE_PAYEE, toCreator: publishers.wallets.length > 0 }];
+      const payee = await unlockPaymentRecipient({
+        hash: command.hash as `0x${string}`, payers: await syncedRead(() => linkedWallets(user)),
+        payees: accepted.map((quote) => quote.payee), cents: REMIX_UNLOCK_CENTS,
+      });
+      if (!payee) throw new DeskError("We couldn’t confirm that payment yet. Try again in a moment.", 409);
+      const toCreator = accepted.find((quote) => same(quote.payee, payee))!.toCreator;
+      await syncedWrite(() => recordUnlock(user, command.indexId, { tx: command.hash, toCreator }, now));
+    }
+    return { desk: await syncedRead(() => readDesk(user, stocks)) };
   }
   const wallets = await syncedRead(() => linkedWallets(user));
   if (!wallets.length) throw new DeskError("Link a wallet first.", 409);

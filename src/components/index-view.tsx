@@ -1,11 +1,14 @@
 "use client";
 
+import { useMode } from "./mode";
 import { indexSubject, ShareButton, ShareDialog } from "./share-card";
 import { DashboardSkeleton } from "./skeletons";
 import { OnchainPanel } from "./onchain-panel";
+import { LockIcon, RemixCard, remixHref } from "./remix-card";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { applyProposal, checkMandate, valueOf } from "@/lib/engine";
+import { REMIX_UNLOCK_CENTS } from "@/lib/remix";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent } from "@/lib/fees";
 import { creatorFeeCents, type Order } from "@/lib/index-model";
 import { SignInLink } from "./auth-shell";
@@ -34,6 +37,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const ready = useStore((s) => s.ready);
   const saved = useStore((s) => s.indexes.find((i) => i.id === id));
   const index = saved ?? shared;
+  const indexes = useStore((s) => s.indexes);
   const account = useStore((s) => s.account);
   const transact = useStore((s) => s.transact);
   const deskError = useStore((s) => s.error);
@@ -46,6 +50,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const now = useSyncExternalStore(noopSubscribe, currentMinute, () => 0);
   const [tab, setTab] = useState<DetailTab>("overview");
 
+  const creatorMode = useMode() === "creator";
   const [operationError, setOperationError] = useState("");
   const [working, setWorking] = useState(false);
 
@@ -85,6 +90,9 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const rangeLabel = RANGES.find((r) => r.value === range)?.label ?? "";
   const d3m = series[series.length - 1] / series[0] - 1;
   const live = !index.snapshotPrices;
+  // In the Creator section the page is for remixing; a saved snapshot has nothing to remix or trade.
+  const remixing = creatorMode && live;
+  const source = index.remixOf && (indexes.find((i) => i.id === index.remixOf!.id) ?? index.remixOf);
   const basket = {
     rows: (locked ? locked.teaser : parts).map((p) => ({ symbol: p.symbol, weight: p.weight, i: index.positions.findIndex((q) => q.symbol === p.symbol) })),
     hidden: locked ? locked.holdings - locked.teaser.length : 0,
@@ -122,6 +130,9 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
                 {index.snapshotPrices
                   ? <span className="text-ink-3">{index.creator === "you" ? "Shared by creator" : `@${index.creator}`}</span>
                   : <Link href={`/u/${encodeURIComponent(index.creator)}`} className="font-semibold text-ink-2 hover:text-ink hover:underline">@{index.creator}</Link>}
+                {source && (
+                  <span className="text-ink-3">remix of <Link href={`/i/${source.id}`} className="font-semibold text-ink-2 hover:text-ink hover:underline">{source.name}</Link></span>
+                )}
                 {index.themes.map((t) => <Chip key={t}>{THEME_LABEL[t]}</Chip>)}
               </div>
             </div>
@@ -204,7 +215,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
                   {live && !locked && <Movers index={index} weights={weights} market={market} range={range} label={rangeLabel} />}
                 </div>
               )}
-              {tab === "holdings" && (locked ? <LockedHoldings index={index} bySymbol={bySymbol} /> : (
+              {tab === "holdings" && (locked ? <LockedHoldings index={index} bySymbol={bySymbol} remixing={remixing} /> : (
                 <HoldingsTable index={index} weights={weights} cashWeight={cashWeight} prices={prices} market={market} bySymbol={bySymbol} />
               ))}
               {tab === "rules" && <RulesPanel index={index} largest={largest} cashWeight={cashWeight} fee={fee} permission={permission} feeChange={feeChange} />}
@@ -224,8 +235,10 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
         </div>
 
         <div id="trade" className="flex scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4">
-          <TradeCard index={index} nav={nav} weights={weights} cashWeight={cashWeight} ready={ready && !!saved} />
-          <OnchainPanel index={index} mine={mine} />
+          {remixing
+            ? <RemixCard index={index} bySymbol={bySymbol} ready={ready && !!saved} />
+            : <TradeCard index={index} nav={nav} weights={weights} cashWeight={cashWeight} ready={ready && !!saved} />}
+          {(!remixing || mine) && <OnchainPanel index={index} mine={mine} />}
           {mine && !locked && (
             <>
               <Link href="/creator" className="block text-center text-sm font-semibold text-ink-2 underline underline-offset-4 hover:text-ink">View holders and creator earnings</Link>
@@ -236,7 +249,18 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
         </div>
       </div>
 
-      {live && <MobileTradeBar price={usd(nav)} canSell={!!holding} />}
+      {live && (remixing ? (
+        <MobileActionBar label={locked ? "Unlock to remix" : "Start from this index"} value={locked ? usd(REMIX_UNLOCK_CENTS / 100) : `${holdingCount} holdings`}>
+          {locked
+            ? <a href="#trade" className="grid h-11 place-items-center rounded-full bg-brand px-7 text-sm font-semibold text-white">Unlock</a>
+            : <Link href={remixHref(index)} className="grid h-11 place-items-center rounded-full bg-brand px-7 text-sm font-semibold text-white">Remix</Link>}
+        </MobileActionBar>
+      ) : (
+        <MobileActionBar label="Price per unit" value={usd(nav)}>
+          {!!holding && <a href="#trade" onClick={() => tradeSide("sell")} className="grid h-11 place-items-center rounded-full bg-tray px-5 text-sm font-semibold">Sell</a>}
+          <a href="#trade" onClick={() => tradeSide("buy")} className="grid h-11 place-items-center rounded-full bg-brand px-7 text-sm font-semibold text-white">Buy</a>
+        </MobileActionBar>
+      ))}
     </div>
   );
 }
@@ -312,10 +336,6 @@ function BasketPanel({ index, rows, hidden, cash, weights }: {
       </p>
     </div>
   );
-}
-
-function LockIcon() {
-  return <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
 }
 
 /** What moved the index over the range: each stock's weight times its own return, as diverging bars. */
@@ -536,7 +556,7 @@ function ApprovalPanel({ index, weights, cashWeight, proposal, projected, mine, 
 }
 
 /** The paywalled holdings list: the teaser rows from the server, then a card in place of the rest. */
-function LockedHoldings({ index, bySymbol }: { index: Index; bySymbol: Map<string, Stock> }) {
+function LockedHoldings({ index, bySymbol, remixing }: { index: Index; bySymbol: Map<string, Stock>; remixing: boolean }) {
   const locked = index.locked!;
   const hidden = locked.holdings - locked.teaser.length;
   return (
@@ -574,12 +594,12 @@ function LockedHoldings({ index, bySymbol }: { index: Index; bySymbol: Map<strin
               </div>
               <div className="absolute inset-0 grid place-items-center bg-paper/60 p-4">
                 <div className="max-w-sm rounded-2xl border border-line bg-panel p-5 text-center shadow-[0_8px_30px_rgb(0_0_0/0.08)]">
-                  <p className="text-[15px] font-semibold">Buy to see the full basket</p>
+                  <p className="text-[15px] font-semibold">{remixing ? "Unlock the full basket to remix it" : "Buy to see the full basket"}</p>
                   <p className="mt-1 text-[13px] text-ink-2">
                     {hidden} {locked.teaser.length ? "more " : ""}{hidden === 1 ? "stock" : "stocks"}, each with its weight and the reason it’s in.
-                    Unlocks as soon as your first order fills.
+                    {remixing ? ` One payment of ${usd(REMIX_UNLOCK_CENTS / 100)}.` : " Unlocks as soon as your first order fills."}
                   </p>
-                  <a href="#trade" className="mt-3 inline-grid h-10 place-items-center rounded-full bg-brand px-5 text-[14px] font-semibold text-white">Buy this index</a>
+                  <a href="#trade" className="mt-3 inline-grid h-10 place-items-center rounded-full bg-brand px-5 text-[14px] font-semibold text-white">{remixing ? "Unlock to remix" : "Buy this index"}</a>
                 </div>
               </div>
             </li>
@@ -607,8 +627,8 @@ type Review = {
   sellAll: boolean;
 };
 
-/** On phones, Buy and Sell stay on screen until the trade card scrolls into view. */
-function MobileTradeBar({ price, canSell }: { price: string; canSell: boolean }) {
+/** On phones, the page's main action stays on screen until the action card scrolls into view. */
+function MobileActionBar({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const trade = document.getElementById("trade");
@@ -620,9 +640,8 @@ function MobileTradeBar({ price, canSell }: { price: string; canSell: boolean })
   if (!show) return null;
   return (
     <div className="fixed inset-x-0 bottom-[calc(57px+env(safe-area-inset-bottom))] z-20 flex items-center gap-2.5 border-t border-line bg-paper px-4 py-2.5 lg:hidden">
-      <div className="mr-auto"><p className="text-[11px] text-ink-3">Price per unit</p><p className="num text-[17px] font-semibold">{price}</p></div>
-      {canSell && <a href="#trade" onClick={() => tradeSide("sell")} className="grid h-11 place-items-center rounded-full bg-tray px-5 text-sm font-semibold">Sell</a>}
-      <a href="#trade" onClick={() => tradeSide("buy")} className="grid h-11 place-items-center rounded-full bg-brand px-7 text-sm font-semibold text-white">Buy</a>
+      <div className="mr-auto"><p className="text-[11px] text-ink-3">{label}</p><p className="num text-[17px] font-semibold">{value}</p></div>
+      {children}
     </div>
   );
 }

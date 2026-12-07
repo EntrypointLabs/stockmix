@@ -9,6 +9,7 @@ import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
 import { THEME_LABEL, type Stock, type Theme } from "@/lib/universe";
 import { Spark } from "./chart";
+import { useMode } from "./mode";
 import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL, Pills, Tabs } from "./ui";
 
 type Filter = "all" | Theme;
@@ -32,6 +33,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
   const indexes = deskIndexes ?? initialIndexes;
   const { stats } = useMarket(stocks);
   const [filter, setFilter] = useState<Filter>("all");
+  const creatorMode = useMode() === "creator";
 
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<"all" | "community" | "sample">("all");
@@ -81,7 +83,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
     <>
       <section className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 pb-5" aria-labelledby="explore-title">
         <h1 id="explore-title" className="sr-only">Markets</h1>
-        <p className="text-[15px] text-ink-2">Every index, its price and how it moved.</p>
+        <p className="text-[15px] text-ink-2">{creatorMode ? "Pick an index to remix into your own." : "Every index, its price and how it moved."}</p>
         <div className="relative w-full sm:w-[340px]">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-3">
             <circle cx="7" cy="7" r="4.6" stroke="currentColor" strokeWidth="1.6" /><path d="m10.6 10.6 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -161,7 +163,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
                     <IndexMark weights={weights} hue={index.hue} size={30} />
                     <div className="min-w-0">
                       <span className="block break-words text-[14px] font-semibold leading-snug sm:text-[15px]">{index.name}</span>
-                      <span className="block truncate text-[13px] text-ink-3">{index.sample ? "" : `@${index.creator} · `}{basketLine(index)}</span>
+                      <span className="block truncate text-[13px] text-ink-3">{index.sample ? "" : `@${index.creator} · `}{basketLine(index, creatorMode)}</span>
                     </div>
                   </div>
                   <span className="num text-right text-[15px] font-semibold">{usd(nav)}</span>
@@ -242,9 +244,9 @@ function MoverPanel({ title, tag, rows, metric, empty }: {
 /** Symbols this reader may see: all of them, or only the teaser when the basket is gated. */
 const shownSymbols = (index: Index) => index.locked ? index.locked.teaser.map((t) => t.symbol) : index.positions.map((p) => p.symbol);
 
-function basketLine(index: Index) {
+function basketLine(index: Index, creatorMode: boolean) {
   const total = index.locked?.holdings ?? index.positions.length;
   const symbols = shownSymbols(index).slice(0, 3);
-  if (!symbols.length) return `${total} stocks · unlocks after you buy`;
+  if (!symbols.length) return `${total} stocks · ${creatorMode ? "unlock to remix" : "unlocks after you buy"}`;
   return `${symbols.join(" · ")}${total > symbols.length ? ` +${total - symbols.length}` : ""}`;
 }

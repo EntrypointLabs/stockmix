@@ -1,7 +1,7 @@
 "use client";
 
 import { toPng } from "html-to-image";
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { signedPct, usd } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { avatarColor, Mark } from "./nav";
@@ -13,28 +13,34 @@ import { IndexMark, Toggle } from "./ui";
  * preview on the left, and on the right the card style, what to show, a caption, the profile photo, then Save image
  * with Copy text and Post beneath it.
  */
-type Style = "midnight" | "paper" | "signal";
+type Style = "signal" | "paper";
 
 const STYLES: { id: Style; label: string; swatch: string }[] = [
-  { id: "midnight", label: "Midnight", swatch: "linear-gradient(135deg,#0b0f1e,#1d2546)" },
+  { id: "signal", label: "Mandate", swatch: "linear-gradient(135deg,#e5484d,#a3232b)" },
   { id: "paper", label: "Paper", swatch: "#ffffff" },
-  { id: "signal", label: "Red", swatch: "linear-gradient(135deg,#e5484d,#a3232b)" },
 ];
 
-const THEME: Record<Style, { card: string; text: string; muted: string; chip: string; dots: string; line: string; logoBg: string }> = {
-  midnight: {
-    card: "radial-gradient(120% 90% at 100% 0%, #26305a 0%, transparent 55%), linear-gradient(160deg, #0b0f1e 0%, #121833 100%)",
-    text: "#ffffff", muted: "rgb(255 255 255 / 0.62)", chip: "rgb(255 255 255 / 0.12)", dots: "rgb(255 255 255 / 0.09)", line: "rgb(255 255 255 / 0.18)", logoBg: "#ffffff",
-  },
+const THEME: Record<Style, { card: string; stub: string; text: string; muted: string; chip: string; dots: string; line: string; logoBg: string }> = {
   paper: {
     card: "linear-gradient(160deg, #ffffff 0%, #f4f5f7 100%)",
+    stub: "#eef0f3",
     text: "#0a0b0d", muted: "#5b616e", chip: "rgb(10 11 13 / 0.07)", dots: "rgb(10 11 13 / 0.07)", line: "rgb(10 11 13 / 0.16)", logoBg: "#0a0b0d",
   },
   signal: {
-    card: "radial-gradient(120% 90% at 100% 0%, #ff7b7f 0%, transparent 50%), linear-gradient(160deg, #e5484d 0%, #9e1f27 100%)",
+    card: "radial-gradient(120% 90% at 100% 0%, #ff7b7f 0%, transparent 50%), linear-gradient(160deg, #e5484d 0%, #a3232b 100%)",
+    stub: "linear-gradient(160deg, #a3232b 0%, #8a1a21 100%)",
     text: "#ffffff", muted: "rgb(255 255 255 / 0.75)", chip: "rgb(255 255 255 / 0.18)", dots: "rgb(255 255 255 / 0.12)", line: "rgb(255 255 255 / 0.3)", logoBg: "#ffffff",
   },
 };
+
+/** Cut a semicircle out of both corners on one edge, so the body and stub of the card meet like a torn receipt. */
+const BITE = 11;
+function notches(edge: "top" | "bottom"): CSSProperties {
+  const y = edge === "top" ? "0" : "100%";
+  const cut = (x: string) => `radial-gradient(circle ${BITE}px at ${x} ${y}, #0000 98%, #000)`;
+  const mask = `${cut("0")} left / 51% 100% no-repeat, ${cut("100%")} right / 51% 100% no-repeat`;
+  return { mask, WebkitMask: mask };
+}
 
 /** What is being shared: a position, an index, or a profile. */
 export type ShareSubject = {
@@ -72,7 +78,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const [style, setStyle] = useState<Style>("midnight");
+  const [style, setStyle] = useState<Style>("signal");
   const [dollars, setDollars] = useState(true);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState("");
@@ -156,10 +162,11 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
       <div className="grid max-h-[calc(100svh-69px)] overflow-y-auto sm:max-h-[calc(92svh-69px)] md:grid-cols-[minmax(0,1fr)_350px]">
         {/* Preview */}
         <div className="grid place-items-center bg-paper px-4 py-8 sm:px-8 sm:py-12">
-          <div ref={card} className="relative w-full max-w-[416px] overflow-hidden rounded-2xl" style={{ background: t.card, color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
+          <div ref={card} className="w-full max-w-[416px]" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
+          <div className="relative overflow-hidden rounded-t-2xl" style={{ background: t.card, ...notches("bottom") }}>
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3/5"
               style={{ backgroundImage: `radial-gradient(${t.dots} 1px, transparent 1.2px)`, backgroundSize: "14px 14px", maskImage: "linear-gradient(to left, black, transparent)", WebkitMaskImage: "linear-gradient(to left, black, transparent)" }} />
-            <div className="relative p-6">
+            <div className="relative px-6 pb-7 pt-6">
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl text-[18px] font-bold uppercase text-white"
                   style={{ background: photo ? undefined : avatarColor(handle) }}>
@@ -202,8 +209,12 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
               )}
               {caption.trim() && <p className="mt-4 text-[15px] leading-snug" style={{ color: t.text }}>“{caption.trim()}”</p>}
 
-              <div className="mt-7 border-t border-dashed" style={{ borderColor: t.line }} />
-              <div className="mt-5 flex items-end justify-between gap-4">
+            </div>
+            {/* The perforation between the bites, like a receipt's tear line */}
+            <span aria-hidden className="absolute inset-x-5 bottom-0 border-t-2 border-dashed" style={{ borderColor: t.line }} />
+          </div>
+          <div className="rounded-b-2xl px-6 pb-6 pt-5" style={{ background: t.stub, ...notches("top") }}>
+              <div className="flex items-end justify-between gap-4">
                 <span className="flex items-center gap-2 text-[17px] font-bold">
                   <span className="grid h-6 w-6 place-items-center rounded-full" style={{ background: t.logoBg, color: style === "paper" ? "#fff" : "#0a0b0d" }}><Mark size={13} /></span>
                   Mandate
@@ -213,7 +224,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
                   <span className="block truncate text-[13px] font-semibold">{shortLink}</span>
                 </span>
               </div>
-            </div>
+          </div>
           </div>
         </div>
 
@@ -221,7 +232,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
         <div className="grid content-start gap-6 border-t border-line p-5 sm:p-6 md:border-l md:border-t-0">
           <fieldset>
             <legend className="mb-2.5 text-[13px] font-medium text-ink-2">Card style</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {STYLES.map((s) => (
                 <button key={s.id} type="button" aria-pressed={style === s.id} onClick={() => setStyle(s.id)}
                   className={`grid justify-items-center gap-2 rounded-xl border px-2 py-3 text-[13px] font-semibold transition-colors ${style === s.id ? "border-ink bg-tray" : "border-line hover:bg-tray/60"}`}>

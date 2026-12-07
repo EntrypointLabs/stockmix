@@ -6,13 +6,13 @@ import type { Index, LogEntry } from "./index-model";
 import { THEME_LABEL } from "./universe";
 
 /** What we know about the reader when deciding whether they see the full basket. */
-export type Reader = { id: string; holds: ReadonlySet<string>; bought: ReadonlySet<string> } | null;
+export type Reader = { id: string; holds: ReadonlySet<string>; bought: ReadonlySet<string>; unlocked: ReadonlySet<string> } | null;
 
-/** The creator, anyone holding the index, anyone who bought it before, or everyone if the creator opened it. */
+/** The creator, anyone holding the index, anyone who bought it or paid to unlock it, or everyone if the creator opened it. */
 export function canSeeBasket(index: Index, reader: Reader) {
   if (index.publicBasket || index.snapshotPrices) return true;
   if (!reader) return false;
-  return (!!index.ownerId && index.ownerId === reader.id) || reader.holds.has(index.id) || reader.bought.has(index.id);
+  return (!!index.ownerId && index.ownerId === reader.id) || reader.holds.has(index.id) || reader.bought.has(index.id) || reader.unlocked.has(index.id);
 }
 
 /** One teaser holding for 3–4 stocks, two for 5 or more, none below that: never more than half the basket. */
@@ -85,5 +85,6 @@ export function redactIndex(index: Index, prices: Prices, live: Prices): Index {
     reasons: Object.fromEntries(Object.entries(index.reasons).filter(([symbol]) => visible.has(symbol))),
     flags: index.flags, mandate: index.mandate, feeChange: index.feeChange ?? null, publicBasket: false,
     pending: null, log: index.log.map((entry) => publicLogEntry(entry, index)), locked,
+    ...(index.remixOf ? { remixOf: index.remixOf } : {}),
   };
 }
