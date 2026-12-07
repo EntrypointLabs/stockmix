@@ -70,6 +70,12 @@ export function Nav() {
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh, path]);
 
+  // A new account that left setup half-way finishes it before using the app. Terms and Privacy stay readable.
+  const setupPending = ready && account?.onboarded === false && !LIGHT_ONLY.has(path) && path !== "/terms" && path !== "/privacy";
+  useEffect(() => {
+    if (setupPending) router.replace(`/welcome?next=${encodeURIComponent(path)}`);
+  }, [setupPending, router, path]);
+
   if (LIGHT_ONLY.has(path)) return null;
   const items = creator ? CREATOR : INVEST;
   const active = (href: string) => path === href || (href !== "/explore" && path.startsWith(`${href}/`));

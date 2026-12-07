@@ -3,6 +3,7 @@
 import { toPng } from "html-to-image";
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { signedPct, usd } from "@/lib/format";
+import { squarePhoto } from "@/lib/photo";
 import { useStore } from "@/lib/store";
 import { avatarColor, Mark } from "./nav";
 import type { Index } from "@/lib/index-model";
@@ -136,12 +137,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
     if (!chosen) return;
     setBusy("photo"); setNote("");
     try {
-      const bitmap = await createImageBitmap(chosen);
-      const side = Math.min(bitmap.width, bitmap.height);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 160;
-      canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 160, 160);
-      await transact({ action: "profile", avatar: canvas.toDataURL("image/jpeg", 0.82) });
+      await transact({ action: "profile", avatar: await squarePhoto(chosen) });
     } catch {
       setNote("Couldn’t use that photo. Try a JPG or PNG.");
     } finally { setBusy(""); }

@@ -23,11 +23,11 @@ export function modeForPath(path: string): Mode | null {
 }
 
 /** Pages with their own fixed light design. */
-export const LIGHT_ONLY = new Set(["/", "/account"]);
+export const LIGHT_ONLY = new Set(["/", "/account", "/welcome"]);
 
 /** Inline script for <head>: sets section and theme before first paint so a Creator page never flashes white. */
 export const MODE_BOOT = `(function(){try{var p=location.pathname,d=document.documentElement;
-if(p==="/"||p==="/account")return;
+if(p==="/"||p==="/account"||p==="/welcome")return;
 var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":(p==="/portfolio"||p==="/orders"||p==="/transfer")?"invest":localStorage.getItem("${KEY}");
 if(m==="creator"){d.dataset.mode="creator";d.dataset.theme="dark";}else d.dataset.theme="light";}catch(e){}})();`;
 

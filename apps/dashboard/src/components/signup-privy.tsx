@@ -31,7 +31,9 @@ function PrivyFlow(props: SignupProps) {
         const token = await getAccessToken();
         if (!token) throw new Error("Couldn’t get your Privy session.");
         await transact({ action: "privy-login", token });
-        router.replace(props.next);
+        // A new account sets up its profile and wallet first.
+        const fresh = useStore.getState().account?.onboarded === false;
+        router.replace(fresh ? `/welcome?next=${encodeURIComponent(props.next)}` : props.next);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Couldn’t connect your account. Try again.");
       }
