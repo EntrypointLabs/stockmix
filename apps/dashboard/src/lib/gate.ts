@@ -86,5 +86,6 @@ export function redactIndex(index: Index, prices: Prices, live: Prices): Index {
     flags: index.flags, mandate: index.mandate, feeChange: index.feeChange ?? null, publicBasket: false,
     pending: null, log: index.log.map((entry) => publicLogEntry(entry, index)), locked,
     ...(index.remixOf ? { remixOf: index.remixOf } : {}),
+    ...(index.coin ? { coin: index.coin } : {}),
   };
 }

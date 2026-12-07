@@ -182,6 +182,45 @@ vault published from that wallet stops unlocking their basket for buyers until i
 remains: the vault's rate is immutable, so fee edits in Creator Studio don't reach an existing vault. That is
 stricter than the app (a buyer can never be charged more than the vault shows), not looser.
 
+## BaseStonk index coin (7 December 2026)
+
+A creator can launch a coin for a published index on BaseStonk (Base mainnet, chain 8453) from Creator Studio,
+and the index page shows a coin card. The vault flow on Base Sepolia is unchanged; Base is a second Privy chain.
+
+**How it works.** The "+ Coin" pill on a Studio row opens a short form (name, ticker, opening cap, trade fee).
+Review signs BaseStonk's EIP-712 session message with the creator's Privy wallet (no gas, nothing sent) and trades
+it at `POST /agent/session` for a one-hour bearer. `POST /api/coin` (`prepare`) checks the bearer's wallet with
+BaseStonk, maps the index to a `launch/prepare` request and returns the unsigned transaction and verdict.
+"Launch on Base" sends `approvalTx` (if any) and `tx`, waits for the receipt, then `record` stores the coin in
+`index_coins` after confirming with BaseStonk that the session wallet created it. The coin card reads price,
+market cap, holders and creator fees through a cached server fetch (`lib/coin-stats.ts`).
+
+**Stock pair or dividends, not both.** BaseStonk refuses a stock-paired coin that also carries a dividend basket
+or holder rewards. The default is a USDC pair whose dividend basket mirrors the index: top 10 holdings by weight,
+renormalised to 10000 bps. The form says so in one line and offers "Paired with a stock" as the alternative.
+A coin's basket is public on Base, so launching one for a gated index reveals its top holdings; the review step
+says that.
+
+**Where the live API differed from its docs.**
+
+- The OpenAPI security scheme describes `personal_sign`; the EIP-712 `Authorization` message is what works.
+- A refused `launch/prepare` is not always a 422 with a verdict. The stock-pair-plus-basket case is a 422 with a
+  plain `{error}` body, and bad basket weights or fee splits are 400s. `prepareLaunch` handles each shape.
+- Prepare is limited to about 3 calls a minute and sessions to 3 an hour per IP (429 with `retryAfter`).
+- Trade fee is capped at 1000 bps. Stock tokens in the basket work without an `issuer` field.
+
+**Checked without spending anything.** Session mint, `whoami`, successful and refused `launch/prepare` calls and
+the read endpoints were run against the live API with a throwaway key. Tests mock the API.
+
+**Still needs a real mainnet launch to confirm.**
+
+1. Base enabled as a chain for the Privy app, and the creator's wallet holding ETH on Base for gas (about 11.8M gas).
+2. The Privy wallet's real EIP-712 signature being accepted (only a local key was tried).
+3. Sending `tx`, the receipt, and the coin appearing at the address `prepare` predicted.
+4. `record` right after launch: BaseStonk may take a moment to index the coin, so the client retries.
+5. The "Creator fees earned" figure, read from `/creators/{address}/summary`, on a coin that has traded.
+6. Opening market cap bounds (none are documented), and coin image or metadata, which the form does not send.
+
 ## The competition
 
 - **Event:** Stocks Maxxing Season, run by Base. https://base.org/stocksmaxxing, rules at
@@ -227,6 +266,7 @@ volume instead (single Node host). Environment variables, all optional:
 | `NEXT_PUBLIC_MANDATE_CONTACT` | Contact on Terms and Privacy |
 | `MANDATE_PUBLISHER_KEY` | Testnet key: signs publish permits and updates the price oracle |
 | `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | RPC for on-chain reads (defaults to the public one) |
+| `NEXT_PUBLIC_BASE_RPC_URL` | RPC for Base mainnet reads in the coin launch (defaults to the public one) |
 | `MANDATE_PUBLISHER_KEY` | Signs publish permits for the vault factory; must be the key whose address is `publisher` in `84532.json` |
 
 Next.js is version 16 with Cache Components. Read `apps/dashboard/node_modules/next/dist/docs/` before changing routing
@@ -265,10 +305,12 @@ apps/dashboard/src/
   app/
     explore/, create/, creator/, portfolio/, i/[id]/, account/
     terms/, privacy/        Legal pages
-    api/desk/route.ts       The one API: sign-in, publish, trade, simulate; every write goes through desk-sync
+    api/desk/route.ts       The main API: sign-in, publish, trade, simulate; every write goes through desk-sync
+    api/coin/route.ts       Index coin: prepare a BaseStonk launch, record the coin, read its stats
   components/
     signup-flow.tsx, signup-privy.tsx, account-form.tsx, auth-shell.tsx   Sign-in
     index-view.tsx          Index page; onchain-panel.tsx is its vault panel
+    coin-launcher.tsx, coin-card.tsx   Launch a coin from Studio; the coin card on the index page
     composer.tsx, manual-builder.tsx, creator-studio.tsx, portfolio.tsx, explore-market.tsx
     legal-page.tsx, site-footer.tsx, nav.tsx, ui.tsx, chart.tsx
   lib/
@@ -279,6 +321,8 @@ apps/dashboard/src/
     desk-db.ts              SQLite schema and every server operation
     desk-sync.ts            Blob sync for SQLite on Vercel (tested with simulated write races)
     chain.ts                viem: wallet, vault reads, buy, redeem, trim, publish to the factory
+    basestonk.ts            BaseStonk API: index-to-launch mapping, prepare, reads (tested); the host lives here
+    base-chain.ts           Base mainnet in the browser: session signature, send and confirm a prepared launch
     index-model.ts          Index type, seed indexes, settle()
     privy-server.ts         Privy settings and token verification
     stocks.ts, universe.ts, market.ts, history.ts, store.ts, format.ts

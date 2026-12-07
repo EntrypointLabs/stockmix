@@ -4,6 +4,7 @@ import { useMode } from "./mode";
 import { indexSubject, ShareButton, ShareDialog } from "./share-card";
 import { DashboardSkeleton } from "./skeletons";
 import { OnchainPanel } from "./onchain-panel";
+import { CoinCard } from "./coin-card";
 import { LockIcon, RemixCard, remixHref } from "./remix-card";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -239,6 +240,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
             ? <RemixCard index={index} bySymbol={bySymbol} ready={ready && !!saved} />
             : <TradeCard index={index} nav={nav} weights={weights} cashWeight={cashWeight} ready={ready && !!saved} />}
           {(!remixing || mine) && <OnchainPanel index={index} mine={mine} />}
+          <CoinCard index={index} mine={mine} />
           {mine && !locked && (
             <>
               <Link href="/creator" className="block text-center text-sm font-semibold text-ink-2 underline underline-offset-4 hover:text-ink">View holders and creator earnings</Link>
