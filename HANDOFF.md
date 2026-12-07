@@ -53,6 +53,10 @@ These need an account or a key this repository can't hold.
   JavaScript on every Vercel build and rewrote its text. That was a copyright and eligibility risk and made
   our build depend on their site. It is deleted; `landing.tsx` rebuilds the same look in our own code and is the
   landing. `cash-app-preview/` and `vercel.json` are gone.
+- **Design reference: Robinhood.** Sign-in and Portfolio follow Robinhood's web app. Portfolio copies its home
+  layout: a large balance that follows the cursor on a bare line chart coloured by direction, range tabs
+  underlined in that colour, a Buying power row that opens, flat History rows, and a sticky holdings card on the
+  right (below the chart on phones). Screenshots: `screenshots/portfolio-*.png`.
 - **Demo password accounts once Privy is on:** hidden, so there is one account system. Set
   `MANDATE_ALLOW_DEMO_ACCOUNTS=1` to keep them as a "Use a demo account instead" link (useful if judges
   should not need their own email).

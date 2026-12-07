@@ -4,15 +4,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { readHoldings } from "@/lib/chain";
-import { usd } from "@/lib/format";
+import { signedPct, usd } from "@/lib/format";
 import { historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
-import { PriceChart, Spark } from "./chart";
-import { Delta, IndexMark, Pills, Tray } from "./ui";
+import { PriceChart, Spark, trendColor } from "./chart";
+import { Delta, IndexMark, Tray } from "./ui";
 
 export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
@@ -47,12 +47,18 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
       const h = held[index.id];
       return { index, ...st, value: h.tokens * st.nav, cost: h.cost };
     });
-  const chart = (positions[0]?.series ?? []).map((_, i) =>
+  const holdings = (positions[0]?.series ?? []).map((_, i) =>
     positions.reduce((total, position) => total + position.series[i] * held[position.index.id].tokens, 0),
   ).slice(-range);
-  const chartValue = chart[hover ?? chart.length - 1];
+  // Cash is held flat, so the line is today's account with its current holdings carried back over the range.
+  const chart = holdings.map((value) => value + usdc);
   const invested = positions.reduce((a, p) => a + p.value, 0);
   const cost = positions.reduce((a, p) => a + p.cost, 0);
+  const total = invested + usdc;
+  const shown = chart.length > 1 ? chart[hover ?? chart.length - 1] : total;
+  const change = chart.length > 1 ? shown - chart[0] : 0;
+  const rangeLabel = RANGES.find((r) => r.value === range)?.long ?? "";
+  const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
   if (!ready || error) return <p role="status" className="pt-10">{error || "Loading portfolio…"}</p>;
   if (!account) return <section className="pt-10">
@@ -65,107 +71,148 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   </section>;
 
   return (
-    <div className="pt-8">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-[14px] font-medium text-ink-3">Portfolio value · @{account.handle}</h1>
-        <Link href="/account" className="text-sm font-medium underline-offset-4 hover:underline">Account</Link>
-      </div>
-      <div className="num mt-1 text-[36px] font-semibold leading-none tracking-[-0.02em]">{usd(invested + usdc)}</div>
-      <div className="mt-2 flex items-center gap-2 text-[13px]">
-        {cost > 0 && <Delta value={invested / cost - 1} className="font-medium" />}
-        <span className="text-ink-3">
-          {usd(invested)} in positions · {usd(usdc)} buying power
-        </span>
+    <div className="grid gap-x-12 pt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-[14px] font-medium text-ink-3">Portfolio value</h1>
+          <Link href="/account" className="text-[13px] font-medium text-ink-2 underline-offset-4 hover:text-ink hover:underline">Account</Link>
+        </div>
+        <div className="num mt-1 text-[40px] font-semibold leading-none tracking-[-0.025em] sm:text-[44px]" aria-live="polite">{usd(shown)}</div>
+        <div className="num mt-2.5 flex flex-wrap items-center gap-x-2 text-[14px] font-medium">
+          {chart.length > 1 ? (
+            <>
+              <span style={{ color }}>{change >= 0 ? "+" : "−"}{usd(Math.abs(change))} ({signedPct(chart[0] ? change / chart[0] : 0)})</span>
+              <span className="text-ink-3">{hover === null ? rangeLabel : agoLabel(chart.length - 1 - hover)}</span>
+            </>
+          ) : cost > 0 ? (
+            <><Delta value={invested / cost - 1} /><span className="text-ink-3">All time</span></>
+          ) : (
+            <span className="text-ink-3">Buy an index to start tracking performance</span>
+          )}
+        </div>
+
+        {chart.length > 1 && (
+          <section className="mt-10" aria-label="Portfolio performance">
+            <PriceChart values={chart} hover={hover} onHover={setHover} height={260} fill={false} label={(i) => agoLabel(chart.length - 1 - i)} />
+            <div className="mt-4 flex items-end justify-between gap-4 border-b border-line">
+              <div className="flex gap-1" role="group" aria-label="Chart range">
+                {RANGES.map((r) => {
+                  const on = r.value === range;
+                  return (
+                    <button key={r.value} type="button" aria-pressed={on}
+                      onClick={() => { setHover(null); setRange(r.value); }}
+                      className={`num -mb-px border-b-2 px-2.5 pb-3 pt-1 text-[13px] font-semibold transition-colors ${on ? "" : "border-transparent text-ink-3 hover:text-ink"}`}
+                      style={on ? { color, borderColor: color } : undefined}>
+                      {r.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="hidden pb-3 text-[12px] text-ink-3 sm:block">{historyLabel()} history of current holdings</span>
+            </div>
+            <p className="mt-2 text-[12px] text-ink-3 sm:hidden">{historyLabel()} history of current holdings</p>
+          </section>
+        )}
+
+        <details className="group mt-6 border-b border-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+            Buying power
+            <span className="num flex items-center gap-2">
+              {usd(usdc)}
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className="text-ink-3 transition-transform group-open:rotate-180">
+                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </summary>
+          <dl className="num grid max-w-sm grid-cols-[1fr_auto] gap-y-2 pb-5 text-[14px]">
+            <dt className="text-ink-2">Cash</dt><dd className="text-right">{usd(usdc)}</dd>
+            <dt className="text-ink-2">In indexes</dt><dd className="text-right">{usd(invested)}</dd>
+            <dt className="font-semibold">Total</dt><dd className="text-right font-semibold">{usd(total)}</dd>
+          </dl>
+        </details>
       </div>
 
-      {onchain.length > 0 && (
-        <section className="mt-6 max-w-3xl" aria-label="On-chain holdings">
-          <Tray label="On-chain holdings" aside="Base Sepolia testnet">
-            <ul className="divide-y divide-line">
-              {onchain.map((holding) => (
-                <li key={holding.indexId}>
-                  <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-4 px-4 py-3.5 text-[15px] hover:bg-tray/70 sm:px-5">
-                    <span className="min-w-0 truncate font-medium">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
-                    <span className="num shrink-0 text-right"><span className="font-semibold">{usd(holding.value)}</span> <span className="text-ink-3">· {holding.shares.toFixed(4)} shares</span></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+      <aside className="mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0" aria-label="Your holdings">
+        <div className="lg:sticky lg:top-6">
+          <Tray label="Indexes" aside={positions.length ? `${positions.length} held` : undefined}>
+            {positions.length ? (
+              <ul className="divide-y divide-line">
+                {positions.map(({ index, value, cost, series, weights }) => (
+                  <li key={index.id}>
+                    <Link href={`/i/${index.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-tray/70">
+                      <IndexMark weights={weights} hue={index.hue} size={28} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-semibold">{index.name}</div>
+                        <div className="num text-[12px] text-ink-3">{held[index.id].tokens.toFixed(4)} units</div>
+                      </div>
+                      <Spark values={series.slice(-range)} className="h-7 w-[60px] shrink-0" />
+                      <div className="w-[84px] shrink-0 text-right">
+                        <div className="num text-[14px] font-semibold">{usd(value)}</div>
+                        <Delta value={value / cost - 1} className="text-[12px]" />
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-4 py-5 text-[14px] text-ink-2">
+                <p>You don&apos;t hold an index yet.</p>
+                <Link href="/explore" className="mt-3 inline-flex rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-white">Explore indexes</Link>
+              </div>
+            )}
           </Tray>
-        </section>
-      )}
 
-      {chart.length > 1 && (
-        <section className="mt-6 max-w-3xl" aria-label="Position performance">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <p className="font-medium">Current holdings · {historyLabel().toLowerCase()} history</p>
-            <span className="num text-ink-2">{hover === null ? "Latest" : `${chart.length - 1 - hover} days ago`} · {usd(chartValue)}</span>
-          </div>
-          <PriceChart values={chart} hover={hover} onHover={setHover} height={190} />
-          <div className="mt-3">
-            <Pills options={[{ value: 7, label: "1W" }, { value: 30, label: "1M" }, { value: 90, label: "3M" }]}
-              value={range} onChange={(value) => { setHover(null); setRange(value); }} />
-          </div>
-        </section>
-      )}
+          {onchain.length > 0 && (
+            <Tray label="On-chain" aside="Base Sepolia testnet" className="mt-4">
+              <ul className="divide-y divide-line">
+                {onchain.map((holding) => (
+                  <li key={holding.indexId}>
+                    <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-tray/70">
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
+                        <span className="num block text-[12px] text-ink-3">{holding.shares.toFixed(4)} shares</span>
+                      </span>
+                      <span className="num shrink-0 text-[14px] font-semibold">{usd(holding.value)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Tray>
+          )}
+        </div>
+      </aside>
 
-      <h2 className="mb-3 mt-10 text-[20px] font-semibold tracking-[-0.01em]">Indexes you hold</h2>
-      {positions.length ? (
-        <Tray>
-          <ul>
-            {positions.map(({ index, value, cost, series, weights }) => (
-              <li key={index.id} className="border-b border-line last:border-0">
-                <Link href={`/i/${index.id}`} className="flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-tray/70">
-                  <IndexMark weights={weights} hue={index.hue} size={32} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-medium">{index.name}</div>
-                    <div className="text-[13px] text-ink-3">{held[index.id].tokens.toFixed(4)} units</div>
-                  </div>
-                  <Spark values={series.slice(-30)} className="hidden h-8 w-[100px] sm:block" />
-                  <div className="w-28 text-right">
-                    <div className="num text-[15px] font-medium">{usd(value)}</div>
-                    <Delta value={value / cost - 1} className="text-[12px]" />
-                  </div>
+      <section className="mt-10 min-w-0 lg:col-start-1 lg:row-start-2" aria-labelledby="history-heading">
+        <h2 id="history-heading" className="text-[20px] font-semibold tracking-[-0.01em]">History</h2>
+        {orders.length ? (
+          <ul className="mt-2 divide-y divide-line border-b border-line">
+            {orders.map((order) => (
+              <li key={order.id}>
+                <Link href={`/i/${order.indexId}`} className="flex items-center justify-between gap-4 py-4 hover:bg-tray/40">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{order.indexName}</span>
+                    <span className="num block text-[13px] text-ink-3">
+                      {order.side === "buy" ? "Buy" : "Sell"} · {order.units.toFixed(4)} units at {usd(order.price)} · {new Date(order.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="num block text-[15px] font-semibold">{order.side === "buy" ? "−" : "+"}{usd(order.amount + order.fee)}</span>
+                    {order.fee > 0 && <span className="num block text-[12px] text-ink-3">Includes {usd(order.fee)} creator fee</span>}
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
-        </Tray>
-      ) : (
-        <Empty text="You don't hold an index yet." href="/explore" cta="Explore indexes" />
-      )}
-
-      <h2 className="mb-3 mt-10 text-xl font-semibold">Order history</h2>
-      {orders.length ? (
-        <Tray>
-          <ul className="divide-y divide-line">
-            {orders.map((order) => (
-              <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-                <div>
-                  <Link href={`/i/${order.indexId}`} className="text-sm font-semibold hover:underline">{order.side === "buy" ? "Bought" : "Sold"} {order.indexName}</Link>
-                  <p className="mt-1 text-xs text-ink-3">{order.units.toFixed(4)} units at {usd(order.price)} · {new Date(order.at).toLocaleDateString("en-US")}</p>
-                </div>
-                <div className="text-right text-sm">
-                  <p className="num font-semibold">{order.side === "buy" ? "−" : "+"}{usd(order.amount + order.fee)}</p>
-                  {order.fee > 0 && <p className="text-xs text-ink-3">Includes {usd(order.fee)} creator fee</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Tray>
-      ) : <p className="text-sm text-ink-2">Your filled buy and sell orders will appear here.</p>}
-
+        ) : <p className="mt-2 text-sm text-ink-2">Your filled buy and sell orders will appear here.</p>}
+      </section>
     </div>
   );
 }
 
-function Empty({ text, href, cta }: { text: string; href: string; cta: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-5 py-5 text-[15px] text-ink-2">
-      {text}
-      <Link href={href} className="rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-white">
-        {cta}
-      </Link>
-    </div>
-  );
-}
+const RANGES = [
+  { value: 7, label: "1W", long: "Past week" },
+  { value: 30, label: "1M", long: "Past month" },
+  { value: 90, label: "3M", long: "Past 3 months" },
+];
+
+const agoLabel = (days: number) => (days === 0 ? "Today" : days === 1 ? "1 day ago" : `${days} days ago`);

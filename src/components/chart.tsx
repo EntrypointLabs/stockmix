@@ -66,11 +66,17 @@ export function PriceChart({
   hover,
   onHover,
   height = 300,
+  fill = true,
+  label,
 }: {
   values: number[];
   hover: number | null;
   onHover: (i: number | null) => void;
   height?: number;
+  /** Shade under the line. Off gives the bare line Robinhood-style charts use. */
+  fill?: boolean;
+  /** Text shown above the cursor, such as the hovered day's date. */
+  label?: (i: number) => string;
 }) {
   const id = useId();
   const W = 1000;
@@ -98,7 +104,7 @@ export function PriceChart({
             <stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d={`${line}L${W} ${height}L0 ${height}Z`} fill={`url(#${id})`} />
+        {fill && <path d={`${line}L${W} ${height}L0 ${height}Z`} fill={`url(#${id})`} />}
         <line x1="0" x2={W} y1={baseline} y2={baseline} stroke="#0e0e0f" strokeOpacity="0.35" strokeDasharray="1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
         <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -109,6 +115,14 @@ export function PriceChart({
             className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
             style={{ left: `${(at[0] / W) * 100}%`, top: at[1], background: color }}
           />
+          {label && hover != null && (
+            <span
+              className="num pointer-events-none absolute -top-6 whitespace-nowrap text-[12px] font-medium text-ink-3"
+              style={{ left: `clamp(0px, calc(${(at[0] / W) * 100}% - 28px), calc(100% - 56px))` }}
+            >
+              {label(Math.min(hover, values.length - 1))}
+            </span>
+          )}
         </>
       )}
     </div>
