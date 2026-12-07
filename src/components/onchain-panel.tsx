@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Address, WalletClient } from "viem";
 import {
-  ChainError, buy, connectWallet, factoryNeedsPermit, type PublishPermit, describeError, explorer, faucet, hasWallet, missingTokens, onchainReady, publishOnchain,
+  ChainError, MIN_GAS, buy, connectWallet, factoryNeedsPermit, gasBalance, type PublishPermit, describeError, explorer, faucet, hasWallet, missingTokens, onchainReady, publishOnchain,
   readVault, rebalance, redeem, vaultFor, type VaultState,
 } from "@/lib/chain";
 import { usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
 import { SignInLink } from "./account-form";
+import { useEmbeddedWallet } from "./embedded-wallet";
 import { Tray } from "./ui";
 
 /**
@@ -28,6 +29,10 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   const linked = useStore((s) => s.wallets);
   const restricted = useStore((s) => s.restricted);
   const transact = useStore((s) => s.transact);
+  // A signed-in user's Privy wallet needs no extension; a browser wallet is the alternative.
+  const embedded = useEmbeddedWallet();
+  const useEmbedded = Boolean(embedded?.signedIn && account);
+  const canConnect = useEmbedded || hasWallet();
 
   const load = useCallback(async (address?: Address) => {
     const found = await vaultFor(index.id);
@@ -71,10 +76,11 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
     try {
       let connected = wallet;
       if (!connected) {
-        const { wallet: client, address } = await connectWallet();
+        const { wallet: client, address } = await connectWallet(useEmbedded ? await embedded!.connect() : undefined);
         connected = { client, address };
         setWallet(connected);
       }
+      if (useEmbedded && label !== "connect") await ensureGas(connected.client, connected.address);
       await action(connected.client);
       await refresh(connected.address);
     } catch (cause) {
@@ -82,6 +88,13 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
     } finally {
       setBusy("");
     }
+  }
+
+  /** A Privy wallet starts empty, so the server tops it up with testnet gas once it is linked to the account. */
+  async function ensureGas(client: WalletClient, address: Address) {
+    if (await gasBalance(address) >= MIN_GAS) return;
+    if (!linked.includes(address.toLowerCase() as Address)) await guard(() => linkWallet(client, address));
+    await guard(() => transact({ action: "gas", address: address.toLowerCase() }));
   }
 
   /** Proves the wallet is yours (a free signature), then lets the server read your vault shares and unlock the basket. */
@@ -132,19 +145,20 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   const value = Number(amount);
 
   return (
-    <Tray label="On-chain vault" aside="Base Sepolia testnet">
+    <div className={vault ? "order-first" : undefined}>
+    <Tray label={vault ? "Buy on-chain" : "On-chain vault"} aside="Base Sepolia testnet">
       <div className="space-y-3 px-4 py-4 text-[14px] sm:px-5">
         {!vault ? (
           mine ? (
             <>
               <p className="text-ink-2">Publish this index as a vault on Base Sepolia. Its holdings and rules are locked in the contract, and any holder can redeem at any time.</p>
               {missing.length ? <p className="text-ink-3">No test token yet for {missing.join(", ")}.</p> : (
-                <button type="button" className="auth-primary" disabled={!!busy || !hasWallet()}
+                <button type="button" className="auth-primary" disabled={!!busy || !canConnect}
                   onClick={() => void run("publish", publish)}>
                   {busy === "publish" ? "Publishing…" : "Publish on Base Sepolia"}
                 </button>
               )}
-              {!hasWallet() && <p className="text-ink-3">Install a browser wallet to publish.</p>}
+              {!canConnect && <p className="text-ink-3">Sign in again to publish from your Mandate wallet, or install a browser wallet.</p>}
             </>
           ) : <p className="text-ink-3">This index isn’t on-chain yet. Trades here use demo balances.</p>
         ) : state && (
@@ -161,10 +175,21 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
             {restricted && !wallet ? (
               <p className="text-ink-3">Buying isn’t available in the United States.</p>
             ) : !wallet ? (
-              <button type="button" className="auth-primary" disabled={!!busy || !hasWallet()}
-                onClick={() => void run("connect", async () => {})}>
-                {hasWallet() ? (busy ? "Connecting…" : "Connect wallet") : "Install a browser wallet"}
-              </button>
+              canConnect ? (
+                <button type="button" className="auth-primary" disabled={!!busy}
+                  onClick={() => void run("connect", async () => {})}>
+                  {busy ? "Opening…" : useEmbedded ? "Buy with your Mandate wallet" : "Connect wallet"}
+                </button>
+              ) : (
+                embedded === undefined ? (
+                  <button type="button" className="auth-primary" disabled>Install a browser wallet</button>
+                ) : account && embedded === null ? <p className="text-ink-3">Opening your wallet…</p> : (
+                  <>
+                    <SignInLink register={!account} next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Mandate wallet" : "Sign in to buy"}</SignInLink>
+                    <p className="text-[13px] text-ink-3">Signing in gives you a wallet. Nothing to install, and gas on the testnet is on us.</p>
+                  </>
+                )
+              )
             ) : (
               <>
                 {state.usdc < 1 && (
@@ -233,5 +258,6 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
         {error && <p role="alert" className="text-down">{error}</p>}
       </div>
     </Tray>
+    </div>
   );
 }

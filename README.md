@@ -39,7 +39,7 @@ Details and tests: [`contracts/README.md`](contracts/README.md).
 | Index vault and factory | Deployed on Base Sepolia. Buy, redeem and trim work from the index page |
 | Stock tokens, USDC, price oracle, swap venue | Test contracts we deploy. Oracle prices are copied from Coinbase's live prices |
 | Stock list and prices in the app | Live from Coinbase's public tokenized-stocks API |
-| Accounts | Privy: email code and Google |
+| Accounts | Privy: email code and Google. Signing in also gives the user a Privy wallet, which the index page uses to buy on-chain with no extension; the server tops it up with testnet gas |
 | Demo orders, balances and creator fees | Simulated, stored on the server. Demo accounts start with $10,000 |
 | Chart history | A backtest: each index's current holdings over the underlying stocks' real daily closes (Yahoo Finance chart data, about 90 trading days). Tokens of companies that aren't publicly traded are held flat. Falls back to a simulated path if the source is unreachable |
 
@@ -92,7 +92,7 @@ A code map, the demo script and known gaps are in [`HANDOFF.md`](HANDOFF.md).
 
 ## Roadmap
 
-1. Make the vault the main way to buy, with a wallet created at sign-in and no gas to manage.
+1. Retire the demo ledger once the wallet-at-sign-in path has been used in the wild.
 2. A licensed price-history source in place of the public chart data.
 3. Mainnet: real tokenized stocks, a production price feed and a trading venue, after an audit.
 

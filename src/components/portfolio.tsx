@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Address } from "viem";
+import { readHoldings } from "@/lib/chain";
 import { usd } from "@/lib/format";
 import { historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./account-form";
+import { useEmbeddedWallet } from "./embedded-wallet";
 import { PriceChart, Spark } from "./chart";
 import { Delta, IndexMark, Pills, Tray } from "./ui";
 
@@ -22,6 +25,20 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const { stats } = useMarket(stocks);
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
+
+  // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Mandate wallet.
+  const linked = useStore((s) => s.wallets);
+  const embedded = useEmbeddedWallet();
+  const wallets = [...new Set([...linked, ...(embedded?.address ? [embedded.address.toLowerCase() as Address] : [])])];
+  const walletKey = wallets.join(",");
+  const indexKey = indexes.map((index) => index.id).join(",");
+  const [onchain, setOnchain] = useState<Awaited<ReturnType<typeof readHoldings>>>([]);
+  useEffect(() => {
+    if (!walletKey) return;
+    let live = true;
+    readHoldings(indexKey.split(","), walletKey.split(",") as Address[]).then((found) => { if (live) setOnchain(found); }, () => {});
+    return () => { live = false; };
+  }, [walletKey, indexKey]);
 
   const positions = indexes
     .filter((i) => held[i.id]?.tokens)
@@ -60,6 +77,23 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
           {usd(invested)} in positions · {usd(usdc)} buying power
         </span>
       </div>
+
+      {onchain.length > 0 && (
+        <section className="mt-6 max-w-3xl" aria-label="On-chain holdings">
+          <Tray label="On-chain holdings" aside="Base Sepolia testnet">
+            <ul className="divide-y divide-line">
+              {onchain.map((holding) => (
+                <li key={holding.indexId}>
+                  <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-4 px-4 py-3.5 text-[15px] hover:bg-tray/70 sm:px-5">
+                    <span className="min-w-0 truncate font-medium">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
+                    <span className="num shrink-0 text-right"><span className="font-semibold">{usd(holding.value)}</span> <span className="text-ink-3">· {holding.shares.toFixed(4)} shares</span></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Tray>
+        </section>
+      )}
 
       {chart.length > 1 && (
         <section className="mt-6 max-w-3xl" aria-label="Position performance">

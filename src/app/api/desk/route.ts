@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
+import { dripGas } from "@/lib/gas";
 import { signPublishPermit } from "@/lib/publish-permit";
 import { checkVaultShares, SAMPLE_PUBLISHER, verifyWalletSignature, WALLET_CHALLENGE_MS, walletChallenge } from "@/lib/vault-access";
 
@@ -30,6 +31,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("wallet-unlink"), address: walletAddress }),
   z.object({ action: z.literal("vault-access"), indexId: indexes }),
   z.object({ action: z.literal("vault-permit"), indexId: indexes, address: walletAddress }),
+  z.object({ action: z.literal("gas"), address: walletAddress }),
 ]);
 
 const json = (value: unknown, status = 200) => NextResponse.json(value, {
@@ -99,7 +101,7 @@ export async function POST(request: NextRequest) {
 
     const stocks = await getStocks();
     if (command.action === "wallet-challenge" || command.action === "wallet-link" || command.action === "vault-access" ||
-      command.action === "vault-permit") {
+      command.action === "vault-permit" || command.action === "gas") {
       return json(await walletCommand(request, command, oldToken, stocks));
     }
     const result = await syncedWrite(() => {
@@ -139,7 +141,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" }>;
+type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" | "gas" }>;
 
 /**
  * Linking a wallet and unlocking baskets through vault shares. Signature checks and chain reads are awaited
@@ -168,6 +170,15 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
       linkWallet(user, command.address, message, unlocked, now);
       return { desk: readDesk(user, stocks), unlocked: unlocked.length > 0, check };
     });
+  }
+  if (command.action === "gas") {
+    // Testnet gas goes only to a wallet this account has proved it controls, a few times per account.
+    if (!(await syncedRead(() => linkedWallets(user))).includes(command.address)) throw new DeskError("Link this wallet to your account first.", 409);
+    if (!await syncedRead(() => gasDripAllowed(user))) throw new DeskError("This account has used its gas top-ups. Add a little Base Sepolia ETH to this wallet.", 429);
+    const result = await dripGas(command.address).catch(() => { throw new DeskError("Couldn’t reach Base Sepolia. Try again.", 503); });
+    if (result === "off") throw new DeskError("Gas top-ups aren’t available right now. Add a little Base Sepolia ETH to this wallet.", 503);
+    if (result === "sent") await syncedWrite(() => recordGasDrip(user));
+    return { gas: result };
   }
   if (command.action === "vault-permit") {
     // Only the owner may publish their index on-chain, and only from a wallet linked to their account, so the

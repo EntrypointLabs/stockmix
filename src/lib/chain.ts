@@ -48,9 +48,15 @@ export function hasWallet() {
   return typeof window !== "undefined" && Boolean(window.ethereum);
 }
 
-/** Asks the browser wallet for an account and switches it to Base Sepolia. */
-export async function connectWallet(): Promise<{ wallet: WalletClient; address: Address }> {
-  if (!window.ethereum) throw new ChainError("Install a browser wallet such as Coinbase Wallet or MetaMask.");
+/**
+ * Connects a wallet on Base Sepolia. With `embedded` (the wallet Privy keeps for a signed-in user) nothing is
+ * asked of the user; otherwise the browser wallet is asked for an account and switched to the right network.
+ */
+export async function connectWallet(embedded?: { provider: EIP1193Provider; address: Address }): Promise<{ wallet: WalletClient; address: Address }> {
+  if (embedded) {
+    return { wallet: createWalletClient({ account: embedded.address, chain, transport: custom(embedded.provider) }), address: embedded.address };
+  }
+  if (!window.ethereum) throw new ChainError("Sign in to buy, or install a browser wallet such as Coinbase Wallet or MetaMask.");
   const wallet = createWalletClient({ chain, transport: custom(window.ethereum) });
   const [address] = await wallet.requestAddresses();
   if (!address) throw new ChainError("No wallet account was shared.");
@@ -61,6 +67,31 @@ export async function connectWallet(): Promise<{ wallet: WalletClient; address: 
     await wallet.switchChain({ id: chain.id });
   }
   return { wallet: createWalletClient({ account: address, chain, transport: custom(window.ethereum) }), address };
+}
+
+/** Below this much test ETH a wallet can't reliably pay for a transaction. */
+export const MIN_GAS = 0.00002;
+
+/** The wallet's test ETH, which pays for transactions. */
+export async function gasBalance(address: Address) {
+  return Number(formatUnits(await publicClient.getBalance({ address }), 18));
+}
+
+/** Vault shares held by any of `wallets` across the given indexes, valued at each vault's share price. */
+export async function readHoldings(indexIds: string[], wallets: Address[]) {
+  if (!onchainReady || !wallets.length) return [];
+  const holdings = await Promise.all(indexIds.map(async (indexId) => {
+    const vault = await vaultFor(indexId);
+    if (!vault) return null;
+    const contract = { address: vault, abi: mandateVaultAbi } as const;
+    const [price, ...balances] = await Promise.all([
+      publicClient.readContract({ ...contract, functionName: "sharePrice" }),
+      ...wallets.map((wallet) => publicClient.readContract({ ...contract, functionName: "balanceOf", args: [wallet] })),
+    ]);
+    const shares = balances.reduce((total, balance) => total + usd18(balance), 0);
+    return shares > 0 ? { indexId, vault, shares, value: shares * usd18(price) } : null;
+  }));
+  return holdings.filter((holding) => holding !== null);
 }
 
 export async function vaultFor(indexId: string): Promise<Address | null> {

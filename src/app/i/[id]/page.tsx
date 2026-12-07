@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import type { Metadata } from "next";
+import { EmbeddedWalletProvider } from "@/components/embedded-wallet";
 import { IndexView } from "@/components/index-view";
 import { readPublicIndex } from "@/lib/desk-db";
 import { syncedRead } from "@/lib/desk-sync";
 import { feeLabel } from "@/lib/fees";
 import { exactPct } from "@/lib/format";
 import { publicDescription } from "@/lib/gate";
+import { privySettings } from "@/lib/privy-server";
 import { maxSnapshotLength, restoreSnapshot } from "@/lib/shared-index";
 import { getStocks } from "@/lib/stocks";
 
@@ -46,5 +48,10 @@ export default async function Page({ params, searchParams }: PageProps<"/i/[id]"
   if (snapshot !== undefined && !shared) {
     return <h1 className="pt-16 text-xl font-semibold">This index snapshot link is invalid.</h1>;
   }
-  return <IndexView key={shared?.id ?? id} id={shared?.id ?? id} shared={shared} stocks={await getStocks()} />;
+  const privy = privySettings();
+  return (
+    <EmbeddedWalletProvider appId={privy.configured ? privy.appId : ""}>
+      <IndexView key={shared?.id ?? id} id={shared?.id ?? id} shared={shared} stocks={await getStocks()} />
+    </EmbeddedWalletProvider>
+  );
 }
