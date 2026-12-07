@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: PageProps<"/create">) {
         <span className="text-ink">New index</span>
       </nav>
 
-      <h1 className="mb-5 text-[34px] font-bold leading-tight tracking-[-0.03em] sm:text-[40px]">Create an index</h1>
+      <h1 className="sr-only">Create an index</h1>
       <nav aria-label="Creation method" className="mb-6 flex flex-wrap gap-1">
         <ModeLink href="/create" selected={!describe}>Build manually</ModeLink>
         <ModeLink href="/create?mode=prompt" selected={describe}>Describe an index</ModeLink>

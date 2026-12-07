@@ -11,6 +11,8 @@ export type EmbeddedWallet = {
   address: Address | null;
   /** Opens the wallet on Base Sepolia, creating it first if the user doesn't have one yet. */
   connect: () => Promise<{ provider: EIP1193Provider; address: Address }>;
+  /** Ends the Privy session, so signing out of Mandate doesn't sign straight back in. */
+  logout: () => Promise<void>;
 };
 
 const Context = createContext<EmbeddedWallet | null | undefined>(undefined);

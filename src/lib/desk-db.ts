@@ -184,6 +184,18 @@ export function signInWithPrivy(appId: string, subject: string, previousToken?: 
   throw new DeskError("Couldn’t create your Mandate profile. Try again.", 409);
 }
 
+/** Changes the account's username, and the creator name on every index it published. Index ids keep the old name. */
+export function renameAccount(user: UserRow, handle: string) {
+  if (handle === user.handle) return;
+  if (handle === "mandate" || handle.startsWith("member_")) throw new DeskError("Choose a different username.");
+  atomic(() => {
+    const taken = db().prepare("SELECT 1 FROM accounts WHERE handle = ? AND id <> ?").get(handle, user.id);
+    if (taken) throw new DeskError("That username is taken.", 409);
+    db().prepare("UPDATE accounts SET handle = ? WHERE id = ?").run(handle, user.id);
+    db().prepare("UPDATE indexes SET document = json_set(document, '$.creator', ?) WHERE owner_id = ?").run(handle, user.id);
+  });
+}
+
 function storedIndex(id: string) {
   const row = db().prepare("SELECT document FROM indexes WHERE id = ?").get(id);
   if (!row) throw new DeskError("This index is unavailable.", 404);

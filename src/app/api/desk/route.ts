@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
@@ -29,6 +29,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("wallet-challenge"), address: walletAddress }),
   z.object({ action: z.literal("wallet-link"), address: walletAddress, signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(20_000), indexId: indexes.optional() }),
   z.object({ action: z.literal("wallet-unlink"), address: walletAddress }),
+  z.object({ action: z.literal("rename"), handle: credentials.shape.handle.unwrap() }),
   z.object({ action: z.literal("vault-access"), indexId: indexes }),
   z.object({ action: z.literal("vault-permit"), indexId: indexes, address: walletAddress }),
   z.object({ action: z.literal("gas"), address: walletAddress }),
@@ -126,6 +127,10 @@ export async function POST(request: NextRequest) {
         case "settings":
           updateIndexSettings(user, command.indexId, command.change);
           break;
+        case "rename":
+          renameAccount(user, command.handle);
+          // Read the account again so the reply carries the new username.
+          return { desk: readDesk(sessionAccount(oldToken) ?? user, stocks) };
         case "wallet-unlink":
           unlinkWallet(user, command.address);
           break;

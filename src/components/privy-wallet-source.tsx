@@ -13,7 +13,7 @@ export default function PrivyWalletSource({ appId, report }: { appId: string; re
 }
 
 function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
-  const { ready, authenticated } = usePrivy();
+  const { ready, authenticated, logout } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
   const { createWallet } = useCreateWallet();
   const wallet = wallets.find((item) => item.walletClientType === "privy");
@@ -23,12 +23,15 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
   // wallet itself changes; otherwise each report re-renders the page and reports again, without end.
   const create = useRef(createWallet);
   useEffect(() => { create.current = createWallet; }, [createWallet]);
+  const end = useRef(logout);
+  useEffect(() => { end.current = logout; }, [logout]);
 
   const signedIn = ready && walletsReady && authenticated;
   const address = (wallet?.address ?? null) as Address | null;
   useEffect(() => {
     report({
       signedIn, address,
+      logout: () => end.current(),
       async connect() {
         if (!latest.current) await create.current();
         // The new wallet reaches `useWallets` on a later render.

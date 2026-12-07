@@ -1,0 +1,151 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useStore } from "@/lib/store";
+import { SignInLink } from "./auth-shell";
+import { useEmbeddedWallet } from "./embedded-wallet";
+import { LinkedWallets } from "./linked-wallets";
+import { avatarColor } from "./nav";
+
+/** Account details after Coinbase's Profile page: an avatar header, then label and value rows that each edit in place. */
+export function Profile() {
+  const { ready, account, transact, orders, creator, wallets } = useStore();
+  const wallet = useEmbeddedWallet();
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [handle, setHandle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  if (!ready) return <p role="status" className="pt-6 text-ink-3">Loading your profile…</p>;
+  if (!account) return (
+    <div className="max-w-md pt-6">
+      <p className="text-ink-2">Sign in to see and edit your profile.</p>
+      <SignInLink next="/profile" className="mt-4 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
+    </div>
+  );
+
+  const generated = account.handle.startsWith("member_");
+  const startEdit = () => { setHandle(generated ? "" : account.handle); setError(""); setSaved(false); setEditing(true); };
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const next = handle.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(next)) { setError("Use 3 to 20 lowercase letters, numbers or underscores."); return; }
+    setBusy(true); setError("");
+    try {
+      await transact({ action: "rename", handle: next });
+      setEditing(false); setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Couldn’t save your username. Try again.");
+    } finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    setBusy(true);
+    try {
+      await wallet?.logout().catch(() => {});
+      await transact({ action: "logout" });
+      router.replace("/explore");
+    } finally { setBusy(false); }
+  }
+
+  const published = creator.length;
+  const trades = orders.length;
+
+  return (
+    <div className="grid max-w-[720px] gap-5">
+      {generated && !editing && (
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-brand-wash px-5 py-4">
+          <p className="text-[14px] font-medium text-ink">Pick a username. Right now people see <b>@{account.handle}</b>.</p>
+          <button type="button" onClick={startEdit} className="shrink-0 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep">Choose username</button>
+        </div>
+      )}
+
+      <section className="rounded-2xl border border-line bg-panel">
+        <div className="flex items-center gap-4 p-6">
+          <span aria-hidden className="grid h-16 w-16 place-items-center rounded-full text-[26px] font-bold uppercase text-white" style={{ background: avatarColor(account.handle) }}>
+            {account.handle.replace(/^member_/, "").slice(0, 1)}
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate text-[24px] font-bold tracking-[-0.02em]">@{account.handle}</h1>
+            <p className="text-[14px] text-ink-3">{account.email || "Signed in with Google, Apple or email code"}</p>
+          </div>
+        </div>
+        <dl className="grid grid-cols-3 border-t border-line text-center">
+          <Stat label="Trades" value={trades} />
+          <Stat label="Indexes published" value={published} />
+          <Stat label="Wallets" value={wallets.length + (wallet?.address ? 1 : 0)} />
+        </dl>
+      </section>
+
+      <Section title="Account">
+        <Row label="Username" value={editing ? undefined : `@${account.handle}`} action={editing ? undefined : <EditButton onClick={startEdit} />}>
+          {editing && (
+            <form onSubmit={save} className="mt-2 grid gap-2">
+              <div className="flex items-center rounded-xl border border-line bg-paper focus-within:border-ink">
+                <span className="pl-3 text-ink-3">@</span>
+                <input autoFocus aria-label="New username" value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.toLowerCase())}
+                  placeholder="yourname" className="h-11 w-full bg-transparent px-1 text-[15px] outline-none" />
+              </div>
+              <p className="text-[12.5px] text-ink-3">3 to 20 lowercase letters, numbers or underscores. Your published indexes show the new name.</p>
+              {error && <p role="alert" className="text-[13px] font-medium text-down">{error}</p>}
+              <div className="flex gap-2">
+                <button type="submit" disabled={busy} className="rounded-full bg-brand px-5 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
+                <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 py-2 text-[13px] font-semibold text-ink-2 hover:bg-tray">Cancel</button>
+              </div>
+            </form>
+          )}
+          {saved && !editing && <p role="status" className="mt-1 text-[13px] font-medium text-up">Username saved.</p>}
+        </Row>
+        <Row label="Email" value={account.email || "Managed by your sign-in"} />
+        <Row label="Mandate wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first buy on-chain"} />
+      </Section>
+
+      <LinkedWallets />
+
+      <Section title="Session">
+        <Row label="Sign out" value="Sign out of Mandate on this browser." action={
+          <button type="button" onClick={() => void signOut()} disabled={busy} className="text-[14px] font-semibold text-down hover:underline disabled:opacity-60">Sign out</button>
+        } />
+      </Section>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-line bg-panel">
+      <h2 className="px-6 pb-1 pt-5 text-[17px] font-semibold">{title}</h2>
+      <div className="divide-y divide-line">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, value, action, children }: { label: string; value?: string; action?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-6 py-4">
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-semibold">{label}</p>
+        {value && <p className="truncate text-[14px] text-ink-3">{value}</p>}
+        {children}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function EditButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="text-[14px] font-semibold text-brand hover:underline">Edit</button>;
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="border-line px-3 py-4 [&:not(:last-child)]:border-r">
+      <dt className="text-[12px] text-ink-3">{label}</dt>
+      <dd className="num text-[20px] font-semibold">{value}</dd>
+    </div>
+  );
+}

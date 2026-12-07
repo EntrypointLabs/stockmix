@@ -63,7 +63,15 @@ These need an account or a key this repository can't hold.
   `/creator` and `/create` force Creator, `/portfolio` forces Invest, `/` and `/account` stay light. Colours are CSS
   variables in `globals.css`, swapped by `[data-mode="creator"]`. Brand red marks the active state, the main action
   and the Creator badge; keep it to accents. Rules, fees and holdings are shown as gauges and bars, not paragraphs.
-- **Header actions:** at most two (mode switch, account). "Create index" lives in the Creator studio, not the header.
+- **App shell after Coinbase's web app** (`src/components/nav.tsx`): a left sidebar on desktop (Home, Explore; in
+  Creator mode Studio, New index, Explore) with the mode switch at its foot, a top bar with the page title and the
+  avatar, and a bottom tab bar on phones (hidden on index pages, which have their own Buy/Sell bar). Home
+  (`/portfolio`) follows Coinbase's home: balance and chart, Indexes and Cash rows, an assets table with allocation,
+  transactions, and a right rail with buying power and quick actions.
+- **Profile** (`/profile`): avatar header, Account rows that edit in place (username rename via the `rename` desk
+  action, which also updates the creator name on the account's indexes), linked wallets and sign out. Privy accounts
+  start as `@member_…` and are prompted to pick a username.
+- **Browser crashes** go to the server log through `/api/client-error` (`src/app/error.tsx`, `global-error.tsx`).
 - **Demo password accounts once Privy is on:** hidden, so there is one account system. Set
   `MANDATE_ALLOW_DEMO_ACCOUNTS=1` to keep them as a "Use a demo account instead" link (useful if judges
   should not need their own email).

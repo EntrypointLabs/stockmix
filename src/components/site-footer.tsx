@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMode } from "./mode";
+import { LIGHT_ONLY } from "./mode";
 
+/** Phones only: on desktop, Terms and Privacy sit at the foot of the sidebar. */
 export function SiteFooter() {
   const path = usePathname();
-  const creator = useMode() === "creator";
-  if (path === "/" || path === "/account") return null;
+  if (LIGHT_ONLY.has(path)) return null;
   return (
-    <footer className={`mx-auto w-full ${creator ? "max-w-[1360px]" : "max-w-[1180px]"} px-5 pb-10 text-[13px] leading-relaxed text-ink-3 sm:px-8`}>
+    <footer className="px-5 pb-24 text-[13px] text-ink-3 sm:px-8 lg:hidden">
       <Link href="/terms" className="underline underline-offset-4">Terms</Link> ·{" "}
       <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>
     </footer>

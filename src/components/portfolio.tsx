@@ -65,105 +65,115 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const moverMax = Math.max(1e-9, ...movers.map((m) => Math.abs(m.change)));
   const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
-  if (!ready || error) return <p role="status" className="pt-10">{error || "Loading portfolio…"}</p>;
-  if (!account) return <section className="pt-10">
-    <h1 className="text-3xl font-semibold">Portfolio</h1>
-    <p className="my-3 text-sm text-ink-2">Sign in to see your positions, buying power, and order history.</p>
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-paper">Sign in to view portfolio</SignInLink>
-      <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Browse indexes first</Link>
+  if (!ready || error) return <p role="status" className="pt-4">{error || "Loading portfolio…"}</p>;
+  if (!account) return <section className="max-w-md pt-4">
+    <p className="text-[15px] text-ink-2">Sign in to see your balance, holdings and transactions.</p>
+    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
+      <Link href="/explore" className="text-sm font-semibold text-brand hover:underline">Browse indexes</Link>
     </div>
   </section>;
 
+  const allocation = [...positions.map((p) => ({ id: p.index.id, name: p.index.name, value: p.value, color: sliceColor(p.index.hue, 1, 4) })),
+    { id: "cash", name: "Cash", value: usdc, color: "var(--line)" }];
+  const returns = cost > 0 ? invested - cost : 0;
+
   return (
-    <div className="grid gap-x-12 pt-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[14px] font-medium text-ink-3">Portfolio value</h1>
-          <Link href="/account" className="text-[13px] font-medium text-ink-2 underline-offset-4 hover:text-ink hover:underline">Account</Link>
-        </div>
-        <div className="num mt-1 text-[40px] font-semibold leading-none tracking-[-0.025em] sm:text-[44px]" aria-live="polite">{usd(shown)}</div>
-        <div className="num mt-2.5 flex flex-wrap items-center gap-x-2 text-[14px] font-medium">
-          {chart.length > 1 ? (
-            <>
-              <span style={{ color }}>{change >= 0 ? "+" : "−"}{usd(Math.abs(change))} ({signedPct(chart[0] ? change / chart[0] : 0)})</span>
-              <span className="text-ink-3">{hover === null ? rangeLabel : agoLabel(chart.length - 1 - hover)}</span>
-            </>
-          ) : cost > 0 ? (
-            <><Delta value={invested / cost - 1} /><span className="text-ink-3">All time</span></>
-          ) : (
-            <span className="text-ink-3">Buy an index to start tracking performance</span>
-          )}
-        </div>
-
-        {chart.length > 1 && (
-          <section className="mt-10" aria-label="Portfolio performance">
-            <PriceChart values={chart} hover={hover} onHover={setHover} height={260} fill={false} label={(i) => agoLabel(chart.length - 1 - i)} />
-            <div className="mt-4 flex items-end justify-between gap-4 border-b border-line">
-              <div className="flex gap-1" role="group" aria-label="Chart range">
-                {RANGES.map((r) => {
-                  const on = r.value === range;
-                  return (
-                    <button key={r.value} type="button" aria-pressed={on}
-                      onClick={() => { setHover(null); setRange(r.value); }}
-                      className={`num -mb-px border-b-2 px-2.5 pb-3 pt-1 text-[13px] font-semibold transition-colors ${on ? "" : "border-transparent text-ink-3 hover:text-ink"}`}
-                      style={on ? { color, borderColor: color } : undefined}>
-                      {r.label}
-                    </button>
-                  );
-                })}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
+        {/* Balance and chart */}
+        <section className="rounded-2xl border border-line bg-panel p-6" aria-label="Balance">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="text-[13px] font-medium text-ink-3">Your balance</h2>
+              <div className="num mt-1 text-[40px] font-bold leading-none tracking-[-0.03em]" aria-live="polite">{usd(shown)}</div>
+              <div className="num mt-2 flex flex-wrap items-center gap-x-2 text-[14px] font-semibold">
+                {chart.length > 1 ? (
+                  <>
+                    <span style={{ color }}>{change >= 0 ? "▲" : "▼"} {usd(Math.abs(change))} ({signedPct(chart[0] ? change / chart[0] : 0)})</span>
+                    <span className="font-medium text-ink-3">{hover === null ? rangeLabel : agoLabel(chart.length - 1 - hover)}</span>
+                  </>
+                ) : <span className="font-medium text-ink-3">Buy an index to start tracking performance</span>}
               </div>
-              <span className="hidden pb-3 text-[12px] text-ink-3 sm:block">{historyLabel()} history of current holdings</span>
             </div>
-            <p className="mt-2 text-[12px] text-ink-3 sm:hidden">{historyLabel()} history of current holdings</p>
-          </section>
-        )}
+            {chart.length > 1 && (
+              <div className="flex gap-1 rounded-full bg-tray p-1" role="group" aria-label="Chart range">
+                {RANGES.map((r) => (
+                  <button key={r.value} type="button" aria-pressed={r.value === range} onClick={() => { setHover(null); setRange(r.value); }}
+                    className={`num rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${r.value === range ? "bg-panel text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink-3 hover:text-ink"}`}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {chart.length > 1 && (
+            <div className="mt-6">
+              <PriceChart values={chart} hover={hover} onHover={setHover} height={240} label={(i) => agoLabel(chart.length - 1 - i)} />
+              <p className="mt-2 text-[12px] text-ink-3">{historyLabel()} history of current holdings</p>
+            </div>
+          )}
+          <div className="mt-5 grid border-t border-line sm:grid-cols-2">
+            <Summary icon={<PieIcon />} label="Indexes" value={usd(invested)} note={cost > 0 ? <Delta value={invested / cost - 1} /> : "None yet"} href="#assets" />
+            <Summary icon={<CashIcon />} label="Cash" value={usd(usdc)} note="Ready to invest" href="/explore" />
+          </div>
+        </section>
 
-        <details className="group mt-6 border-b border-line">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
-            Buying power
-            <span className="num flex items-center gap-2">
-              {usd(usdc)}
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className="text-ink-3 transition-transform group-open:rotate-180">
-                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-          </summary>
-          <dl className="num grid max-w-sm grid-cols-[1fr_auto] gap-y-2 pb-5 text-[14px]">
-            <dt className="text-ink-2">Cash</dt><dd className="text-right">{usd(usdc)}</dd>
-            <dt className="text-ink-2">In indexes</dt><dd className="text-right">{usd(invested)}</dd>
-            <dt className="font-semibold">Total</dt><dd className="text-right font-semibold">{usd(total)}</dd>
-          </dl>
-        </details>
-        {positions.length > 0 && (
-          <section className="mt-8" aria-labelledby="allocation-heading">
-            <h2 id="allocation-heading" className="text-[15px] font-semibold">Allocation</h2>
-            <div className="mt-3 flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img"
-              aria-label={[...positions.map((p) => `${p.index.name} ${pct(p.value / total)}`), `Cash ${pct(usdc / total)}`].join(", ")}>
-              {positions.map((p) => <span key={p.index.id} style={{ flexGrow: p.value, flexBasis: 0, background: sliceColor(p.index.hue, 1, 4) }} />)}
-              {usdc > 0 && <span className="bg-ink/15" style={{ flexGrow: usdc, flexBasis: 0 }} />}
-            </div>
-            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
-              {positions.map((p) => (
-                <li key={p.index.id} className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: sliceColor(p.index.hue, 1, 4) }} />
-                  <span className="font-medium">{p.index.name}</span><span className="num text-ink-3">{pct(p.value / total)}</span>
-                </li>
-              ))}
-              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-ink/15" /><span className="font-medium">Cash</span><span className="num text-ink-3">{pct(usdc / total)}</span></li>
-            </ul>
-          </section>
-        )}
+        {/* Assets table */}
+        <section id="assets" className="rounded-2xl border border-line bg-panel" aria-labelledby="assets-heading">
+          <div className="flex items-center justify-between px-6 pb-2 pt-5">
+            <h2 id="assets-heading" className="text-[17px] font-semibold">My assets</h2>
+            {returns !== 0 && <span className="num text-[13px] text-ink-3">Total return <span className={returns >= 0 ? "font-semibold text-up" : "font-semibold text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span></span>}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[14px]">
+              <thead>
+                <tr className="text-left text-[12px] font-medium text-ink-3">
+                  <th className="px-4 py-2 sm:px-6 font-medium">Name</th>
+                  <th className="px-3 py-2 text-right font-medium">Balance</th>
+                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Price</th>
+                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">30D</th>
+                  <th className="px-4 py-2 sm:px-6 text-right font-medium">Allocation</th>
+                </tr>
+              </thead>
+              <tbody className="num">
+                {positions.map(({ index, value, nav, d30, weights }) => (
+                  <tr key={index.id} className="border-t border-line hover:bg-tray/60">
+                    <td className="px-4 py-3.5 sm:px-6">
+                      <Link href={`/i/${index.id}`} className="flex items-center gap-3">
+                        <IndexMark weights={weights} hue={index.hue} size={32} />
+                        <span className="min-w-0"><span className="block truncate font-semibold">{index.name}</span>
+                          <span className="block text-[12px] text-ink-3">{held[index.id].tokens.toFixed(4)} units</span></span>
+                      </Link>
+                    </td>
+                    <td className="px-3 py-3.5 text-right font-semibold">{usd(value)}</td>
+                    <td className="hidden px-3 py-3.5 text-right sm:table-cell">{usd(nav)}</td>
+                    <td className="hidden px-3 py-3.5 text-right sm:table-cell"><Delta value={d30} /></td>
+                    <td className="px-4 py-3.5 sm:px-6"><AllocationCell share={total ? value / total : 0} color={sliceColor(index.hue, 1, 4)} /></td>
+                  </tr>
+                ))}
+                <tr className="border-t border-line">
+                  <td className="px-4 py-3.5 sm:px-6"><span className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-tray text-ink-2"><CashIcon /></span><span className="font-semibold">Cash</span></span></td>
+                  <td className="px-3 py-3.5 text-right font-semibold">{usd(usdc)}</td>
+                  <td className="hidden px-3 py-3.5 text-right text-ink-3 sm:table-cell">$1.00</td>
+                  <td className="hidden px-3 py-3.5 text-right text-ink-3 sm:table-cell">—</td>
+                  <td className="px-4 py-3.5 sm:px-6"><AllocationCell share={total ? usdc / total : 0} color="var(--ink-3)" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          {!positions.length && <p className="border-t border-line px-6 py-4 text-[14px] text-ink-2">You don&apos;t hold an index yet. <Link href="/explore" className="font-semibold text-brand hover:underline">Explore indexes</Link></p>}
+        </section>
 
         {movers.length > 0 && (
-          <section className="mt-8" aria-labelledby="movers-heading">
-            <h2 id="movers-heading" className="text-[15px] font-semibold">What moved it · {rangeLabel.toLowerCase()}</h2>
-            <ul className="mt-3 space-y-2">
+          <section className="rounded-2xl border border-line bg-panel p-6" aria-labelledby="movers-heading">
+            <h2 id="movers-heading" className="text-[17px] font-semibold">What moved it <span className="font-medium text-ink-3">· {rangeLabel.toLowerCase()}</span></h2>
+            <ul className="mt-4 space-y-2.5">
               {movers.map((m) => {
                 const up = m.change >= 0;
                 const w = `${(Math.abs(m.change) / moverMax) * 100}%`;
                 return (
-                  <li key={m.name} className="num grid grid-cols-[minmax(0,140px)_1fr_1fr_80px] items-center gap-2 text-[13px]">
+                  <li key={m.name} className="num grid grid-cols-[minmax(0,140px)_1fr_1fr_84px] items-center gap-2 text-[13px]">
                     <span className="truncate font-semibold">{m.name}</span>
                     <span className="flex h-3.5 justify-end">{!up && <span className="h-full rounded-l-sm bg-down-line" style={{ width: w }} />}</span>
                     <span className="flex h-3.5 border-l border-line">{up && <span className="h-full rounded-r-sm bg-up-line" style={{ width: w }} />}</span>
@@ -174,84 +184,122 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
             </ul>
           </section>
         )}
+
+        {/* Transactions */}
+        <section className="rounded-2xl border border-line bg-panel" aria-labelledby="history-heading">
+          <h2 id="history-heading" className="px-6 pb-2 pt-5 text-[17px] font-semibold">Transactions</h2>
+          {orders.length ? (
+            <ul className="divide-y divide-line border-t border-line">
+              {orders.map((order) => (
+                <li key={order.id}>
+                  <Link href={`/i/${order.indexId}`} className="flex items-center gap-3 px-4 py-3.5 sm:px-6 hover:bg-tray/60">
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${order.side === "buy" ? "bg-brand-wash text-brand" : "bg-tray text-ink-2"}`}>
+                      {order.side === "buy" ? <ArrowIcon down /> : <ArrowIcon />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-semibold">{order.side === "buy" ? "Bought" : "Sold"} {order.indexName}</span>
+                      <span className="num block text-[12px] text-ink-3">{new Date(order.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {order.units.toFixed(4)} units at {usd(order.price)}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="num block text-[14px] font-semibold">{order.side === "buy" ? "−" : "+"}{usd(order.amount + order.fee)}</span>
+                      {order.fee > 0 && <span className="num block text-[12px] text-ink-3">{usd(order.fee)} creator fee</span>}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="border-t border-line px-6 py-4 text-sm text-ink-2">Your buys and sells will appear here.</p>}
+        </section>
       </div>
 
-      <aside className="mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0" aria-label="Your holdings">
-        <div className="lg:sticky lg:top-6">
-          <Tray label="Indexes" aside={positions.length ? `${positions.length} held` : undefined}>
-            {positions.length ? (
-              <ul className="divide-y divide-line">
-                {positions.map(({ index, value, cost, series, weights }) => (
-                  <li key={index.id}>
-                    <Link href={`/i/${index.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-tray/70">
-                      <IndexMark weights={weights} hue={index.hue} size={28} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[14px] font-semibold">{index.name}</div>
-                        <div className="num text-[12px] text-ink-3">{held[index.id].tokens.toFixed(4)} units</div>
-                      </div>
-                      <Spark values={series.slice(-range)} className="h-7 w-[60px] shrink-0" />
-                      <div className="w-[84px] shrink-0 text-right">
-                        <div className="num text-[14px] font-semibold">{usd(value)}</div>
-                        <Delta value={value / cost - 1} className="text-[12px]" />
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="px-4 py-5 text-[14px] text-ink-2">
-                <p>You don&apos;t hold an index yet.</p>
-                <Link href="/explore" className="mt-3 inline-flex rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-paper">Explore indexes</Link>
-              </div>
-            )}
-          </Tray>
-
-          {onchain.length > 0 && (
-            <Tray label="On-chain" aside="Base Sepolia testnet" className="mt-4">
-              <ul className="divide-y divide-line">
-                {onchain.map((holding) => (
-                  <li key={holding.indexId}>
-                    <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-tray/70">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-semibold">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
-                        <span className="num block text-[12px] text-ink-3">{holding.shares.toFixed(4)} shares</span>
-                      </span>
-                      <span className="num shrink-0 text-[14px] font-semibold">{usd(holding.value)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Tray>
-          )}
-        </div>
-      </aside>
-
-      <section className="mt-10 min-w-0 lg:col-start-1 lg:row-start-2" aria-labelledby="history-heading">
-        <h2 id="history-heading" className="text-[20px] font-semibold tracking-[-0.01em]">History</h2>
-        {orders.length ? (
-          <ul className="mt-2 divide-y divide-line border-b border-line">
-            {orders.map((order) => (
-              <li key={order.id}>
-                <Link href={`/i/${order.indexId}`} className="flex items-center justify-between gap-4 py-4 hover:bg-tray/40">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-semibold">{order.indexName}</span>
-                    <span className="num block text-[13px] text-ink-3">
-                      {order.side === "buy" ? "Buy" : "Sell"} · {order.units.toFixed(4)} units at {usd(order.price)} · {new Date(order.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="num block text-[15px] font-semibold">{order.side === "buy" ? "−" : "+"}{usd(order.amount + order.fee)}</span>
-                    {order.fee > 0 && <span className="num block text-[12px] text-ink-3">Includes {usd(order.fee)} creator fee</span>}
-                  </span>
-                </Link>
+      {/* Right rail */}
+      <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 lg:sticky lg:top-[88px] lg:self-start" aria-label="Buying power and actions">
+        <section className="rounded-2xl border border-line bg-panel p-6">
+          <h2 className="text-[13px] font-medium text-ink-3">Buying power</h2>
+          <div className="num mt-1 text-[28px] font-bold tracking-[-0.02em]">{usd(usdc)}</div>
+          <div className="mt-5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-tray" role="img"
+            aria-label={allocation.map((a) => `${a.name} ${pct(total ? a.value / total : 0)}`).join(", ")}>
+            {allocation.filter((a) => a.value > 0).map((a) => <span key={a.id} style={{ flexGrow: a.value, flexBasis: 0, background: a.color }} />)}
+          </div>
+          <ul className="mt-4 grid gap-2 text-[13px]">
+            {allocation.map((a) => (
+              <li key={a.id} className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color }} />
+                <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
+                <span className="num text-ink-3">{pct(total ? a.value / total : 0)}</span>
               </li>
             ))}
           </ul>
-        ) : <p className="mt-2 text-sm text-ink-2">Your filled buy and sell orders will appear here.</p>}
-      </section>
+          <Link href="/explore" className="mt-6 flex h-11 items-center justify-center rounded-full bg-brand text-[14px] font-semibold text-white hover:bg-brand-deep">Buy an index</Link>
+        </section>
+
+        <nav aria-label="Quick actions" className="rounded-2xl border border-line bg-panel py-2">
+          <Action href="/explore" icon={<SearchIcon />} label="Find an index" note="Browse every index and its returns" />
+          <Action href="/create" icon={<PlusIcon />} label="Build your own" note="Earn a fee when others buy it" />
+          <Action href="/profile" icon={<UserIcon />} label="Profile" note={`@${account.handle}`} />
+        </nav>
+
+        {onchain.length > 0 && (
+          <Tray label="On-chain" aside="Base Sepolia testnet">
+            <ul className="divide-y divide-line">
+              {onchain.map((holding) => (
+                <li key={holding.indexId}>
+                  <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-tray/70">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[14px] font-semibold">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
+                      <span className="num block text-[12px] text-ink-3">{holding.shares.toFixed(4)} shares</span>
+                    </span>
+                    <span className="num shrink-0 text-[14px] font-semibold">{usd(holding.value)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Tray>
+        )}
+      </aside>
     </div>
   );
 }
+
+function Summary({ icon, label, value, note, href }: { icon: React.ReactNode; label: string; value: string; note: React.ReactNode; href: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 py-4 pr-4 hover:bg-tray/50 sm:[&:last-child]:border-l sm:[&:last-child]:border-line sm:[&:last-child]:pl-5">
+      <span className="grid h-9 w-9 place-items-center rounded-full bg-tray text-ink-2">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] text-ink-3">{label}</span>
+        <span className="num block text-[16px] font-semibold">{value}</span>
+      </span>
+      <span className="num text-right text-[13px] text-ink-3">{note}</span>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="text-ink-3"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </Link>
+  );
+}
+
+function AllocationCell({ share, color }: { share: number; color: string }) {
+  return (
+    <span className="flex items-center justify-end gap-2">
+      <span className="num w-12 text-right">{pct(share)}</span>
+      <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-tray sm:block"><span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: color }} /></span>
+    </span>
+  );
+}
+
+function Action({ href, icon, label, note }: { href: string; icon: React.ReactNode; label: string; note: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 px-5 py-3 hover:bg-tray/60">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-wash text-brand">{icon}</span>
+      <span className="min-w-0"><span className="block text-[14px] font-semibold">{label}</span><span className="block truncate text-[12px] text-ink-3">{note}</span></span>
+    </Link>
+  );
+}
+
+const glyph = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+function PieIcon() { return <svg {...glyph}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>; }
+function CashIcon() { return <svg {...glyph}><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>; }
+function SearchIcon() { return <svg {...glyph}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>; }
+function PlusIcon() { return <svg {...glyph}><path d="M12 5v14M5 12h14" /></svg>; }
+function UserIcon() { return <svg {...glyph}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>; }
+function ArrowIcon({ down }: { down?: boolean }) { return <svg {...glyph} style={{ transform: down ? "rotate(180deg)" : undefined }}><path d="M12 19V5M6 11l6-6 6 6" /></svg>; }
 
 const RANGES = [
   { value: 7, label: "1W", long: "Past week" },

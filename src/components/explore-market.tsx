@@ -76,11 +76,9 @@ export function ExploreMarket({ stocks, initialIndexes }: {
 
   return (
     <>
-      <section className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pb-6 pt-6 sm:pt-8" aria-labelledby="explore-title">
-        <div>
-          <h1 id="explore-title" className="text-[32px] font-bold leading-[1.05] tracking-[-0.03em] sm:text-[40px]">Explore</h1>
-          <p className="mt-2 text-[15px] text-ink-2">Every index, its price and how it moved. Buy one to see its full basket.</p>
-        </div>
+      <section className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 pb-5" aria-labelledby="explore-title">
+        <h1 id="explore-title" className="sr-only">Explore</h1>
+        <p className="text-[15px] text-ink-2">Every index, its price and how it moved.</p>
         <div className="relative w-full sm:w-[340px]">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-3">
             <circle cx="7" cy="7" r="4.6" stroke="currentColor" strokeWidth="1.6" /><path d="m10.6 10.6 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -92,7 +90,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
       </section>
 
       {/* Overview panels, Binance-markets style: who's up, who's down, who's held. */}
-      <section className="grid gap-3 md:grid-cols-3" aria-label="Market overview">
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3" aria-label="Market overview">
         <MoverPanel title="Top gainers" tag="1D" rows={gainers} metric={(r) => <Delta value={r.d1} />} empty="No index is up today." />
         <MoverPanel title="Top losers" tag="1D" rows={losers} metric={(r) => <Delta value={r.d1} />} empty="No index is down today." />
         <MoverPanel title="Most held" tag="Holders" rows={mostHeld} metric={(r) => <span className="num font-semibold">{r.index.holders.toLocaleString()}</span>} empty="No holders yet." />

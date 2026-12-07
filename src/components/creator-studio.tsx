@@ -69,16 +69,10 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
   const myRank = board.findIndex((c) => c.handle === account.handle);
 
   return (
-    <section className="pt-6">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brand">Creator studio</p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.02em]">@{account.handle}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {myRank >= 0 && <span className="num rounded-full bg-tray px-3 py-2 text-[13px] font-semibold">Rank #{myRank + 1} of {board.length}</span>}
-          <Link href="/create" className="rounded-full bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep">New index</Link>
-        </div>
+    <section>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[20px] font-semibold tracking-[-0.01em]">@{account.handle}</h1>
+        {myRank >= 0 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {board.length}</span>}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
