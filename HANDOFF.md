@@ -57,6 +57,13 @@ These need an account or a key this repository can't hold.
   layout: a large balance that follows the cursor on a bare line chart coloured by direction, range tabs
   underlined in that colour, a Buying power row that opens, flat History rows, and a sticky holdings card on the
   right (below the chart on phones). Screenshots: `screenshots/portfolio-*.png`.
+- **Two modes: Invest (light) and Creator (dark).** Looks follow Robinhood, Cash App and Coinbase; page structure
+  follows Binance (figures strip, basket, chart with tabs, trade panel). `src/components/mode.tsx` holds the mode
+  store and the switch; changing mode plays a circle that grows from the click (View Transitions, overlay fallback).
+  `/creator` and `/create` force Creator, `/portfolio` forces Invest, `/` and `/account` stay light. Colours are CSS
+  variables in `globals.css`, swapped by `[data-mode="creator"]`. Brand red marks the active state, the main action
+  and the Creator badge; keep it to accents. Rules, fees and holdings are shown as gauges and bars, not paragraphs.
+- **Header actions:** at most two (mode switch, account). "Create index" lives in the Creator studio, not the header.
 - **Demo password accounts once Privy is on:** hidden, so there is one account system. Set
   `MANDATE_ALLOW_DEMO_ACCOUNTS=1` to keep them as a "Use a demo account instead" link (useful if judges
   should not need their own email).

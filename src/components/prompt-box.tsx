@@ -14,7 +14,7 @@ export function PromptBox({ initial = "", autoFocus = false }: { initial?: strin
         e.preventDefault();
         go(text);
       }}
-      className="flex w-full items-center gap-2 rounded-full border border-line bg-white py-1.5 pl-5 pr-1.5 focus-within:border-ink/40"
+      className="flex w-full items-center gap-2 rounded-full border border-line bg-panel py-1.5 pl-5 pr-1.5 focus-within:border-ink/40"
     >
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden className="shrink-0 text-ink-3">
         <path d="M9 2.5v13M2.5 9h13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -31,7 +31,7 @@ export function PromptBox({ initial = "", autoFocus = false }: { initial?: strin
       <button
         type="submit"
         disabled={!text.trim()}
-        className="h-10 shrink-0 rounded-full bg-ink px-4 text-[13px] font-semibold text-white transition-[transform,opacity] active:scale-[0.97] disabled:opacity-30"
+        className="h-10 shrink-0 rounded-full bg-ink px-4 text-[13px] font-semibold text-paper transition-[transform,opacity] active:scale-[0.97] disabled:opacity-30"
       >
         Build
       </button>

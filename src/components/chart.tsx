@@ -16,7 +16,7 @@ const toPath = (pts: number[][]) =>
   pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`).join("");
 
 export const trendColor = (values: number[]) =>
-  values[values.length - 1] >= values[0] ? "#17a34a" : "#d1373d";
+  values[values.length - 1] >= values[0] ? "var(--up-line)" : "var(--down-line)";
 
 export function Spark({
   values,
@@ -47,15 +47,15 @@ export function Spark({
         <>
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={color} stopOpacity="0.16" />
-              <stop offset="1" stopColor={color} stopOpacity="0" />
+              <stop offset="0" style={{ stopColor: color, stopOpacity: 0.16 }} />
+              <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
             </linearGradient>
           </defs>
           <path d={`${line}L${width} ${height}L0 ${height}Z`} fill={`url(#${id})`} />
         </>
       )}
-      <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      {!fill && <circle cx={lx} cy={ly} r="2.2" fill={color} />}
+      <path d={line} fill="none" style={{ stroke: color }} strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      {!fill && <circle cx={lx} cy={ly} r="2.2" style={{ fill: color }} />}
     </svg>
   );
 }
@@ -100,19 +100,19 @@ export function PriceChart({
       <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="block h-full w-full overflow-visible" aria-hidden>
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color} stopOpacity="0.12" />
-            <stop offset="1" stopColor={color} stopOpacity="0" />
+            <stop offset="0" style={{ stopColor: color, stopOpacity: 0.12 }} />
+            <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
           </linearGradient>
         </defs>
         {fill && <path d={`${line}L${W} ${height}L0 ${height}Z`} fill={`url(#${id})`} />}
-        <line x1="0" x2={W} y1={baseline} y2={baseline} stroke="#0e0e0f" strokeOpacity="0.35" strokeDasharray="1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <line x1="0" x2={W} y1={baseline} y2={baseline} style={{ stroke: "var(--ink)" }} strokeOpacity="0.35" strokeDasharray="1 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" style={{ stroke: color }} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
       {at && (
         <>
           <span className="pointer-events-none absolute inset-y-0 w-px bg-ink/25" style={{ left: `${(at[0] / W) * 100}%` }} />
           <span
-            className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
+            className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-paper"
             style={{ left: `${(at[0] / W) * 100}%`, top: at[1], background: color }}
           />
           {label && hover != null && (

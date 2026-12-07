@@ -180,6 +180,8 @@ export type CreatorIndex = {
   indexId: string; earnings: number; buyVolume: number; purchases: number;
   holders: { handle: string; units: number }[];
   recentPurchases: { id: string; handle: string; amount: number; fee: number; at: number }[];
+  /** Other accounts' buys per UTC day (days since the epoch) over the last 30 days. */
+  daily?: { day: number; fees: number; volume: number; buys: number }[];
 };
 export type Desk = {
   account: Account | null; usdc: number; held: Record<string, Holding>;

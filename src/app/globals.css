@@ -1,21 +1,62 @@
 @import "tailwindcss";
 
+/* Colours live in variables so Creator mode can swap the whole palette (see [data-mode="creator"]). */
+:root {
+  --ink: #0b0607;
+  --ink-2: rgb(11 6 7 / 0.72);
+  --ink-3: rgb(11 6 7 / 0.58);
+  --paper: #fff;
+  --panel: #fff;
+  --tray: rgb(11 6 7 / 0.05);
+  --line: rgb(11 6 7 / 0.11);
+  --brand: #d1373d;
+  --brand-deep: #b52b31;
+  --brand-wash: #fdebe6;
+  --up: #0b7a34;
+  --up-line: #17a34a;
+  --down: #b3261e;
+  --down-line: #d1373d;
+  --note: #fdebe6;
+  color-scheme: light;
+}
+
+/* Creator mode: the same platform as a dark, denser workspace. Red stays the accent. */
+[data-mode="creator"] {
+  --ink: #f5efef;
+  --ink-2: rgb(245 239 239 / 0.74);
+  --ink-3: rgb(245 239 239 / 0.52);
+  --paper: #0c0a0b;
+  --panel: #161314;
+  --tray: rgb(255 255 255 / 0.06);
+  --line: rgb(255 255 255 / 0.09);
+  --brand: #e5484d;
+  --brand-deep: #c93a3f;
+  --brand-wash: rgb(229 72 77 / 0.16);
+  --up: #3dd68c;
+  --up-line: #2fbf71;
+  --down: #ff6b70;
+  --down-line: #e5484d;
+  --note: rgb(229 72 77 / 0.14);
+  color-scheme: dark;
+}
+
 @theme inline {
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --color-ink: #0b0607;
-  --color-ink-2: rgb(11 6 7 / 0.72);
-  --color-ink-3: rgb(11 6 7 / 0.58);
-  --color-paper: #fff;
-  --color-tray: rgb(11 6 7 / 0.05);
-  --color-line: rgb(11 6 7 / 0.11);
-  --color-brand: #d1373d;
-  --color-brand-deep: #b52b31;
-  --color-brand-wash: #fdebe6;
-  --color-up: #0b7a34;
-  --color-up-line: #17a34a;
-  --color-down: #b3261e;
-  --color-down-line: #d1373d;
-  --color-note: #fdebe6;
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-tray: var(--tray);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-wash: var(--brand-wash);
+  --color-up: var(--up);
+  --color-up-line: var(--up-line);
+  --color-down: var(--down);
+  --color-down-line: var(--down-line);
+  --color-note: var(--note);
 }
 
 html {
@@ -263,3 +304,12 @@ h2 {
   color: var(--color-ink);
   font-weight: 600;
 }
+
+/* Mode switch: the new palette grows as a circle from the button that was pressed (see mode.tsx). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) { z-index: 2; }
+::view-transition-old(root) { z-index: 1; }

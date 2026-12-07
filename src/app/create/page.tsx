@@ -70,7 +70,7 @@ function DescribeEntry() {
 
 function ModeLink({ href, selected, children }: { href: string; selected: boolean; children: string }) {
   return <Link href={href} scroll={false} aria-current={selected ? "page" : undefined}
-    className={`rounded-full px-3 py-2 text-sm font-semibold ${selected ? "bg-ink text-white" : "text-ink-2 hover:bg-tray hover:text-ink"}`}>
+    className={`rounded-full px-3 py-2 text-sm font-semibold ${selected ? "bg-ink text-paper" : "text-ink-2 hover:bg-tray hover:text-ink"}`}>
     {children}
   </Link>;
 }

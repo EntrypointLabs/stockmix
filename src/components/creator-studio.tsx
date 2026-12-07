@@ -3,100 +3,259 @@
 import Link from "next/link";
 import { useState } from "react";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
-import { usd } from "@/lib/format";
+import { compactUsd, usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
-import { BUY_BUTTON, IndexMark, Toggle, Tray } from "./ui";
+import { Spark } from "./chart";
+import { BUY_BUTTON, Delta, IndexMark, Info, Toggle } from "./ui";
+
+const DAYS = 30;
 
 export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
   const { ready, account, creator, indexes, error } = useStore();
   const market = useMarket(stocks);
+  const [metric, setMetric] = useState<"fees" | "volume">("fees");
+  const [open, setOpen] = useState<string | null>(null);
+  const [today] = useState(() => Math.floor(Date.now() / 86_400_000));
   if (!ready || error) return <p role="status" className="pt-10">{error || "Loading creator studio…"}</p>;
+
+  if (!account) return (
+    <section className="pt-10">
+      <h1 className="text-3xl font-semibold tracking-tight">Studio</h1>
+      <p className="mt-2 max-w-xl text-sm text-ink-2">Track who holds your indexes, what they’ve bought, and the fees you’ve earned.</p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Link href="/create" className="inline-flex rounded-full bg-brand px-4 py-2.5 text-sm font-semibold text-white">Build an index</Link>
+        <SignInLink next="/creator" className="text-sm font-semibold underline underline-offset-4">Sign in to view your studio</SignInLink>
+        <p className="basis-full text-sm text-ink-3">You can build and preview an index without an account. You sign in when you publish.</p>
+      </div>
+    </section>
+  );
+
+  const rows = creator.flatMap((item) => {
+    const index = indexes.find((candidate) => candidate.id === item.indexId);
+    return index ? [{ item, index, ...market.stats(index) }] : [];
+  });
   const earnings = creator.reduce((total, item) => total + item.earnings, 0);
   const purchases = creator.reduce((total, item) => total + item.purchases, 0);
   const volume = creator.reduce((total, item) => total + item.buyVolume, 0);
+  const holders = creator.reduce((total, item) => total + item.holders.length, 0);
+  const assets = rows.reduce((total, row) => total + row.assets, 0);
+
+  // One value per day for the last 30 days, all indexes together.
+  const days = Array.from({ length: DAYS }, (_, i) => today - (DAYS - 1 - i));
+  const perDay = days.map((day) => creator.reduce((acc, item) => {
+    const hit = item.daily?.find((d) => d.day === day);
+    return { fees: acc.fees + (hit?.fees ?? 0), volume: acc.volume + (hit?.volume ?? 0), buys: acc.buys + (hit?.buys ?? 0) };
+  }, { fees: 0, volume: 0, buys: 0 }));
+  const cumulative = (key: "fees" | "volume" | "buys") => perDay.reduce<number[]>((list, d) => [...list, (list.at(-1) ?? 0) + d[key]], []);
+
+  const latest = creator.flatMap((item) => item.recentPurchases.map((p) => ({ ...p, index: indexes.find((i) => i.id === item.indexId)?.name ?? item.indexId })))
+    .sort((a, b) => b.at - a.at).slice(0, 8);
+  const topHolders = [...creator.flatMap((item) => item.holders.map((h) => {
+    const row = rows.find((r) => r.item === item);
+    return { handle: h.handle, value: h.units * (row?.nav ?? 0), index: row?.index.name ?? "" };
+  }))].sort((a, b) => b.value - a.value).slice(0, 6);
+
+  const board = [...indexes.filter((i) => !i.sample).reduce((map, index) => {
+    const entry = map.get(index.creator) ?? { handle: index.creator, holders: 0, assets: 0, indexes: 0 };
+    map.set(index.creator, { ...entry, holders: entry.holders + index.holders, assets: entry.assets + market.stats(index).assets, indexes: entry.indexes + 1 });
+    return map;
+  }, new Map<string, { handle: string; holders: number; assets: number; indexes: number }>()).values()]
+    .sort((a, b) => b.assets - a.assets || b.holders - a.holders);
+  const myRank = board.findIndex((c) => c.handle === account.handle);
 
   return (
-    <section className="pt-8">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <section className="pt-6">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Creator studio</h1>
-          <p className="mt-2 max-w-xl text-sm text-ink-2">Track who holds your indexes, what they’ve bought, and the fees you’ve earned.</p>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brand">Creator studio</p>
+          <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.02em]">@{account.handle}</h1>
         </div>
-        {account && <Link href="/create" className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Create index</Link>}
+        <div className="flex items-center gap-2">
+          {myRank >= 0 && <span className="num rounded-full bg-tray px-3 py-2 text-[13px] font-semibold">Rank #{myRank + 1} of {board.length}</span>}
+          <Link href="/create" className="rounded-full bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep">New index</Link>
+        </div>
       </div>
-      {!account ? (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Link href="/create" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Build an index</Link>
-          <SignInLink next="/creator" className="text-sm font-semibold underline underline-offset-4">Sign in to view your studio</SignInLink>
-          <p className="basis-full text-sm text-ink-3">You can build and preview an index without an account. You sign in when you publish.</p>
-        </div>
-      ) : (
-        <>
-          <dl className="grid grid-cols-3 gap-2 rounded-2xl border border-line p-4 sm:gap-6 sm:p-6">
-            <Metric label="Fees earned" value={usd(earnings)} />
-            <Metric label="Other buyers’ orders" value={String(purchases)} />
-            <Metric label="Buy volume" value={usd(volume)} />
-          </dl>
-          <p className="mt-2 text-xs text-ink-3">Creator fees are credited to your buying power as purchases fill.</p>
-          <div className="mt-8 space-y-4">
-            {creator.length === 0 && (
-              <Tray label="Your published indexes">
-                <div className="p-5">
-                  <h2 className="font-semibold">Publish your first index</h2>
-                  <p className="my-3 text-sm text-ink-2">Set an optional purchase fee, from 0% to 5%. Share your index link so others can find and buy it.</p>
-                  <Link href="/create" className={`${BUY_BUTTON} grid max-w-52 place-items-center`}>Build an index</Link>
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Fees earned" value={usd(earnings)} info="Creator fees from other accounts’ buys, credited to your buying power as orders fill." trend={cumulative("fees")} accent />
+        <Kpi label="Buy volume" value={usd(volume)} info="Total dollars other accounts have put into your indexes." trend={cumulative("volume")} />
+        <Kpi label="Buyers’ orders" value={purchases.toLocaleString()} info="Buy orders from accounts other than yours." trend={cumulative("buys")} />
+        <Kpi label="Holders" value={holders.toLocaleString()} info="Other accounts holding units of your indexes right now." sub={`${compactUsd(assets)} in your indexes`} />
+      </dl>
+
+      <div className="mt-3 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-3">
+          <section className="rounded-2xl border border-line bg-panel p-5" aria-labelledby="daily-title">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="daily-title" className="text-[15px] font-semibold">Last 30 days</h2>
+              <div className="flex rounded-full bg-tray p-0.5 text-[12.5px] font-semibold" role="group" aria-label="Chart metric">
+                {(["fees", "volume"] as const).map((m) => (
+                  <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)}
+                    className={`rounded-full px-3 py-1 transition-colors ${metric === m ? "bg-brand text-white" : "text-ink-2 hover:text-ink"}`}>{m === "fees" ? "Fees" : "Volume"}</button>
+                ))}
+              </div>
+            </div>
+            <DailyBars values={perDay.map((d) => d[metric])} days={days} />
+          </section>
+
+          <section className="rounded-2xl border border-line bg-panel" aria-labelledby="indexes-title">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+              <h2 id="indexes-title" className="text-[15px] font-semibold">Your indexes</h2>
+              <span className="num text-[12px] text-ink-3">{rows.length} published</span>
+            </div>
+            {rows.length === 0 ? (
+              <div className="p-5">
+                <h3 className="font-semibold">Publish your first index</h3>
+                <p className="my-3 text-sm text-ink-2">Set an optional purchase fee, from 0% to 5%. Share your index link so others can find and buy it.</p>
+                <Link href="/create" className={`${BUY_BUTTON} grid max-w-52 place-items-center`}>Build an index</Link>
+              </div>
+            ) : (
+              <>
+                <div className="hidden grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_110px] gap-3 px-5 pb-2 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink-3 md:grid">
+                  <span>Index</span><span className="text-right">Price</span><span className="text-right">30D</span><span className="text-right">Assets</span><span className="text-right">Holders</span><span className="text-right">Fees</span><span />
                 </div>
-              </Tray>
+                <ul className="divide-y divide-line">
+                  {rows.map(({ item, index, nav, d30, series, weights, assets: indexAssets }) => (
+                    <li key={index.id}>
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3.5 md:grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_110px]">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <IndexMark weights={weights} hue={index.hue} size={30} />
+                          <div className="min-w-0">
+                            <Link href={`/i/${index.id}`} className="block truncate text-[14px] font-semibold hover:underline">{index.name}</Link>
+                            <span className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-3">
+                              {feeLabel(index.mandate.feeBps)} fee · {index.publicBasket ? "public" : "buyers only"}
+                              {index.pending && <span className="rounded bg-brand-wash px-1.5 py-0.5 font-semibold text-brand">Trim needs approval</span>}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="num hidden text-right text-[14px] font-semibold md:block">{usd(nav)}</span>
+                        <span className="hidden justify-end md:flex"><Delta value={d30} className="text-[13px]" /></span>
+                        <span className="num hidden text-right text-[14px] md:block">{compactUsd(indexAssets)}</span>
+                        <span className="num hidden text-right text-[14px] md:block">{item.holders.length}</span>
+                        <span className="num hidden text-right text-[14px] font-semibold text-up md:block">{usd(item.earnings)}</span>
+                        <div className="flex items-center justify-end gap-2">
+                          <Spark values={series.slice(-30)} className="hidden h-6 w-12 xl:block" />
+                          <button type="button" aria-expanded={open === index.id} onClick={() => setOpen(open === index.id ? null : index.id)}
+                            className="rounded-full border border-line px-3 py-1.5 text-[12.5px] font-semibold transition-colors hover:bg-tray">
+                            {open === index.id ? "Close" : "Manage"}
+                          </button>
+                        </div>
+                      </div>
+                      {open === index.id && <div className="px-5 pb-5"><IndexSettings index={index} /></div>}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
-            {creator.map((item) => {
-              const index = indexes.find((candidate) => candidate.id === item.indexId);
-              if (!index) return null;
-              const { weights, assets } = market.stats(index);
-              return <Tray key={index.id}>
-                <article className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <IndexMark weights={weights} hue={index.hue} />
-                    <div className="min-w-0 flex-1">
-                      <h2 className="break-words font-semibold">{index.name}</h2>
-                      <p className="text-xs text-ink-2">{feeLabel(index.mandate.feeBps)} fee · {index.publicBasket ? "public basket" : "basket for buyers only"}{index.pending ? " · Trim needs approval" : ""}</p>
-                    </div>
-                    <Link href={`/i/${index.id}`} className="rounded-full border border-line px-3 py-2 text-sm font-medium">View index</Link>
-                  </div>
-                  <dl className="mt-4 grid grid-cols-3 gap-2 border-y border-line py-3 sm:gap-6">
-                    <Metric label="Fees earned" value={usd(item.earnings)} />
-                    <Metric label="External holders" value={String(item.holders.length)} />
-                    <Metric label="Assets" value={usd(assets)} />
-                  </dl>
-                  <IndexSettings index={index} />
-                  <details className="mt-4 text-sm">
-                    <summary className="cursor-pointer font-medium">Who holds this index</summary>
-                    {item.holders.length ? <ul className="mt-2 divide-y divide-line">
-                      {item.holders.map((holder) => <li key={holder.handle} className="flex justify-between gap-3 py-2">
-                        <span>@{holder.handle}</span><span className="num">{holder.units.toFixed(4)} units</span>
-                      </li>)}
-                    </ul> : <p className="mt-2 text-ink-2">As other accounts buy this index, their active positions appear here.</p>}
-                  </details>
-                  <details className="mt-3 text-sm">
-                    <summary className="cursor-pointer font-medium">Recent purchases</summary>
-                    {item.recentPurchases.length ? <ul className="mt-2 divide-y divide-line">
-                      {item.recentPurchases.map((purchase) => <li key={purchase.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
-                        <span>@{purchase.handle} <span className="text-xs text-ink-3">{new Date(purchase.at).toLocaleDateString("en-US")}</span></span>
-                        <span className="num">{usd(purchase.amount)} buy · {usd(purchase.fee)} fee</span>
-                      </li>)}
-                    </ul> : <p className="mt-2 text-ink-2">Purchases by other accounts will appear here.</p>}
-                  </details>
-                  <p className="mt-4 text-xs text-ink-3">{item.purchases} purchases by other accounts · {usd(item.buyVolume)} total buy volume</p>
-                </article>
-              </Tray>;
-            })}
-          </div>
-        </>
-      )}
+          </section>
+        </div>
+
+        <aside className="space-y-3">
+          <Panel title="Latest buys" aside="Other accounts">
+            {latest.length ? (
+              <ul className="divide-y divide-line">
+                {latest.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">@{p.handle}</span>
+                      <span className="block truncate text-[11.5px] text-ink-3">{p.index} · {new Date(p.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+                    </span>
+                    <span className="num shrink-0 text-right">
+                      <span className="block font-semibold text-up">+{usd(p.amount)}</span>
+                      <span className="block text-[11.5px] text-ink-3">{usd(p.fee)} fee</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-4 py-4 text-[13px] text-ink-3">Purchases by other accounts will appear here.</p>}
+          </Panel>
+
+          <Panel title="Top holders" aside="By position value">
+            {topHolders.length ? (
+              <ul className="space-y-1 px-2 py-2">
+                {topHolders.map((h, i) => (
+                  <li key={`${h.handle}-${h.index}`} className="relative flex items-center justify-between rounded-md px-2 py-1.5 text-[13px]">
+                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-md bg-brand-wash" style={{ width: `${(h.value / topHolders[0].value) * 100}%` }} />
+                    <span className="relative flex min-w-0 items-center gap-2"><span className="num w-3 text-[11px] text-ink-3">{i + 1}</span><span className="truncate font-semibold">@{h.handle}</span></span>
+                    <span className="num relative font-semibold">{usd(h.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="px-4 py-4 text-[13px] text-ink-3">As other accounts buy, their positions appear here.</p>}
+          </Panel>
+
+          <Panel title="Creator leaderboard" aside="By assets">
+            <ol className="divide-y divide-line">
+              {board.slice(0, 6).map((c, i) => (
+                <li key={c.handle}>
+                  <Link href={`/u/${encodeURIComponent(c.handle)}`} className={`grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-tray ${c.handle === account.handle ? "bg-brand-wash" : ""}`}>
+                    <span className={`num text-[12px] font-bold ${i < 3 ? "text-brand" : "text-ink-3"}`}>{i + 1}</span>
+                    <span className="truncate font-semibold">@{c.handle}{c.handle === account.handle && <span className="ml-1.5 text-[11px] font-medium text-brand">You</span>}</span>
+                    <span className="num text-right"><span className="font-semibold">{compactUsd(c.assets)}</span><span className="ml-2 text-[11.5px] text-ink-3">{c.holders} holders</span></span>
+                  </Link>
+                </li>
+              ))}
+              {board.length === 0 && <li className="px-4 py-4 text-[13px] text-ink-3">No community indexes yet.</li>}
+            </ol>
+          </Panel>
+        </aside>
+      </div>
     </section>
+  );
+}
+
+function Panel({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-line bg-panel">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="text-[14px] font-semibold">{title}</h2>
+        {aside && <span className="text-[11.5px] text-ink-3">{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Kpi({ label, value, info, trend, sub, accent }: { label: string; value: string; info: string; trend?: number[]; sub?: string; accent?: boolean }) {
+  const flat = !trend || trend.every((v) => v === trend[0]);
+  return (
+    <div className={`rounded-2xl border p-4 ${accent ? "border-brand/40 bg-brand-wash" : "border-line bg-panel"}`}>
+      <dt className="flex items-center gap-1 text-[12.5px] text-ink-3">{label}<Info text={info} label={label} /></dt>
+      <dd className="num mt-1.5 text-[22px] font-semibold tracking-[-0.01em]">{value}</dd>
+      {trend && !flat ? <Spark values={trend} fill className="mt-2 h-8 w-full" />
+        : <p className="mt-2 h-8 text-[11.5px] leading-8 text-ink-3">{sub ?? "No change in 30 days"}</p>}
+    </div>
+  );
+}
+
+/** Daily bars with a hover readout; the latest day is marked in brand red. */
+function DailyBars({ values, days }: { values: number[]; days: number[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(...values, 0);
+  const at = hover ?? values.length - 1;
+  const total = values.reduce((a, b) => a + b, 0);
+  const label = (day: number) => new Date(day * 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return (
+    <div className="mt-4">
+      <div className="num flex items-baseline gap-3">
+        <span className="text-[26px] font-semibold">{usd(hover === null ? total : values[at])}</span>
+        <span className="text-[12.5px] text-ink-3">{hover === null ? "Total, 30 days" : label(days[at])}</span>
+      </div>
+      <div className="mt-4 flex h-40 items-end gap-[3px]" onMouseLeave={() => setHover(null)} role="img"
+        aria-label={`Daily totals over 30 days, ${usd(total)} in all`}>
+        {values.map((v, i) => (
+          <div key={days[i]} className="flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)}>
+            <div className="w-full rounded-t-[3px] transition-colors"
+              style={{ height: max ? `${Math.max(2, (v / max) * 100)}%` : "2px", background: i === at ? "var(--brand)" : v ? "color-mix(in oklch, var(--brand) 45%, transparent)" : "var(--tray)" }} />
+          </div>
+        ))}
+      </div>
+      <div className="num mt-2 flex justify-between text-[11px] text-ink-3"><span>{label(days[0])}</span><span>{label(days[days.length - 1])}</span></div>
+    </div>
   );
 }
 
@@ -131,7 +290,7 @@ function IndexSettings({ index }: { index: Index }) {
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (next !== null) void save({ feeBps: next }); }}>
         <label className="min-w-0 flex-1">
           <span className="block font-medium">Creator fee per purchase</span>
-          <span className="mt-1 flex w-28 items-center rounded-lg border border-line bg-white px-2.5 focus-within:border-ink">
+          <span className="mt-1 flex w-28 items-center rounded-lg border border-line bg-panel px-2.5 focus-within:border-ink">
             <input inputMode="decimal" aria-label={`Creator fee for ${index.name}, percent`} value={text} maxLength={5}
               onChange={(event) => setText(event.target.value.replace(/[^\d.]/g, ""))}
               className="num w-full py-1.5 text-right font-semibold outline-none" />
@@ -139,7 +298,7 @@ function IndexSettings({ index }: { index: Index }) {
           </span>
         </label>
         <button type="submit" disabled={busy || next === null || (next === current && !pending)}
-          className="h-9 rounded-full bg-ink px-4 font-semibold text-white disabled:opacity-40">
+          className="h-9 rounded-full bg-brand px-4 font-semibold text-white disabled:opacity-40">
           {next !== null && next > current ? "Schedule rise" : next === current && pending ? "Cancel rise" : "Update fee"}
         </button>
       </form>
@@ -159,11 +318,4 @@ function IndexSettings({ index }: { index: Index }) {
       {error && <p role="alert" className="text-down">{error}</p>}
     </div>
   );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return <div>
-    <dt className="text-xs text-ink-2">{label}</dt>
-    <dd className="num mt-1 break-words text-sm font-semibold sm:text-lg">{value}</dd>
-  </div>;
 }

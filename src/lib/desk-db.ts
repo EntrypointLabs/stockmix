@@ -269,8 +269,17 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
     `).all(index.id, user.id).map((row) => ({
       id: String(row.id), handle: String(row.handle), amount: Number(row.cents) / 100, fee: Number(row.fee) / 100, at: Number(row.at),
     }));
+    // Daily totals for the studio charts: the last 30 days of other accounts' buys.
+    const since = Date.now() - 30 * 86_400_000;
+    const daily = connection.prepare(`
+      SELECT CAST(at / 86400000 AS INTEGER) AS day, SUM(fee) AS fee, SUM(cents) AS cents, COUNT(*) AS buys
+      FROM orders WHERE index_id = ? AND side = 'buy' AND account_id != ? AND at >= ?
+      GROUP BY day ORDER BY day
+    `).all(index.id, user.id, since).map((row) => ({
+      day: Number(row.day), fees: Number(row.fee) / 100, volume: Number(row.cents) / 100, buys: Number(row.buys),
+    }));
     return { indexId: index.id, earnings: Number(metrics?.earnings) / 100, buyVolume: Number(metrics?.volume) / 100,
-      purchases: Number(metrics?.purchases), holders, recentPurchases };
+      purchases: Number(metrics?.purchases), holders, recentPurchases, daily };
   });
   return { account, usdc: Number(connection.prepare("SELECT cents FROM accounts WHERE id = ?").get(user.id)?.cents) / 100, held, orders, creator, indexes,
     wallets: linkedWallets(user) };

@@ -14,7 +14,7 @@ export function Tray({
   className?: string;
 }) {
   return (
-    <section className={`overflow-hidden rounded-2xl border border-line bg-white ${className}`}>
+    <section className={`overflow-hidden rounded-2xl border border-line bg-panel ${className}`}>
       {label && (
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 text-[15px] font-semibold sm:px-5">
           <h2>{label}</h2>
@@ -43,7 +43,7 @@ export function StockIcon({ stock, size = 28 }: { stock?: Stock; size?: number }
       alt=""
       width={size}
       height={size}
-      className="shrink-0 rounded-full bg-white ring-1 ring-line"
+      className="shrink-0 rounded-full bg-panel ring-1 ring-line"
       style={{ width: size, height: size }}
     />
   );
@@ -115,7 +115,7 @@ export function WeightBar({
           style={{
             flexGrow: p.weight,
             flexBasis: 0,
-            background: cap && p.weight > cap + 0.01 ? "#d1373d" : sliceColor(hue, i, parts.length),
+            background: cap && p.weight > cap + 0.01 ? "var(--brand)" : sliceColor(hue, i, parts.length),
           }}
         />
       ))}
@@ -170,7 +170,7 @@ export function Pills<T extends string | number>({
             className={
               size === "lg"
                 ? `whitespace-nowrap rounded-full px-3.5 py-1.5 text-[19px] font-medium tracking-[-0.01em] transition-colors sm:text-[21px] ${on ? "bg-tray text-ink" : "text-ink-3 hover:text-ink"}`
-                : `num whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "bg-ink text-white" : "text-ink-2 hover:bg-tray hover:text-ink"}`
+                : `num whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "bg-brand-wash text-brand" : "text-ink-2 hover:bg-tray hover:text-ink"}`
             }
           >
             {o.label}
@@ -197,7 +197,7 @@ export function Toggle({
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? "bg-ink" : "bg-ink/20"}`}
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-ink/20"}`}
     >
       <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : ""}`} />
     </button>
@@ -209,3 +209,36 @@ export const BUY_BUTTON =
 
 export const QUIET_BUTTON =
   "h-11 w-full rounded-full text-[14px] font-semibold text-ink transition-colors hover:bg-tray";
+
+/** A small ⓘ that shows a short explanation on hover or focus, so labels can stay short (Coinbase-style). */
+export function Info({ text, label }: { text: string; label: string }) {
+  return (
+    <span className="group relative inline-flex align-middle">
+      <button type="button" aria-label={`About ${label}`} className="grid h-4 w-4 place-items-center rounded-full text-ink-3 transition-colors hover:text-ink focus-visible:text-ink">
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M8 7.2v4M8 4.8v.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+      </button>
+      <span role="tooltip" className="pointer-events-none invisible absolute bottom-[calc(100%+6px)] left-1/2 z-30 w-56 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-[12px] font-normal leading-snug text-paper opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+        {text}
+      </span>
+    </span>
+  );
+}
+
+/** Underlined tab row; the active tab is marked in brand red. */
+export function Tabs<T extends string>({ tabs, value, onChange, label, className = "" }: {
+  tabs: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; className?: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className={`flex gap-1 overflow-x-auto border-b border-line ${className}`}>
+      {tabs.map((t) => {
+        const on = t.value === value;
+        return (
+          <button key={t.value} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.value)}
+            className={`-mb-px whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-[14px] font-semibold transition-colors ${on ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

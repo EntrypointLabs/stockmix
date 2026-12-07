@@ -9,7 +9,7 @@ import { BUY_BUTTON, StockIcon, Tray } from "./ui";
 
 const TOTAL = 10_000;
 const MAX_HOLDINGS = 20;
-const inputStyle = "h-10 rounded-xl border border-line bg-white px-3 text-sm";
+const inputStyle = "h-10 rounded-xl border border-line bg-panel px-3 text-sm";
 
 type Allocation = { stock: Stock; weight: string };
 type Draft = { rows: { symbol: string; weight: string }[]; cash: string; cap: string; strategy: string; review: boolean };

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { readHoldings } from "@/lib/chain";
-import { signedPct, usd } from "@/lib/format";
+import { pct, signedPct, usd } from "@/lib/format";
 import { historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
@@ -12,7 +12,7 @@ import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { PriceChart, Spark, trendColor } from "./chart";
-import { Delta, IndexMark, Tray } from "./ui";
+import { Delta, IndexMark, sliceColor, Tray } from "./ui";
 
 export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
@@ -49,7 +49,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
     });
   const holdings = (positions[0]?.series ?? []).map((_, i) =>
     positions.reduce((total, position) => total + position.series[i] * held[position.index.id].tokens, 0),
-  ).slice(-range);
+  ).slice(-(range + 1));
   // Cash is held flat, so the line is today's account with its current holdings carried back over the range.
   const chart = holdings.map((value) => value + usdc);
   const invested = positions.reduce((a, p) => a + p.value, 0);
@@ -58,6 +58,11 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const shown = chart.length > 1 ? chart[hover ?? chart.length - 1] : total;
   const change = chart.length > 1 ? shown - chart[0] : 0;
   const rangeLabel = RANGES.find((r) => r.value === range)?.long ?? "";
+  const movers = positions.map((p) => {
+    const series = p.series.slice(-(range + 1));
+    return { name: p.index.name, change: series.length > 1 ? (series[series.length - 1] - series[0]) * held[p.index.id].tokens : 0 };
+  }).sort((a, b) => b.change - a.change);
+  const moverMax = Math.max(1e-9, ...movers.map((m) => Math.abs(m.change)));
   const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
   if (!ready || error) return <p role="status" className="pt-10">{error || "Loading portfolio…"}</p>;
@@ -65,7 +70,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
     <h1 className="text-3xl font-semibold">Portfolio</h1>
     <p className="my-3 text-sm text-ink-2">Sign in to see your positions, buying power, and order history.</p>
     <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Sign in to view portfolio</SignInLink>
+      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-paper">Sign in to view portfolio</SignInLink>
       <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Browse indexes first</Link>
     </div>
   </section>;
@@ -130,6 +135,45 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
             <dt className="font-semibold">Total</dt><dd className="text-right font-semibold">{usd(total)}</dd>
           </dl>
         </details>
+        {positions.length > 0 && (
+          <section className="mt-8" aria-labelledby="allocation-heading">
+            <h2 id="allocation-heading" className="text-[15px] font-semibold">Allocation</h2>
+            <div className="mt-3 flex h-3 w-full gap-[2px] overflow-hidden rounded-full" role="img"
+              aria-label={[...positions.map((p) => `${p.index.name} ${pct(p.value / total)}`), `Cash ${pct(usdc / total)}`].join(", ")}>
+              {positions.map((p) => <span key={p.index.id} style={{ flexGrow: p.value, flexBasis: 0, background: sliceColor(p.index.hue, 1, 4) }} />)}
+              {usdc > 0 && <span className="bg-ink/15" style={{ flexGrow: usdc, flexBasis: 0 }} />}
+            </div>
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
+              {positions.map((p) => (
+                <li key={p.index.id} className="flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: sliceColor(p.index.hue, 1, 4) }} />
+                  <span className="font-medium">{p.index.name}</span><span className="num text-ink-3">{pct(p.value / total)}</span>
+                </li>
+              ))}
+              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-ink/15" /><span className="font-medium">Cash</span><span className="num text-ink-3">{pct(usdc / total)}</span></li>
+            </ul>
+          </section>
+        )}
+
+        {movers.length > 0 && (
+          <section className="mt-8" aria-labelledby="movers-heading">
+            <h2 id="movers-heading" className="text-[15px] font-semibold">What moved it · {rangeLabel.toLowerCase()}</h2>
+            <ul className="mt-3 space-y-2">
+              {movers.map((m) => {
+                const up = m.change >= 0;
+                const w = `${(Math.abs(m.change) / moverMax) * 100}%`;
+                return (
+                  <li key={m.name} className="num grid grid-cols-[minmax(0,140px)_1fr_1fr_80px] items-center gap-2 text-[13px]">
+                    <span className="truncate font-semibold">{m.name}</span>
+                    <span className="flex h-3.5 justify-end">{!up && <span className="h-full rounded-l-sm bg-down-line" style={{ width: w }} />}</span>
+                    <span className="flex h-3.5 border-l border-line">{up && <span className="h-full rounded-r-sm bg-up-line" style={{ width: w }} />}</span>
+                    <span className={`text-right font-semibold ${up ? "text-up" : "text-down"}`}>{up ? "+" : "−"}{usd(Math.abs(m.change))}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
 
       <aside className="mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0" aria-label="Your holdings">
@@ -157,7 +201,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
             ) : (
               <div className="px-4 py-5 text-[14px] text-ink-2">
                 <p>You don&apos;t hold an index yet.</p>
-                <Link href="/explore" className="mt-3 inline-flex rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-white">Explore indexes</Link>
+                <Link href="/explore" className="mt-3 inline-flex rounded-full bg-ink px-4 py-2 text-[13px] font-semibold text-paper">Explore indexes</Link>
               </div>
             )}
           </Tray>
