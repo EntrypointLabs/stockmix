@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { dashboardUrl } from "@mandate/config";
+import { MOONCAP } from "@mandate/brand";
 
 type Tone = "red" | "light" | "dark";
 
@@ -284,9 +285,9 @@ export function Landing({ fontClass }: { fontClass: string }) {
   return (
     <div ref={root} className={`landing ${fontClass}`} data-tone={menuOpen ? "dark" : tone}>
       <header className="l-header">
-        <Link href="/" className="l-logo" aria-label="Mandate home">
-          <span className="l-logo-mark" aria-hidden="true" />
-          Mandate
+        <Link href="/" className="l-logo" aria-label="Stockmix home">
+          <svg className="l-logo-mark" viewBox={MOONCAP.viewBox} fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d={MOONCAP.path} /></svg>
+          stockmix
         </Link>
         <div className="l-actions">
           <a href={dashboardUrl("/account")} className="l-pill l-pill--signup">Sign up <Arrow /></a>
@@ -383,7 +384,7 @@ export function Landing({ fontClass }: { fontClass: string }) {
             </ul>
           </div>
           <div className="l-footer-info">
-            <p>Mandate</p>
+            <p>stockmix</p>
             <p>Stock indexes on <br />Base</p>
             <ul>
               {FOOTER_LINKS.map((link) => <li key={link.label}><a href={dashboardUrl(link.href)}>{link.label}</a></li>)}

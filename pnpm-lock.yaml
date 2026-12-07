@@ -10,6 +10,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@mandate/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@mandate/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -86,6 +89,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@mandate/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@mandate/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -160,6 +166,8 @@ importers:
       vitest:
         specifier: 3.2.4
         version: 3.2.4(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.32.0)
+
+  packages/brand: {}
 
   packages/config: {}
 

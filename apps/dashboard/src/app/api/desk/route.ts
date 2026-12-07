@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     const origin = request.headers.get("origin");
     if (request.headers.get("sec-fetch-site") === "cross-site" ||
         (origin && new URL(origin).host !== request.headers.get("host"))) {
-      return json({ error: "Open Mandate directly to continue." }, 403);
+      return json({ error: "Open Stockmix directly to continue." }, 403);
     }
     if (!request.headers.get("content-type")?.startsWith("application/json")) {
       return json({ error: "Use a JSON request." }, 415);
@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof DeskError) return json({ error: error.message }, error.status);
     if (error instanceof SyntaxError) return json({ error: "Invalid request." }, 400);
-    console.error("Mandate desk request failed", error);
+    console.error("Stockmix desk request failed", error);
     return json({ error: "Something went wrong. Try again." }, 500);
   }
 }
@@ -222,7 +222,7 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
     }
     // Checked against the paid entitlement, not visibility: a basket that is public for now may be gated again.
     if (!await syncedRead(() => hasUnlock(user, command.indexId))) {
-      // Only recipients this account was quoted count, so a creator's fee can't be redirected to Mandate. With
+      // Only recipients this account was quoted count, so a creator's fee can't be redirected to Stockmix. With
       // no quote on record, the recipient a quote would name now is the only one accepted.
       const quoted = await syncedRead(() => unlockQuotes(user, command.indexId));
       const accepted = quoted.length ? quoted : [{ payee: publishers.wallets[0] ?? MANDATE_PAYEE, toCreator: publishers.wallets.length > 0 }];
@@ -252,7 +252,7 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
   });
 }
 
-/** Checks vault shares for `indexId`, counting the vault only if its owner (or Mandate, for samples) published it. */
+/** Checks vault shares for `indexId`, counting the vault only if its owner (or Stockmix, for samples) published it. */
 async function vaultCheck(indexId: string, wallets: `0x${string}`[]) {
   const publishers = await syncedRead(() => indexPublishers(indexId));
   if (!publishers) throw new DeskError("That index doesn’t exist.", 404);

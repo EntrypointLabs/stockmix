@@ -32,7 +32,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const [sharing, setSharing] = useState<string | null>(null);
   const [open, setOpen] = useState({ list: true, cash: true, indexes: true, movers: true });
 
-  // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Mandate wallet.
+  // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Stockmix wallet.
   const linked = useStore((s) => s.wallets);
   const embedded = useEmbeddedWallet();
   const wallets = [...new Set([...linked, ...(embedded?.address ? [embedded.address.toLowerCase() as Address] : [])])];
@@ -119,7 +119,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
         <div className="flex gap-3 border-line px-5 py-4 lg:border-t">
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold">Fund your wallet</p>
-            <p className="mt-1 text-[13px] leading-snug text-ink-3">Add USDC on Base to your Mandate wallet. No outside wallet needed.</p>
+            <p className="mt-1 text-[13px] leading-snug text-ink-3">Add USDC on Base to your Stockmix wallet. No outside wallet needed.</p>
             <Link href="/transfer" className="mt-2 inline-block text-[13px] font-semibold text-brand hover:underline">Transfer USDC</Link>
           </div>
           <Image src="/brand/usdc.svg" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />

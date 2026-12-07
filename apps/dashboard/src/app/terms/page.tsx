@@ -3,13 +3,13 @@ import { Contact, LegalPage } from "@/components/legal-page";
 import { FEE_NOTICE_DAYS } from "@/lib/fees";
 
 export const metadata: Metadata = {
-  title: "Terms | Mandate",
-  description: "The terms for using the Mandate demo.",
+  title: "Terms | Stockmix",
+  description: "The terms for using the Stockmix demo.",
 };
 
 export default function Page() {
   return (
-    <LegalPage title="Terms" intro="Mandate is a demonstration built for Base’s Stocks Maxxing Season. By creating an account or using the site you agree to these terms.">
+    <LegalPage title="Terms" intro="Stockmix is a demonstration built for Base’s Stocks Maxxing Season. By creating an account or using the site you agree to these terms.">
       <h2>1. It’s a demo</h2>
       <p>
         Balances, orders, creator fees and performance history on this site are simulated. No real money or real
@@ -19,7 +19,7 @@ export default function Page() {
 
       <h2>2. Not investment advice</h2>
       <p>
-        Indexes on Mandate are made by their creators, not by us. Nothing on the site is a recommendation to buy or
+        Indexes on Stockmix are made by their creators, not by us. Nothing on the site is a recommendation to buy or
         sell anything, and past or simulated performance says nothing about future results. Stock quotes come from
         public data sources and may be delayed, incomplete or wrong.
       </p>
@@ -27,7 +27,7 @@ export default function Page() {
       <h2>3. Who can use it</h2>
       <p>
         You must be at least 18. Tokenized stocks on Base are only offered to eligible people outside the United
-        States, so Mandate doesn’t offer trading of real tokenized stocks to US persons. The demo itself is for
+        States, so Stockmix doesn’t offer trading of real tokenized stocks to US persons. The demo itself is for
         evaluation only.
       </p>
 
@@ -47,7 +47,7 @@ export default function Page() {
         Don’t publish anything unlawful, misleading or that you don’t have the right to share.
       </p>
       <p>
-        Hiding the basket on Mandate doesn’t make it secret. Buyers can see it and may share it, and the performance
+        Hiding the basket on Stockmix doesn’t make it secret. Buyers can see it and may share it, and the performance
         chart reflects it. An index published as a vault on Base Sepolia lists its tokens on a public blockchain, where
         anyone can read them.
       </p>

@@ -12,7 +12,7 @@ import deployment from "@mandate/contracts/deployments/84532.json";
 type Deployment = { factory: Address | null; deployer?: Address | null };
 const { factory, deployer } = deployment as unknown as Deployment;
 
-/** The wallet that published Mandate's own sample indexes on-chain; they have no owning account to link one. */
+/** The wallet that published Stockmix's own sample indexes on-chain; they have no owning account to link one. */
 export const SAMPLE_PUBLISHER = deployer ?? null;
 
 /** The subset of a viem public client used here, so tests can pass a stand-in. */
@@ -42,7 +42,7 @@ export function walletChallenge(input: { address: string; handle: string; domain
     nonce: generateSiweNonce(),
     issuedAt: new Date(input.now),
     expirationTime: new Date(input.now + WALLET_CHALLENGE_MS),
-    statement: `Link this wallet to @${input.handle} on Mandate, so baskets you hold through a vault unlock. ` +
+    statement: `Link this wallet to @${input.handle} on Stockmix, so baskets you hold through a vault unlock. ` +
       "This costs nothing and sends no transaction.",
   });
 }
@@ -66,7 +66,7 @@ export type VaultCheck = "held" | "no-shares" | "no-vault" | "unverified";
 /**
  * Whether any of `wallets` holds shares in the vault published for `indexId`. Anyone can call the factory with
  * any index ID, so a vault only counts when its on-chain creator is one of `publishers`: a wallet the index's
- * owner has linked (or Mandate's deployer, for sample indexes). Otherwise a squatter could deploy a vault under
+ * owner has linked (or Stockmix's deployer, for sample indexes). Otherwise a squatter could deploy a vault under
  * a gated index's ID, buy their own shares and unlock the real basket.
  */
 export async function checkVaultShares(

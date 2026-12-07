@@ -10,7 +10,7 @@ import deployment from "@mandate/contracts/deployments/84532.json";
 import type { Index } from "./index-model";
 
 /*
- * Mandate's on-chain path, on Base Sepolia. Addresses come from contracts/deployments/84532.json, which
+ * Stockmix's on-chain path, on Base Sepolia. Addresses come from contracts/deployments/84532.json, which
  * contracts/scripts/deploy.mjs writes. Until that file has a factory, every function here reports "not deployed"
  * and the app keeps using the simulated ledger.
  */
@@ -72,7 +72,7 @@ export async function connectWallet(embedded?: { provider: EIP1193Provider; addr
 /** Below this much test ETH a wallet can't reliably pay for a transaction. */
 export const MIN_GAS = 0.00002;
 
-/** USDC on Base Sepolia (Mandate's test USDC, which has a faucet). Null until contracts are deployed. */
+/** USDC on Base Sepolia (Stockmix's test USDC, which has a faucet). Null until contracts are deployed. */
 export const usdcAddress = config.usdc;
 /** CAIP-2 id of the network funds arrive on. */
 export const CHAIN_ID = `eip155:${baseSepolia.id}` as const;
@@ -252,14 +252,14 @@ export async function publishOnchain(wallet: WalletClient, index: Index, permit:
   if (missing.length) throw new ChainError(`No test token yet for ${missing.join(", ")}.`);
   const { tokens, targetBps, rules } = vaultRules(index);
   const symbol = index.name.replace(/[^A-Za-z]/g, "").slice(0, 6).toUpperCase() || "MDX";
-  const args = [index.id, `Mandate: ${index.name}`, symbol, tokens, targetBps, rules] as const;
+  const args = [index.id, `Stockmix: ${index.name}`, symbol, tokens, targetBps, rules] as const;
   if (!factoryNeedsPermit) {
     await confirm(await wallet.writeContract({
       account: wallet.account!, chain, address: config.factory!, abi: legacyCreateAbi, functionName: "create", args,
     }));
     return;
   }
-  if (!permit) throw new ChainError("Mandate couldn’t authorise this publication. Try again.");
+  if (!permit) throw new ChainError("Stockmix couldn’t authorise this publication. Try again.");
   await confirm(await wallet.writeContract({
     account: wallet.account!, chain, address: config.factory!, abi: mandateFactoryAbi, functionName: "create",
     args: [...args, { deadline: BigInt(permit.deadline), signature: permit.signature }],
@@ -271,7 +271,7 @@ export function describeError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   if (/user rejected|denied/i.test(message)) return "You cancelled the request in your wallet.";
   if (/NeedsCreatorApproval/.test(message)) return "This trim needs the creator’s approval.";
-  if (/InvalidPermit|PermitExpired/.test(message)) return "Mandate’s permission to publish expired or didn’t match. Try again.";
+  if (/InvalidPermit|PermitExpired/.test(message)) return "Stockmix’s permission to publish expired or didn’t match. Try again.";
   if (/AlreadyPublished/.test(message)) return "A vault already exists for this index.";
   if (/NothingToTrim/.test(message)) return "Every holding is within its cap. Nothing to trim.";
   if (/TooFewShares|slippage/i.test(message)) return "The price moved. Try again.";

@@ -4,7 +4,7 @@ import { baseSepolia } from "viem/chains";
 import deployment from "@mandate/contracts/deployments/84532.json";
 
 /*
- * Permits for MandateFactory.create. The factory only deploys a vault for an index ID when Mandate's publisher
+ * Permits for MandateFactory.create. The factory only deploys a vault for an index ID when Stockmix's publisher
  * key has signed (indexId, the publishing wallet, a deadline), so nobody can squat a gated index's ID. The server
  * signs only for the index's owner and only for a wallet linked to their account.
  */

@@ -56,7 +56,7 @@ describe("remixing a gated index", () => {
     expect(find(readDesk(remixer, stocks).indexes, other.id).locked).toBeDefined();
   });
 
-  it("leaves a payment that went to Mandate out of the creator's earnings", () => {
+  it("leaves a payment that went to Stockmix out of the creator's earnings", () => {
     const other = publish(author, "Third Basket");
     recordUnlock(remixer, other.id, { tx: tx(3), toCreator: false });
     expect(find(readDesk(remixer, stocks).indexes, other.id).locked).toBeUndefined();
@@ -89,7 +89,7 @@ describe("remixing a gated index", () => {
     expect(() => recordUnlock(author, source.id, { tx: tx(6), toCreator: true })).toThrow(/already unlocked/);
   });
 
-  it("unlocks a Mandate sample", () => {
+  it("unlocks a Stockmix sample", () => {
     recordUnlock(remixer, "robots-at-work", { tx: tx(4), toCreator: false });
     expect(find(readDesk(remixer, stocks).indexes, "robots-at-work").locked).toBeUndefined();
   });
