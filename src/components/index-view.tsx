@@ -338,7 +338,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
         </div>
 
         {!index.snapshotPrices && <BuyBar price={usd(nav)} />}
-        <div id="trade" className="scroll-mt-4 space-y-4 lg:sticky lg:top-6">
+        <div id="trade" className="flex scroll-mt-4 flex-col gap-4 lg:sticky lg:top-6">
           <TradeCard index={index} nav={nav} weights={weights} cashWeight={cashWeight} ready={ready && !!saved} />
           <OnchainPanel index={index} mine={mine} />
           {mine && !locked && (

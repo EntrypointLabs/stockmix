@@ -89,6 +89,7 @@ function db() {
       PRIMARY KEY(account_id, index_id)
     );
     CREATE INDEX IF NOT EXISTS wallets_by_account ON wallets(account_id);
+    CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
   `);
   const insert = connection.prepare("INSERT OR IGNORE INTO indexes VALUES (?, NULL, ?)");
   seedIndexes().forEach((index) => insert.run(index.id, JSON.stringify(index)));
@@ -456,6 +457,18 @@ export const walletAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/).transform((
 export function linkedWallets(user: UserRow) {
   return db().prepare("SELECT address FROM wallets WHERE account_id = ? ORDER BY linked_at").all(user.id)
     .map((row) => String(row.address) as `0x${string}`);
+}
+
+export const MAX_GAS_DRIPS = 5;
+
+/** True while the account may still receive a gas top-up. */
+export function gasDripAllowed(user: UserRow) {
+  return Number(db().prepare("SELECT count FROM gas_drips WHERE account_id = ?").get(user.id)?.count ?? 0) < MAX_GAS_DRIPS;
+}
+
+/** Counts one gas top-up against the account. */
+export function recordGasDrip(user: UserRow) {
+  db().prepare("INSERT INTO gas_drips VALUES (?, 1) ON CONFLICT(account_id) DO UPDATE SET count = count + 1").run(user.id);
 }
 
 /** Stores the one outstanding challenge for this account, replacing any earlier one. */

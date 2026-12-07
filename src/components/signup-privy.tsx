@@ -3,11 +3,12 @@
 import { PrivyProvider, useLoginWithEmail, useLoginWithOAuth, usePrivy } from "@privy-io/react-auth";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { PRIVY_CONFIG } from "@/lib/privy-config";
 import { useStore } from "@/lib/store";
 import { SignupFlow, type SignupProps } from "./signup-flow";
 
 export function PrivySignup({ appId, ...props }: SignupProps & { appId: string }) {
-  return <PrivyProvider appId={appId} config={{ loginMethods: ["google", "apple", "email"], appearance: { theme: "light", accentColor: "#d1373d" } }}>
+  return <PrivyProvider appId={appId} config={PRIVY_CONFIG}>
     <PrivyFlow {...props} />
   </PrivyProvider>;
 }
