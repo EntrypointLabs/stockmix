@@ -80,9 +80,19 @@ h2 {
   text-wrap: balance;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+/* Buttons, links and switches get a ring. Text fields don't: their own border turns red on focus instead
+   (Coinbase's pattern), so a field never shows a second box inside its border. Kept in the base layer so
+   utilities can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+  }
 }
 
 .auth-surface {

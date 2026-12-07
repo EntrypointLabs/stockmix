@@ -6,7 +6,7 @@ import type { Index } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
-import { Delta, IndexMark } from "./ui";
+import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 
 /** A creator's public page: every index they've published, with the same redaction as Explore. */
 export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: string; stocks: Stock[]; initialIndexes: Index[] }) {
@@ -51,7 +51,8 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
           ))}
         </ul>
       ) : (
-        <p className="mt-6 text-[15px] text-ink-2">@{handle} hasn’t published an index. <Link href="/explore" className="font-medium text-ink underline underline-offset-4">Explore indexes</Link></p>
+        <EmptyState icon={EmptyIcons.chart} title="No published indexes" body={`@${handle} hasn’t published an index yet.`}
+          action={<Link href="/explore" className={PRIMARY_PILL}>Browse markets</Link>} className="mt-6 rounded-2xl border border-line" />
       )}
     </section>
   );

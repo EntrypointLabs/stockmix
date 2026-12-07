@@ -6,6 +6,8 @@ import type { Address, EIP1193Provider } from "viem";
 
 /** The wallet Privy keeps for a signed-in user: no extension, no seed phrase, no pop-ups. */
 export type EmbeddedWallet = {
+  /** False while Privy is still restoring the session; `signedIn` means nothing until this is true. */
+  ready: boolean;
   /** True when this browser holds a Privy session, so the wallet can be opened (or created). */
   signedIn: boolean;
   address: Address | null;
@@ -27,6 +29,6 @@ export function EmbeddedWalletProvider({ appId, children }: { appId: string; chi
   const [wallet, setWallet] = useState<EmbeddedWallet | null>(null);
   // Ignore reports that change nothing, so a noisy source can never loop the page.
   const report = useCallback((next: EmbeddedWallet) => setWallet((current) =>
-    current && current.signedIn === next.signedIn && current.address === next.address ? current : next), []);
+    current && current.ready === next.ready && current.signedIn === next.signedIn && current.address === next.address ? current : next), []);
   return <Context.Provider value={appId ? wallet : undefined}>{children}{appId && <Source appId={appId} report={report} />}</Context.Provider>;
 }

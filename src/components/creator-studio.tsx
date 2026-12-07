@@ -10,7 +10,8 @@ import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { Spark } from "./chart";
-import { BUY_BUTTON, Delta, IndexMark, Info, Toggle } from "./ui";
+import { DashboardSkeleton } from "./skeletons";
+import { BUY_BUTTON, Delta, EmptyIcons, EmptyState, IndexMark, Info, PRIMARY_PILL, Toggle } from "./ui";
 
 const DAYS = 30;
 
@@ -21,7 +22,8 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
   const [open, setOpen] = useState<string | null>(null);
   // Read the clock on the client only; prerendering cannot use the current time.
   const today = useSyncExternalStore(noop, currentDay, () => 0);
-  if (!ready || error || !today) return <p role="status" className="pt-10">{error || "Loading creator studio…"}</p>;
+  if (error) return <p role="alert" className="pt-10 text-down">{error}</p>;
+  if (!ready || !today) return <DashboardSkeleton label="Loading your studio" />;
 
   if (!account) return (
     <section className="pt-10">
@@ -66,13 +68,15 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
     return map;
   }, new Map<string, { handle: string; holders: number; assets: number; indexes: number }>()).values()]
     .sort((a, b) => b.assets - a.assets || b.holders - a.holders);
-  const myRank = board.findIndex((c) => c.handle === account.handle);
+  // Only creators someone actually holds are ranked; a lone row at $0 is not a leaderboard.
+  const ranked = board.filter((c) => c.assets > 0 || c.holders > 0);
+  const myRank = ranked.findIndex((c) => c.handle === account.handle);
 
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-[20px] font-semibold tracking-[-0.01em]">@{account.handle}</h1>
-        {myRank >= 0 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {board.length}</span>}
+        {myRank >= 0 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {ranked.length}</span>}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -97,17 +101,15 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
             <DailyBars values={perDay.map((d) => d[metric])} days={days} />
           </section>
 
-          <section className="rounded-2xl border border-line bg-panel" aria-labelledby="indexes-title">
+          <section className="overflow-hidden rounded-2xl border border-line bg-panel" aria-labelledby="indexes-title">
             <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <h2 id="indexes-title" className="text-[15px] font-semibold">Your indexes</h2>
               <span className="num text-[12px] text-ink-3">{rows.length} published</span>
             </div>
             {rows.length === 0 ? (
-              <div className="p-5">
-                <h3 className="font-semibold">Publish your first index</h3>
-                <p className="my-3 text-sm text-ink-2">Set an optional purchase fee, from 0% to 5%. Share your index link so others can find and buy it.</p>
-                <Link href="/create" className={`${BUY_BUTTON} grid max-w-52 place-items-center`}>Build an index</Link>
-              </div>
+              <EmptyState icon={EmptyIcons.plus} title="Publish your first index"
+                body="Pick the stocks and rules, set an optional fee from 0% to 5%, then share the link so others can buy it."
+                action={<Link href="/create" className={PRIMARY_PILL}>Build an index</Link>} />
             ) : (
               <>
                 <div className="hidden grid-cols-[minmax(0,1.5fr)_90px_80px_90px_70px_90px_110px] gap-3 px-5 pb-2 pt-3 text-[11px] font-medium uppercase tracking-wide text-ink-3 md:grid">
@@ -166,7 +168,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                   </li>
                 ))}
               </ul>
-            ) : <p className="px-4 py-4 text-[13px] text-ink-3">Purchases by other accounts will appear here.</p>}
+            ) : <EmptyState icon={EmptyIcons.cart} title="No buys yet" body="When someone buys one of your indexes, it shows up here with the fee you earned." className="py-7" />}
           </Panel>
 
           <Panel title="Top holders" aside="By position value">
@@ -180,12 +182,12 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                   </li>
                 ))}
               </ul>
-            ) : <p className="px-4 py-4 text-[13px] text-ink-3">As other accounts buy, their positions appear here.</p>}
+            ) : <EmptyState icon={EmptyIcons.users} title="No holders yet" body="Share your index link. The largest positions in your indexes will rank here." className="py-7" />}
           </Panel>
 
           <Panel title="Creator leaderboard" aside="By assets">
-            <ol className="divide-y divide-line">
-              {board.slice(0, 6).map((c, i) => (
+            {ranked.length ? <ol className="divide-y divide-line">
+              {ranked.slice(0, 6).map((c, i) => (
                 <li key={c.handle}>
                   <Link href={`/u/${encodeURIComponent(c.handle)}`} className={`grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-tray ${c.handle === account.handle ? "bg-brand-wash" : ""}`}>
                     <span className={`num text-[12px] font-bold ${i < 3 ? "text-brand" : "text-ink-3"}`}>{i + 1}</span>
@@ -194,8 +196,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                   </Link>
                 </li>
               ))}
-              {board.length === 0 && <li className="px-4 py-4 text-[13px] text-ink-3">No community indexes yet.</li>}
-            </ol>
+            </ol> : <EmptyState icon={EmptyIcons.chart} title="No rankings yet" body="Creators rank here once people hold their indexes." className="py-7" />}
           </Panel>
         </aside>
       </div>
@@ -205,7 +206,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
 
 function Panel({ title, aside, children }: { title: string; aside?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel">
+    <section className="overflow-hidden rounded-2xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="text-[14px] font-semibold">{title}</h2>
         {aside && <span className="text-[11.5px] text-ink-3">{aside}</span>}
@@ -285,7 +286,7 @@ function IndexSettings({ index }: { index: Index }) {
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (next !== null) void save({ feeBps: next }); }}>
         <label className="min-w-0 flex-1">
           <span className="block font-medium">Creator fee per purchase</span>
-          <span className="mt-1 flex w-28 items-center rounded-lg border border-line bg-panel px-2.5 focus-within:border-ink">
+          <span className="mt-1 flex w-28 items-center rounded-lg border border-line bg-panel px-2.5 focus-within:border-brand">
             <input inputMode="decimal" aria-label={`Creator fee for ${index.name}, percent`} value={text} maxLength={5}
               onChange={(event) => setText(event.target.value.replace(/[^\d.]/g, ""))}
               className="num w-full py-1.5 text-right font-semibold outline-none" />

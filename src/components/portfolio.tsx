@@ -13,7 +13,8 @@ import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { PriceChart, trendColor } from "./chart";
-import { Delta, IndexMark } from "./ui";
+import { PortfolioSkeleton } from "./skeletons";
+import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 
 export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
@@ -68,14 +69,10 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const moverMax = Math.max(1e-9, ...movers.map((m) => Math.abs(m.change)));
   const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
-  if (!ready || error) return <p role="status" className="px-5 pt-6">{error || "Loading portfolio…"}</p>;
-  if (!account) return <section className="max-w-md px-5 pt-6">
-    <p className="text-[15px] text-ink-2">Sign in to see your balance, holdings and transactions.</p>
-    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
-      <Link href="/explore" className="text-sm font-semibold text-brand hover:underline">Browse indexes</Link>
-    </div>
-  </section>;
+  if (error) return <p role="alert" className="px-5 pt-6 text-down">{error}</p>;
+  if (!ready) return <PortfolioSkeleton />;
+  if (!account) return <EmptyState icon={EmptyIcons.lock} title="Sign in to see your portfolio" body="Your balance, holdings and transactions are private to your account."
+    action={<SignInLink next="/portfolio" className={PRIMARY_PILL}>Sign in</SignInLink>} className="pt-20" />;
 
   const returns = cost > 0 ? invested - cost : 0;
   const pctOf = (value: number) => (total ? value / total : 0);
@@ -222,7 +219,8 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
                     </tr>
                   ))}
                 </Table>
-              ) : <p className="px-5 pb-4 text-[13px] text-ink-3">You don&apos;t hold an index yet. <Link href="/explore" className="font-semibold text-brand hover:underline">Browse markets</Link></p>}
+              ) : <EmptyState icon={EmptyIcons.pie} title="No indexes yet" body="Buy an index from Markets and it will show here with its value and share of your balance."
+                  action={<Link href="/explore" className={PRIMARY_PILL}>Browse markets</Link>} className="pb-8 pt-4" />}
             </Section>
 
             {movers.length > 0 && (
@@ -254,7 +252,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
 
 /** Orders as a Coinbase Advanced table: time, name, side, amount, fee. */
 export function Transactions({ orders }: { orders: ReturnType<typeof useStore.getState>["orders"] }) {
-  if (!orders.length) return <p className="px-5 py-10 text-center text-[14px] text-ink-3">No orders yet. Your buys and sells will appear here.</p>;
+  if (!orders.length) return <EmptyState icon={EmptyIcons.orders} title="No orders yet" body="Your buys and sells will appear here with the price, amount and any creator fee." className="py-16" />;
   return (
     <Table head={["Time", "Name", "Side", "Price", "Amount", "Fee"]} hideOnPhone={[0, 3, 5]}>
       {orders.map((order) => (

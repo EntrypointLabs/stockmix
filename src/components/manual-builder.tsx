@@ -6,11 +6,11 @@ import { exactPct, usd } from "@/lib/format";
 import type { RemixSource } from "@/lib/remix";
 import type { Stock } from "@/lib/universe";
 import { Composer } from "./composer";
-import { BUY_BUTTON, StockIcon, Tray } from "./ui";
+import { BUY_BUTTON, EmptyIcons, EmptyState, StockIcon, Tray } from "./ui";
 
 const TOTAL = 10_000;
 const MAX_HOLDINGS = 20;
-const inputStyle = "h-10 rounded-xl border border-line bg-panel px-3 text-sm";
+const inputStyle = "h-10 rounded-xl border border-line bg-panel px-3 text-sm outline-none focus:border-brand";
 
 type Allocation = { stock: Stock; weight: string };
 type Draft = { rows: { symbol: string; weight: string }[]; cash: string; cap: string; strategy: string; review: boolean };
@@ -119,7 +119,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
             );
           })}
         </ul>
-        {!visibleStocks.length && <p className="p-4 text-sm text-ink-2">No stocks match your search.</p>}
+        {!visibleStocks.length && <EmptyState icon={EmptyIcons.search} title="No stocks match" body="Try a ticker like AAPL or part of a company name." className="py-8" />}
         {matching.length > visibleStocks.length && (
           <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Showing {visibleStocks.length} of {matching.length}. Search by ticker to narrow results.</p>
         )}
@@ -159,7 +159,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
                 })}
               </ul>
             </>
-          ) : <p className="text-sm text-ink-2">Add a stock to start setting weights.</p>}
+          ) : <EmptyState icon={EmptyIcons.plus} title="No stocks yet" body="Add stocks from the list to start setting weights." className="py-8" />}
 
           <div className="grid grid-cols-2 gap-3">
             <label className="space-y-1 text-sm font-medium">
@@ -179,7 +179,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
             <span>Strategy <span className="font-normal text-ink-3">(optional)</span></span>
             <textarea rows={2} maxLength={300} value={strategy} onChange={(event) => setStrategy(event.target.value)}
               placeholder={remix ? "What does your remix change, and why?" : "What are you trying to capture with this basket?"}
-              className="w-full rounded-xl border border-line px-3 py-2 text-sm font-normal" />
+              className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-normal outline-none focus:border-brand" />
           </label>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-3 text-sm" aria-live="polite">
             <strong>Total allocated {exactPct(total / TOTAL)}</strong>
