@@ -22,7 +22,7 @@ the owner of the mock oracle.
 | An index ID belongs to its Mandate creator | `create` needs an EIP-712 permit from the factory's `publisher` (Mandate's server) for the ID, `msg.sender` and a deadline. The web server signs it only for the index's owner, from a wallet linked to their account (`MANDATE_PUBLISHER_KEY`) |
 | The only trade is trimming an over-cap holding | `rebalance` sells only `value - cap` of holdings above `maxWeight + tolerance`, rounding down so nothing ends below the cap. Proceeds stay as USDC |
 
-## Mapping to `src/lib/engine.ts`
+## Mapping to `apps/dashboard/src/lib/engine.ts`
 
 | engine.ts | Vault |
 |---|---|

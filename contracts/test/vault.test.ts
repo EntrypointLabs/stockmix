@@ -320,7 +320,7 @@ describe("locked rules", () => {
     });
 
     it("accepts a permit signed by the web server's helper", async () => {
-      const { signPublishPermit, publishTypedData } = await import("../../src/lib/publish-permit");
+      const { signPublishPermit, publishTypedData } = await import("../../apps/dashboard/src/lib/publish-permit");
       const { recoverTypedDataAddress } = await import("viem");
       const { keccak256, toHex } = await import("viem");
       const key = keccak256(toHex("publisher")); // publisherAccount's key, as derived in evm.ts
@@ -340,7 +340,7 @@ describe("locked rules", () => {
 
     it("matches the typed data the web server signs", async () => {
       const { hashTypedData } = await import("viem");
-      const { publishTypedData } = await import("../../src/lib/publish-permit");
+      const { publishTypedData } = await import("../../apps/dashboard/src/lib/publish-permit");
       const typed = publishTypedData({ factory: factory.address, chainId: 1, indexId: "gated", creator, deadline: 123n });
       expect(hashTypedData(typed)).toBe(await factory.read("publishDigest", ["gated", creator, 123n]));
       expect(await factory.read("publisher")).toBe(publisherAccount.address);

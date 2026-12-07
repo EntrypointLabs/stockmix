@@ -48,7 +48,15 @@ index "Robots at Work" has a vault; a creator can publish their own index as a v
 
 ## Run it
 
-Node 22.18 or newer (24 recommended) and pnpm 10.
+Node 22.18 or newer (24 recommended) and pnpm 10. The repository is a pnpm workspace:
+
+| Path | What it is | Dev port |
+|---|---|---|
+| `apps/web` | The public landing page | 3000 |
+| `apps/dashboard` | The product: sign-in, markets, index pages, portfolio, transfer, profile, Creator studio, Terms, Privacy and every API route | 3001 |
+| `packages/ui` | Design tokens and base CSS used by both apps | |
+| `packages/config` | The URLs that link the two apps, and the session cookie name | |
+| `contracts` | Solidity sources, ABIs, deployments and their tests | |
 
 ```bash
 pnpm install
@@ -62,24 +70,42 @@ pnpm dev
 pnpm test
 ```
 
-Locally, accounts use a demo password form and data lives in `.mandate-data/desk.sqlite`. Environment variables
-are all optional:
+`pnpm dev` runs both apps. To work on one, use `pnpm dev:web` or `pnpm dev:dashboard`; `build` and `lint` take
+the same suffixes, and `pnpm typecheck` and `pnpm test` cover the whole workspace.
 
-| Variable | Effect |
-|---|---|
-| `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY` | Privy sign-in instead of demo password accounts |
-| `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN` | On Vercel, share the database across instances through Vercel Blob |
-| `MANDATE_DEMO_DB` | Absolute SQLite path on a persistent volume (single Node host) |
-| `AI_GATEWAY_API_KEY` | Optional: a Vercel AI Gateway key. On Vercel the deployment's own token is used |
-| `MANDATE_PUBLISHER_KEY` | Testnet key that signs publish permits and updates the price oracle |
-| `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | RPC for on-chain reads (defaults to the public one) |
-| `NEXT_PUBLIC_MANDATE_CONTACT` | Contact shown on Terms and Privacy |
+Locally, data lives in `apps/dashboard/.mandate-data/desk.sqlite`. Environment variables are all optional and,
+apart from the two that link the apps, belong to the dashboard:
+
+| Variable | App | Effect |
+|---|---|---|
+| `NEXT_PUBLIC_DASHBOARD_URL` | web | Where the landing's links and the signed-in redirect point. Defaults to `http://localhost:3001` in dev and to the same domain in production |
+| `NEXT_PUBLIC_WEB_URL` | dashboard | Where the logo on sign-in and the signed-out home link point. Defaults to `http://localhost:3000` in dev and to the same domain in production |
+| `WEB_ORIGIN` | dashboard | The web app's own address. When set, the dashboard serves the landing at `/` on its own domain |
+| `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY` | dashboard | Privy sign-in instead of demo password accounts |
+| `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN` | dashboard | On Vercel, share the database across instances through Vercel Blob |
+| `MANDATE_DEMO_DB` | dashboard | Absolute SQLite path on a persistent volume (single Node host) |
+| `AI_GATEWAY_API_KEY` | dashboard | Optional: a Vercel AI Gateway key. On Vercel the deployment's own token is used |
+| `MANDATE_PUBLISHER_KEY` | dashboard | Testnet key that signs publish permits and updates the price oracle |
+| `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | dashboard | RPC for on-chain reads (defaults to the public one) |
+| `NEXT_PUBLIC_MANDATE_CONTACT` | dashboard | Contact shown on Terms and Privacy |
+
+## Deploy
+
+Each app is its own Vercel project with its Root Directory set to `apps/web` or `apps/dashboard`. The daily
+`/api/oracle` cron is in `apps/dashboard/vercel.json`. There are two ways to put them on the web:
+
+- **One domain (keeps today's URLs).** The dashboard project owns the domain. Set `WEB_ORIGIN` on it to the web
+  project's address and leave the two `NEXT_PUBLIC_*_URL` variables unset. `/` then shows the landing, and
+  sign-in, the session cookie, shared index links and Privy's allowed origin are untouched.
+- **Two domains.** Give each project its own domain and set `NEXT_PUBLIC_DASHBOARD_URL` on web and
+  `NEXT_PUBLIC_WEB_URL` on the dashboard. The session cookie belongs to the dashboard's host, so the landing
+  can't tell who is signed in and no longer forwards them to the app.
 
 ## How it is built
 
-- **Web app:** Next.js 16 (App Router, Cache Components), React 19, Tailwind 4. One API route, `/api/desk`,
+- **Web apps:** two Next.js 16 apps (App Router, Cache Components), React 19, Tailwind 4. One API route, `/api/desk`,
   handles sign-in, publishing and demo trades; `/api/oracle` keeps testnet prices current.
-- **Rules engine:** `src/lib/engine.ts`, pure functions for parsing a prompt, building a basket, and checking and
+- **Rules engine:** `apps/dashboard/src/lib/engine.ts`, pure functions for parsing a prompt, building a basket, and checking and
   applying a trim. The vault ports the same rules to Solidity.
 - **Reading a description:** `/api/interpret` asks a language model (Claude Haiku through Vercel AI Gateway) which
   listed stocks fit and why. Percentages the person typed always win, and without a model the keyword parser in
