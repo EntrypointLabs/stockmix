@@ -801,8 +801,8 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
             <div className="mt-2 flex flex-wrap gap-2">
               {side === "buy" ? [25, 100, 500, 1000].map((preset) =>
                 <button type="button" key={preset} onClick={() => setAmount(String(preset))}
-                  className="min-h-9 rounded-full bg-tray px-3.5 py-1.5 text-[13px] font-medium hover:bg-[#2b2e35]">{usd(preset, 0)}</button>
-              ) : <button type="button" onClick={() => setSellAll(true)} className="min-h-9 rounded-full bg-tray px-3.5 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Sell all</button>}
+                  className="min-h-9 rounded-full bg-tray px-3.5 py-1.5 text-[13px] font-medium hover:bg-tray-hover">{usd(preset, 0)}</button>
+              ) : <button type="button" onClick={() => setSellAll(true)} className="min-h-9 rounded-full bg-tray px-3.5 py-1.5 text-[13px] font-semibold hover:bg-tray-hover">Sell all</button>}
             </div>
             <dl className="mt-2 divide-y divide-line text-sm">
               <Row k={side === "buy" ? "Buying power" : "Position value"} v={usd(side === "buy" ? buyingPower : holding)} />

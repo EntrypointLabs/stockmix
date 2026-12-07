@@ -13,7 +13,7 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
       <p className="mt-2 text-ink-2">Your money and orders are safe. Try again, or head back to Markets.</p>
       <div className="mt-7 flex justify-center gap-2">
         <button type="button" onClick={() => retry()} className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep">Try again</button>
-        <Link href="/explore" className="rounded-full bg-tray px-5 py-2.5 text-sm font-semibold hover:bg-[#2b2e35]">Markets</Link>
+        <Link href="/explore" className="rounded-full bg-tray px-5 py-2.5 text-sm font-semibold hover:bg-tray-hover">Markets</Link>
       </div>
     </div>
   );

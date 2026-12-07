@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 
 /**
- * One dark app with two sections, after Coinbase Advanced: Invest (portfolio, markets, orders) and Creator (studio,
- * your indexes, earnings). The section is `data-mode` on <html> and only changes the navigation; the palette is
- * `data-theme="dark"` on every app page. The landing and sign-in pages keep their own light design.
+ * One app with two sections, after Coinbase Advanced: Invest (portfolio, markets, orders) is light and Creator
+ * (studio, your indexes, earnings) is dark, so it is always obvious which side you are on. The section is
+ * `data-mode` on <html> and picks the navigation; `data-theme` follows it. The landing and sign-in pages keep
+ * their own light design and carry no `data-theme`.
  */
 export type Mode = "invest" | "creator";
 
@@ -23,12 +25,11 @@ export function modeForPath(path: string): Mode | null {
 /** Pages with their own fixed light design. */
 export const LIGHT_ONLY = new Set(["/", "/account"]);
 
-/** Inline script for <head>: sets theme and section before first paint so the app never flashes white. */
+/** Inline script for <head>: sets section and theme before first paint so a Creator page never flashes white. */
 export const MODE_BOOT = `(function(){try{var p=location.pathname,d=document.documentElement;
 if(p==="/"||p==="/account")return;
-d.dataset.theme="dark";
 var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":(p==="/portfolio"||p==="/orders"||p==="/transfer")?"invest":localStorage.getItem("${KEY}");
-if(m==="creator")d.dataset.mode="creator";}catch(e){}})();`;
+if(m==="creator"){d.dataset.mode="creator";d.dataset.theme="dark";}else d.dataset.theme="light";}catch(e){}})();`;
 
 function read(): Mode {
   return typeof document !== "undefined" && document.documentElement.dataset.mode === "creator" ? "creator" : "invest";
@@ -47,54 +48,44 @@ export function useMode(): Mode {
 export function applyMode(mode: Mode, path: string, remember = true) {
   const root = document.documentElement;
   if (LIGHT_ONLY.has(path)) delete root.dataset.theme;
-  else root.dataset.theme = "dark";
+  else root.dataset.theme = mode === "creator" ? "dark" : "light";
   if (mode === "creator") root.dataset.mode = "creator";
   else delete root.dataset.mode;
   if (remember) try { localStorage.setItem(KEY, mode); } catch {}
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** Resolves once the client router has committed `href` (or after a timeout), plus a frame for paint. */
-function arrived(href: string) {
-  return new Promise<void>((resolve) => {
-    const start = performance.now();
-    const check = () => {
-      if (location.pathname === href || performance.now() - start > 2000) requestAnimationFrame(() => resolve());
-      else requestAnimationFrame(check);
-    };
-    check();
-  });
-}
+const PAPER: Record<Mode, string> = { invest: "#fff", creator: "#0a0b0d" };
 
 /**
- * Moves between Invest and Creator with a circle that grows from (x, y) and reveals the other section's page.
- * Uses the View Transitions API, so the old page stays on screen until the new one has rendered; elsewhere an
- * expanding layer covers the swap.
+ * Moves between Invest and Creator: the other section's palette grows as a circle from (x, y) while the page
+ * loads behind it. The palette and navigation swap in the same frame as the press and never wait for the
+ * route; a view transition freezes the page until its update finishes, so the navigation must stay outside it.
  */
 export function switchSection(next: Mode, href: string, navigate: (href: string) => void, x: number, y: number) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const go = async () => { applyMode(next, href); navigate(href); await arrived(href); };
-  if (reduce) { void go(); return; }
+  const swap = () => flushSync(() => applyMode(next, href));
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { swap(); navigate(href); return; }
 
   const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   const frames = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`];
-  const timing = { duration: 640, easing: "cubic-bezier(0.7, 0, 0.25, 1)" };
+  const timing = { duration: 560, easing: "cubic-bezier(0.7, 0, 0.25, 1)" };
 
-  const doc = document as Document & { startViewTransition?: (update: () => Promise<void>) => { ready: Promise<void> } };
+  const doc = document as Document & { startViewTransition?: (update: () => void) => { ready: Promise<void> } };
   if (doc.startViewTransition) {
-    doc.startViewTransition(go).ready.then(() => {
+    doc.startViewTransition(() => { swap(); navigate(href); }).ready.then(() => {
       document.documentElement.animate({ clipPath: frames }, { ...timing, pseudoElement: "::view-transition-new(root)" });
     }).catch(() => {});
     return;
   }
 
+  navigate(href);
   const layer = document.createElement("div");
   layer.setAttribute("aria-hidden", "true");
-  layer.style.cssText = "position:fixed;inset:0;z-index:9999;pointer-events:none;background:#1e2025";
+  layer.style.cssText = `position:fixed;inset:0;z-index:9999;pointer-events:none;background:${PAPER[next]}`;
   document.body.appendChild(layer);
-  layer.animate({ clipPath: frames }, timing).finished.then(async () => {
-    await go();
-    layer.animate({ opacity: [1, 0] }, { duration: 260 }).finished.then(() => layer.remove());
+  layer.animate({ clipPath: frames }, timing).finished.then(() => {
+    swap();
+    layer.animate({ opacity: [1, 0] }, { duration: 200 }).finished.then(() => layer.remove());
   });
 }
 
@@ -103,19 +94,19 @@ export function ModeToggle({ className = "" }: { className?: string }) {
   const mode = useMode();
   const router = useRouter();
   const on = mode === "creator";
+  const href = on ? "/portfolio" : "/creator";
+  const warm = () => router.prefetch(href);
   const toggle = (event: MouseEvent<HTMLButtonElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    const href = on ? "/portfolio" : "/creator";
-    router.prefetch(href);
     switchSection(on ? "invest" : "creator", href, router.push, event.clientX || box.left + box.width / 2, event.clientY || box.top + box.height / 2);
   };
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label="Creator mode" onClick={toggle}
+    <button type="button" role="switch" aria-checked={on} aria-label="Creator mode" onClick={toggle} onPointerEnter={warm} onFocus={warm}
       className={`flex flex-col items-center gap-1.5 text-[11px] font-medium text-ink-3 hover:text-ink ${className}`}>
       <CreatorIcon />
       Creator
-      <span className={`relative h-[18px] w-8 rounded-full transition-colors ${on ? "bg-brand" : "bg-tray"}`}>
-        <span className={`absolute left-[2px] top-[2px] h-[14px] w-[14px] rounded-full bg-white transition-transform ${on ? "translate-x-[14px]" : ""}`} />
+      <span className={`relative h-[18px] w-8 rounded-full transition-colors ${on ? "bg-brand" : "bg-ink-3/40"}`}>
+        <span className={`absolute left-[2px] top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow-sm transition-transform ${on ? "translate-x-[14px]" : ""}`} />
       </span>
     </button>
   );

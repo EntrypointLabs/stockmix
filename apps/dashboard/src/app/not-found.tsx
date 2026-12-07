@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="mt-3 text-[15px] text-ink-2">The link may be old, or the index may have been renamed.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <Link href="/explore" className="rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep">Browse markets</Link>
-        <Link href="/create" className="rounded-full bg-tray px-5 py-2.5 text-sm font-semibold hover:bg-[#2b2e35]">New index</Link>
+        <Link href="/create" className="rounded-full bg-tray px-5 py-2.5 text-sm font-semibold hover:bg-tray-hover">New index</Link>
       </div>
     </div>
   );

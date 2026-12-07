@@ -222,7 +222,7 @@
   font-weight: 600;
 }
 
-/* Mode switch: the new palette grows as a circle from the button that was pressed (see mode.tsx). */
+/* Section switch: the new palette grows as a circle from the button that was pressed (see mode.tsx). */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -231,16 +231,16 @@
 ::view-transition-new(root) { z-index: 2; }
 ::view-transition-old(root) { z-index: 1; }
 
-/* The shared form controls inside the dark app (on-chain panel, Transfer, Profile). */
-[data-theme="dark"] {
+/* The shared form controls inside the app (on-chain panel, Transfer, Profile). */
+[data-theme] {
   --auth-line: var(--line);
   --auth-muted: var(--ink-3);
 }
 [data-theme="dark"] .auth-social { background: var(--color-tray); border-color: transparent; color: var(--color-ink); }
-[data-theme="dark"] .auth-social:hover:not(:disabled) { background: #2b2e35; border-color: transparent; }
+[data-theme="dark"] .auth-social:hover:not(:disabled) { background: var(--tray-hover); border-color: transparent; }
 [data-theme="dark"] .auth-primary:disabled { background: var(--color-tray); color: var(--color-ink-3); }
 [data-theme="dark"] .auth-secondary { background: var(--color-tray); }
-[data-theme="dark"] .auth-secondary:hover:not(:disabled) { background: #2b2e35; }
+[data-theme="dark"] .auth-secondary:hover:not(:disabled) { background: var(--tray-hover); }
 [data-theme="dark"] .auth-field input { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-line); }
 [data-theme="dark"] .auth-field input::placeholder { color: var(--color-ink-3); }
 [data-theme="dark"] .auth-privy { color: var(--color-ink-3); }
