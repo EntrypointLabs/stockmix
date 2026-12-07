@@ -75,6 +75,8 @@ export type VaultState = {
   address: Address;
   creator: Address;
   sharePrice: number;
+  /** The creator's fee on each purchase, as a fraction (0.005 is 0.5%). The creator's own purchases pay none. */
+  fee: number;
   nav: number;
   supply: number;
   shares: number;
@@ -88,9 +90,10 @@ const usd18 = (value: bigint) => Number(formatUnits(value, 18));
 export async function readVault(address: Address, account?: Address): Promise<VaultState> {
   const vault = { address, abi: mandateVaultAbi } as const;
   const usdc = { address: config.usdc!, abi: mockUSDCAbi } as const;
-  const [creator, sharePrice, [nav], supply, [, turnover, needed, allowed]] = await Promise.all([
+  const [creator, sharePrice, feeBps, [nav], supply, [, turnover, needed, allowed]] = await Promise.all([
     publicClient.readContract({ ...vault, functionName: "creator" }),
     publicClient.readContract({ ...vault, functionName: "sharePrice" }),
+    publicClient.readContract({ ...vault, functionName: "feeBps" }),
     publicClient.readContract({ ...vault, functionName: "nav" }),
     publicClient.readContract({ ...vault, functionName: "totalSupply" }),
     publicClient.readContract({ ...vault, functionName: "proposal" }),
@@ -101,7 +104,7 @@ export async function readVault(address: Address, account?: Address): Promise<Va
     publicClient.readContract({ ...usdc, functionName: "allowance", args: [account, address] }),
   ]) : [BigInt(0), BigInt(0), BigInt(0)];
   return {
-    address, creator, sharePrice: usd18(sharePrice), nav: usd18(nav), supply: usd18(supply), shares: usd18(shares),
+    address, creator, sharePrice: usd18(sharePrice), fee: Number(feeBps) / 10_000, nav: usd18(nav), supply: usd18(supply), shares: usd18(shares),
     usdc: Number(formatUnits(cash, 6)), allowance, trim: { needed, allowed, turnover: Number(turnover) / 10_000 },
   };
 }
@@ -118,7 +121,7 @@ export async function faucet(wallet: WalletClient, amount = 1_000) {
   }));
 }
 
-/** Buys `amount` USDC of the index: approves if needed, then deposits with a 1% minimum-shares guard. */
+/** Buys `amount` USDC of the index: approves if needed, then deposits with a guard of 1% below the shares expected after the fee. */
 export async function buy(wallet: WalletClient, state: VaultState, amount: number) {
   const value = parseUnits(amount.toFixed(6), 6);
   if (state.allowance < value) {
@@ -126,7 +129,7 @@ export async function buy(wallet: WalletClient, state: VaultState, amount: numbe
       account: wallet.account!, chain, address: config.usdc!, abi: mockUSDCAbi, functionName: "approve", args: [state.address, value],
     }));
   }
-  const expected = amount / state.sharePrice;
+  const expected = amount / state.sharePrice * (1 - state.fee);
   const minShares = parseUnits((expected * 0.99).toFixed(18), 18);
   await confirm(await wallet.writeContract({
     account: wallet.account!, chain, address: state.address, abi: mandateVaultAbi, functionName: "deposit", args: [value, minShares],
@@ -153,15 +156,14 @@ export function missingTokens(index: Index) {
   return index.positions.map((p) => p.symbol).filter((symbol) => !config.stocks[symbol]);
 }
 
-/** `MandateVault.MAX_FEE_BPS`: the vault's fee is streamed on assets held, at most 1% a year. */
-export const VAULT_MAX_FEE_BPS = 100;
+/** `MandateVault.MAX_FEE_BPS`: the vault takes the fee from each deposit, at most 5%, the same cap as the app. */
+export const VAULT_MAX_FEE_BPS = 500;
 
 /**
  * The index's locked rules in the vault's units: weights and limits in basis points.
  *
- * The fee is a different kind of fee on-chain. The app charges `feeBps` once per purchase (up to 5%, and the
- * creator can change it); the vault streams `feeBps` a year on assets held, fixed when the vault is created,
- * capped at 1%. So the vault gets the app's rate clamped to 1%, as it stands at publication, and later edits
+ * The fee is the same kind of fee on-chain as in the app: `feeBps` of each purchase, paid to the creator (in
+ * index shares). The one difference is that the vault's rate is fixed when the vault is created, so later edits
  * in Creator Studio don't reach an existing vault.
  */
 export function vaultRules(index: Index, stocks: Record<string, Address> = config.stocks) {

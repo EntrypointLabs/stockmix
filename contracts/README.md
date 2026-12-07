@@ -31,7 +31,7 @@ the owner of the mock oracle.
 | `blockedBy` (needs approval) | `rebalance` reverts `NeedsCreatorApproval` unless the creator calls it |
 | `capFill` (reinvest trim proceeds) | **Not ported.** Proceeds stay in cash; new deposits buy at target weights. Simpler and can't push another holding over the cap |
 | `cashFloor` | `cashFloorBps`: the cash target (100% − targets) must cover it; trims only add cash |
-| `feeBps` | Streaming: `feeBps`/year on shares outstanding, by the second, max 100 bps |
+| `feeBps` | Entry fee: `feeBps` of the shares minted on each deposit go to the creator, max 500 bps (5%), same as the app. The creator's own deposits pay none. Fixed at deployment |
 | `LAUNCH_PRICE = 100` | First deposit mints at $100 a share |
 
 Deposits buy each holding at its target weight through the venue and mint shares on the value actually

@@ -16,7 +16,7 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Sign-in | Privy, live. Email code and Google confirmed working; Apple parked, untested. Demo password accounts hidden |
 | Stock list and prices | Live from Coinbase's public API, cached about a minute, snapshot fallback |
 | Chart history | Simulated |
-| Vault contracts | Redeployed to Base Sepolia on 7 December 2026 from a fresh key, with publish permits. Addresses in `contracts/deployments/84532.json`; factory `0x2d6a011769daef55fdff66704c9affee06aed5f9`, sample vault (Robots at Work) `0x3005B5bd41e73C54442132a1411dc4F6Cdc6C37f` |
+| Vault contracts | Redeployed to Base Sepolia on 7 December 2026 from a fresh key, with publish permits and a per-purchase creator fee. Addresses in `contracts/deployments/84532.json`; factory `0x3258c5d37e24a1e015fc8c29ad4b9998b3552b2f`, sample vault (Robots at Work) `0x793B2508110FFF10813CaEA3f86AA7fd801F29c9` |
 | On-chain prices | `/api/oracle` copies live Coinbase prices onto the test oracle when one has moved 0.25%. Called daily by Vercel Cron and whenever an on-chain panel opens |
 | Builder | Works signed out; sign-in is asked for at the publish step and the draft survives it |
 | Wallet and on-chain buy/redeem/trim | On the index page ("On-chain vault" panel), reading and writing the deployed contracts |
@@ -149,11 +149,10 @@ wallet, or moving it to another Mandate account (one account per wallet). The co
 vault published from that wallet stops unlocking their basket for buyers until it is linked again, because
 `indexPublishers` only trusts linked wallets. Screenshots: `screenshots/account-wallets-*.png`.
 
-**On-chain fee gap.** `MandateVault.feeBps` is immutable, capped at 1% a year (`MAX_FEE_BPS = 100`) and streamed
-on assets held. The app's fee is per purchase, up to 5%, and editable. `vaultRules()` (`src/lib/chain.ts`) clamps
-to `VAULT_MAX_FEE_BPS = 100` at publication (tested), so a vault never claims more than its contract allows. Fee
-edits in Creator Studio don't reach an existing vault. Making it mutable would need a timelocked setter in the
-contract plus tests; not done.
+**On-chain fee.** The vault charges the same kind of fee as the app: `feeBps` of each deposit (up to 5%,
+`MAX_FEE_BPS = 500`), paid to the creator as index shares; the creator's own deposits pay none. One difference
+remains: the vault's rate is immutable, so fee edits in Creator Studio don't reach an existing vault. That is
+stricter than the app (a buyer can never be charged more than the vault shows), not looser.
 
 ## The competition
 
@@ -260,7 +259,7 @@ contracts/                  See contracts/README.md
 | Buyable stocks | Only those with a price: 13 of the profiled stocks on 1 December 2026 |
 | Chart history | A repeatable random walk (`history.ts`) |
 | Demo accounts, balances, orders, creator fees | Simulated, stored server-side |
-| Creator fee in the demo | Charged per purchase, 0–5%, editable with notice. **The vault charges it on assets held** (streaming, max 1%/yr, fixed at deploy). Align the demo copy if that matters |
+| Creator fee in the demo | Charged per purchase, 0–5%, editable with notice. The vault charges the same per-purchase fee, fixed when the vault is created |
 | Vault | Real contracts on Base Sepolia, with mock stock tokens, a hand-set oracle and a mock venue |
 
 ## Facts about tokenized stocks on Base (for a mainnet vault later)
