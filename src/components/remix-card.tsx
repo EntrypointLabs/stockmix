@@ -99,7 +99,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
                   Unlock to remix · {fee}
                 </button>
                 {short
-                  ? <p className="mt-3 text-sm text-down">Not enough buying power. <Link href="/transfer" className="font-semibold text-ink underline underline-offset-4">Add funds</Link></p>
+                  ? <p className="mt-3 text-sm text-down">This exceeds your buying power. Selling index units or earning creator fees adds to it.</p>
                   : <p className="mt-3 text-xs text-ink-2">One payment. The basket stays unlocked for you.</p>}
               </>
             )}
