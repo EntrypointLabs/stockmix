@@ -3,9 +3,9 @@ import { keccak256, toHex, type Address } from "viem";
 import sample from "../deploy/robots-at-work.json";
 import universe from "../deploy/universe.json";
 import { deployAll } from "../scripts/deploy-core.mjs";
-import { seedIndexes } from "../../src/lib/seeds";
-import snapshot from "../../src/lib/stocks.snapshot.json";
-import { PROFILES } from "../../src/lib/universe";
+import { seedIndexes } from "../../apps/dashboard/src/lib/seeds";
+import snapshot from "../../apps/dashboard/src/lib/stocks.snapshot.json";
+import { PROFILES } from "../../apps/dashboard/src/lib/universe";
 import { Chain, account, deployAdapter, permitFor, publisherAccount } from "./evm";
 
 describe("testnet deployment", () => {
@@ -47,7 +47,7 @@ describe("testnet deployment", () => {
 
 describe("publishing app indexes on-chain", () => {
   it("turns every sample index's rules into a vault the constructor accepts", async () => {
-    const { vaultRules } = await import("../../src/lib/chain");
+    const { vaultRules } = await import("../../apps/dashboard/src/lib/chain");
     const chain = await Chain.create();
     const adapter = deployAdapter(chain);
     const out = await deployAll(adapter, sample, universe, publisherAccount.address) as unknown as { factory: Address; stocks: Record<string, Address> };
@@ -64,7 +64,7 @@ describe("publishing app indexes on-chain", () => {
   });
 
   it("passes the app's per-purchase fee (up to 5%) to the vault unchanged", async () => {
-    const { vaultRules, VAULT_MAX_FEE_BPS } = await import("../../src/lib/chain");
+    const { vaultRules, VAULT_MAX_FEE_BPS } = await import("../../apps/dashboard/src/lib/chain");
     const [seed] = seedIndexes();
     const stocks = Object.fromEntries(seed.positions.map((p, i) => [p.symbol, `0x${String(i + 1).padStart(40, "0")}` as Address]));
     expect(VAULT_MAX_FEE_BPS).toBe(500);
