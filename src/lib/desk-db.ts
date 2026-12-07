@@ -92,11 +92,12 @@ function db() {
       account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id), at INTEGER NOT NULL,
       PRIMARY KEY(account_id, index_id)
     );
-    CREATE TABLE IF NOT EXISTS remix_unlocks (
+    CREATE TABLE IF NOT EXISTS basket_unlocks (
       account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
-      cents INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(account_id, index_id)
+      cents INTEGER NOT NULL, at INTEGER NOT NULL, tx TEXT NOT NULL UNIQUE, to_creator INTEGER NOT NULL,
+      PRIMARY KEY(account_id, index_id)
     );
-    CREATE INDEX IF NOT EXISTS remix_unlocks_by_index ON remix_unlocks(index_id);
+    CREATE INDEX IF NOT EXISTS basket_unlocks_by_index ON basket_unlocks(index_id);
     CREATE INDEX IF NOT EXISTS wallets_by_account ON wallets(account_id);
     CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
   `);
@@ -240,7 +241,7 @@ function readerOf(user: UserRow | null): Reader {
     // Demo purchases, plus indexes unlocked by holding vault shares in a linked wallet.
     bought: ids(`SELECT DISTINCT index_id FROM orders WHERE account_id = ?1 AND side = 'buy'
       UNION SELECT index_id FROM vault_access WHERE account_id = ?1`),
-    unlocked: ids("SELECT index_id FROM remix_unlocks WHERE account_id = ?"),
+    unlocked: ids("SELECT index_id FROM basket_unlocks WHERE account_id = ?"),
   };
 }
 
@@ -293,7 +294,7 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
   `).all(user.id).map(asOrder);
   const creator: CreatorIndex[] = indexes.filter((index) => index.ownerId === user.id).map((index) => {
     const metrics = connection.prepare(`
-      SELECT COALESCE(SUM(fee), 0) + (SELECT COALESCE(SUM(cents), 0) FROM remix_unlocks WHERE index_id = ?1) AS earnings,
+      SELECT COALESCE(SUM(fee), 0) + (SELECT COALESCE(SUM(cents), 0) FROM basket_unlocks WHERE index_id = ?1 AND to_creator = 1) AS earnings,
         COALESCE(SUM(cents), 0) AS volume, COUNT(*) AS purchases
       FROM orders WHERE index_id = ?1 AND side = 'buy' AND account_id != ?2
     `).get(index.id, user.id);
@@ -313,7 +314,7 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
     const daily = connection.prepare(`
       SELECT CAST(at / 86400000 AS INTEGER) AS day, SUM(fee) AS fee, SUM(cents) AS cents, SUM(buy) AS buys FROM (
         SELECT at, fee, cents, 1 AS buy FROM orders WHERE index_id = ?1 AND side = 'buy' AND account_id != ?2 AND at >= ?3
-        UNION ALL SELECT at, cents, 0, 0 FROM remix_unlocks WHERE index_id = ?1 AND at >= ?3
+        UNION ALL SELECT at, cents, 0, 0 FROM basket_unlocks WHERE index_id = ?1 AND to_creator = 1 AND at >= ?3
       ) GROUP BY day ORDER BY day
     `).all(index.id, user.id, since).map((row) => ({
       day: Number(row.day), fees: Number(row.fee) / 100, volume: Number(row.cents) / 100, buys: Number(row.buys),
@@ -378,21 +379,26 @@ export function publishIndex(user: UserRow, input: z.infer<typeof publication>, 
   return index;
 }
 
+export function basketVisible(user: UserRow, indexId: string) {
+  return canSeeBasket(storedIndex(indexId), readerOf(user));
+}
+
 /**
- * Pays the unlock fee so `user` can see a gated basket and remix it. `shownCents` is the price they confirmed;
- * a different current price is refused. Free and a no-op when they can already see the basket.
+ * Keeps a gated basket open for `user` after their unlock payment was verified on-chain. `tx` is that payment's
+ * transaction, which can open one basket only; `toCreator` says whether it reached the creator's own wallet,
+ * and so whether it counts as their earnings. A no-op when they can already see the basket.
  */
-export function unlockBasket(user: UserRow, indexId: string, shownCents: number, now = Date.now()) {
+export function recordUnlock(user: UserRow, indexId: string, payment: { tx: string; toCreator: boolean }, now = Date.now()) {
   atomic(() => {
     const connection = db();
     const index = storedIndex(indexId);
     if (canSeeBasket(index, readerOf(user))) return;
-    if (shownCents !== REMIX_UNLOCK_CENTS) throw new DeskError("The unlock price changed. Review it again.", 409);
-    const debit = connection.prepare("UPDATE accounts SET cents = cents - ? WHERE id = ? AND cents >= ?")
-      .run(REMIX_UNLOCK_CENTS, user.id, REMIX_UNLOCK_CENTS);
-    if (!debit.changes) throw new DeskError("This unlock exceeds your buying power.");
-    if (index.ownerId) connection.prepare("UPDATE accounts SET cents = cents + ? WHERE id = ?").run(REMIX_UNLOCK_CENTS, index.ownerId);
-    connection.prepare("INSERT INTO remix_unlocks VALUES (?, ?, ?, ?)").run(user.id, index.id, REMIX_UNLOCK_CENTS, now);
+    const tx = payment.tx.toLowerCase();
+    if (connection.prepare("SELECT 1 FROM basket_unlocks WHERE tx = ?").get(tx)) {
+      throw new DeskError("That payment already unlocked a basket.", 409);
+    }
+    connection.prepare("INSERT INTO basket_unlocks VALUES (?, ?, ?, ?, ?, ?)")
+      .run(user.id, index.id, REMIX_UNLOCK_CENTS, now, tx, payment.toCreator ? 1 : 0);
   });
 }
 

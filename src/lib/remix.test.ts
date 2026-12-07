@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => { process.env.MANDATE_DEMO_DB = ":memory:"; });
 
-import { getAccount, publication, publishIndex, readDesk, signIn, unlockBasket } from "./desk-db";
+import { getAccount, publication, publishIndex, readDesk, recordUnlock, signIn } from "./desk-db";
 import type { Index } from "./index-model";
 import { REMIX_UNLOCK_CENTS } from "./remix";
 import snapshot from "./stocks.snapshot.json";
@@ -27,6 +27,8 @@ function publish(creator: ReturnType<typeof account>, name: string, extra: { rem
 
 const find = (indexes: Index[], id: string) => indexes.find((index) => index.id === id)!;
 const cents = (user: ReturnType<typeof account>) => Math.round(readDesk(user, stocks).usdc * 100);
+const tx = (n: number) => `0x${String(n).padStart(64, "0")}`;
+const earnings = (user: ReturnType<typeof account>, id: string) => readDesk(user, stocks).creator.find((item) => item.indexId === id)?.earnings;
 
 describe("remixing a gated index", () => {
   const author = account("author");
@@ -38,19 +40,27 @@ describe("remixing a gated index", () => {
     expect(() => publish(remixer, "Sneaky Copy", { remixOf: source.id })).toThrow(/Unlock/);
   });
 
-  it("refuses a stale price and an unlock the account can't afford", () => {
-    expect(() => unlockBasket(remixer, source.id, REMIX_UNLOCK_CENTS + 1)).toThrow(/price changed/);
-    expect(find(readDesk(remixer, stocks).indexes, source.id).locked).toBeDefined();
+  it("keeps the basket unlocked after a verified payment, without touching buying power", () => {
+    const before = { remixer: cents(remixer), author: cents(author) };
+    recordUnlock(remixer, source.id, { tx: tx(1), toCreator: true });
+    recordUnlock(remixer, source.id, { tx: tx(2), toCreator: true });
+    expect(cents(remixer)).toBe(before.remixer);
+    expect(cents(author)).toBe(before.author);
+    expect(find(readDesk(remixer, stocks).indexes, source.id).positions.map((p) => p.symbol)).toEqual(HOLDINGS);
+    expect(earnings(author, source.id)).toBe(REMIX_UNLOCK_CENTS / 100);
   });
 
-  it("charges once, pays the source's creator, and keeps the basket unlocked", () => {
-    const before = { remixer: cents(remixer), author: cents(author) };
-    unlockBasket(remixer, source.id, REMIX_UNLOCK_CENTS);
-    unlockBasket(remixer, source.id, REMIX_UNLOCK_CENTS);
-    expect(cents(remixer)).toBe(before.remixer - REMIX_UNLOCK_CENTS);
-    expect(cents(author)).toBe(before.author + REMIX_UNLOCK_CENTS);
-    expect(find(readDesk(remixer, stocks).indexes, source.id).positions.map((p) => p.symbol)).toEqual(HOLDINGS);
-    expect(readDesk(author, stocks).creator.find((item) => item.indexId === source.id)?.earnings).toBe(REMIX_UNLOCK_CENTS / 100);
+  it("refuses a payment that already unlocked a basket", () => {
+    const other = publish(author, "Second Basket");
+    expect(() => recordUnlock(remixer, other.id, { tx: tx(1).toUpperCase().replace("0X", "0x"), toCreator: true })).toThrow(/already unlocked/);
+    expect(find(readDesk(remixer, stocks).indexes, other.id).locked).toBeDefined();
+  });
+
+  it("leaves a payment that went to Mandate out of the creator's earnings", () => {
+    const other = publish(author, "Third Basket");
+    recordUnlock(remixer, other.id, { tx: tx(3), toCreator: false });
+    expect(find(readDesk(remixer, stocks).indexes, other.id).locked).toBeUndefined();
+    expect(earnings(author, other.id)).toBe(0);
   });
 
   it("publishes the remix with attribution that every reader sees", () => {
@@ -61,10 +71,8 @@ describe("remixing a gated index", () => {
     expect(publicCopy.remixOf?.id).toBe(source.id);
   });
 
-  it("unlocks a Mandate sample without crediting anyone", () => {
-    const before = cents(remixer);
-    unlockBasket(remixer, "robots-at-work", REMIX_UNLOCK_CENTS);
-    expect(cents(remixer)).toBe(before - REMIX_UNLOCK_CENTS);
+  it("unlocks a Mandate sample", () => {
+    recordUnlock(remixer, "robots-at-work", { tx: tx(4), toCreator: false });
     expect(find(readDesk(remixer, stocks).indexes, "robots-at-work").locked).toBeUndefined();
   });
 });

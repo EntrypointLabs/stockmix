@@ -164,6 +164,15 @@ export async function faucet(wallet: WalletClient, amount = 1_000) {
   }));
 }
 
+/** Sends `cents` of USDC from the connected wallet to `to`, and returns the mined transaction's hash. */
+export async function sendUsdc(wallet: WalletClient, to: Address, cents: number) {
+  const hash = await wallet.writeContract({
+    account: wallet.account!, chain, address: config.usdc!, abi: mockUSDCAbi, functionName: "transfer", args: [to, parseUnits((cents / 100).toFixed(2), 6)],
+  });
+  await confirm(hash);
+  return hash;
+}
+
 /** Buys `amount` USDC of the index: approves if needed, then deposits with a guard of 1% below the shares expected after the fee. */
 export async function buy(wallet: WalletClient, state: VaultState, amount: number) {
   const value = parseUnits(amount.toFixed(6), 6);

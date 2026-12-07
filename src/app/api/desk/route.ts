@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, unlockBasket, updateIndexSettings } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, basketVisible, recordUnlock } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
 import { dripGas } from "@/lib/gas";
 import { signPublishPermit } from "@/lib/publish-permit";
+import { REMIX_UNLOCK_CENTS } from "@/lib/remix";
+import { MANDATE_PAYEE, unlockPaymentRecipient } from "@/lib/unlock-payment";
 import { checkVaultShares, SAMPLE_PUBLISHER, verifyWalletSignature, WALLET_CHALLENGE_MS, walletChallenge } from "@/lib/vault-access";
 
 const SESSION = "mandate_session";
@@ -22,7 +24,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("privy-login"), token: z.string().min(1).max(12000) }),
   z.object({ action: z.literal("publish"), index: publication }),
   z.object({ action: z.literal("trade"), order: tradeOrder }),
-  z.object({ action: z.literal("unlock"), indexId: indexes, cents: z.number().int().min(0).max(1_000_000) }),
+  z.object({ action: z.literal("unlock-quote"), indexId: indexes }),
+  z.object({ action: z.literal("unlock"), indexId: indexes, hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }),
   z.object({ action: z.literal("move"), indexId: indexes, symbol: z.string().max(15), factor: z.union([z.literal(1.15), z.literal(1.6), z.literal(0.8)]) }),
   z.object({ action: z.literal("reset"), indexId: indexes }),
   z.object({ action: z.literal("approve"), indexId: indexes }),
@@ -109,7 +112,7 @@ export async function POST(request: NextRequest) {
 
     const stocks = await getStocks();
     if (command.action === "wallet-challenge" || command.action === "wallet-link" || command.action === "vault-access" ||
-      command.action === "vault-permit" || command.action === "gas") {
+      command.action === "vault-permit" || command.action === "gas" || command.action === "unlock-quote" || command.action === "unlock") {
       return json(await walletCommand(request, command, oldToken, stocks));
     }
     const result = await syncedWrite(() => {
@@ -124,9 +127,6 @@ export async function POST(request: NextRequest) {
           const order = placeOrder(user, command.order, stocks);
           return { desk: readDesk(user, stocks), order };
         }
-        case "unlock":
-          unlockBasket(user, command.indexId, command.cents);
-          break;
         case "move":
           simulateIndex(user, command.indexId, { kind: "move", symbol: command.symbol, factor: command.factor }, stocks);
           break;
@@ -160,10 +160,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" | "gas" }>;
+type WalletCommand = Extract<z.infer<typeof actionSchema>, { action: "wallet-challenge" | "wallet-link" | "vault-access" | "vault-permit" | "gas" | "unlock-quote" | "unlock" }>;
 
 /**
- * Linking a wallet and unlocking baskets through vault shares. Signature checks and chain reads are awaited
+ * Linking a wallet and unlocking baskets through vault shares or an unlock payment. Signature checks and chain reads are awaited
  * before the database write, so a slow RPC never holds the write lock; the write then re-checks the challenge.
  */
 async function walletCommand(request: NextRequest, command: WalletCommand, token: string | undefined, stocks: Awaited<ReturnType<typeof getStocks>>) {
@@ -208,6 +208,25 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
     const permit = await signPublishPermit(command.indexId, command.address);
     if (!permit) throw new DeskError("On-chain publishing isn’t set up on this server.", 503);
     return { permit };
+  }
+  if (command.action === "unlock-quote" || command.action === "unlock") {
+    const publishers = await syncedRead(() => indexPublishers(command.indexId));
+    if (!publishers) throw new DeskError("That index doesn’t exist.", 404);
+    if (!MANDATE_PAYEE) throw new DeskError("Unlocking isn’t available right now.", 503);
+    if (command.action === "unlock-quote") {
+      return { payee: publishers.wallets[0] ?? MANDATE_PAYEE, cents: REMIX_UNLOCK_CENTS, toCreator: publishers.wallets.length > 0 };
+    }
+    if (!await syncedRead(() => basketVisible(user, command.indexId))) {
+      // A payment sent just before the creator linked a wallet went to Mandate, so both are accepted.
+      const payee = await unlockPaymentRecipient({
+        hash: command.hash as `0x${string}`, payers: await syncedRead(() => linkedWallets(user)),
+        payees: [...publishers.wallets, MANDATE_PAYEE], cents: REMIX_UNLOCK_CENTS,
+      });
+      if (!payee) throw new DeskError("We couldn’t confirm that payment yet. Try again in a moment.", 409);
+      const toCreator = publishers.wallets.some((wallet) => wallet.toLowerCase() === payee.toLowerCase());
+      await syncedWrite(() => recordUnlock(user, command.indexId, { tx: command.hash, toCreator }, now));
+    }
+    return { desk: await syncedRead(() => readDesk(user, stocks)) };
   }
   const wallets = await syncedRead(() => linkedWallets(user));
   if (!wallets.length) throw new DeskError("Link a wallet first.", 409);
