@@ -13,7 +13,9 @@ import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { PriceChart, trendColor } from "./chart";
-import { Delta, IndexMark } from "./ui";
+import { indexSubject, ShareDialog } from "./share-card";
+import { PortfolioSkeleton } from "./skeletons";
+import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 
 export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
@@ -27,6 +29,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
   const [tab, setTab] = useState<"overview" | "transactions">("overview");
+  const [sharing, setSharing] = useState<string | null>(null);
   const [open, setOpen] = useState({ list: true, cash: true, indexes: true, movers: true });
 
   // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Mandate wallet.
@@ -68,14 +71,10 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const moverMax = Math.max(1e-9, ...movers.map((m) => Math.abs(m.change)));
   const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
-  if (!ready || error) return <p role="status" className="px-5 pt-6">{error || "Loading portfolio…"}</p>;
-  if (!account) return <section className="max-w-md px-5 pt-6">
-    <p className="text-[15px] text-ink-2">Sign in to see your balance, holdings and transactions.</p>
-    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
-      <Link href="/explore" className="text-sm font-semibold text-brand hover:underline">Browse indexes</Link>
-    </div>
-  </section>;
+  if (error) return <p role="alert" className="px-5 pt-6 text-down">{error}</p>;
+  if (!ready) return <PortfolioSkeleton />;
+  if (!account) return <EmptyState icon={EmptyIcons.lock} title="Sign in to see your portfolio" body="Your balance, holdings and transactions are private to your account."
+    action={<SignInLink next="/portfolio" className={PRIMARY_PILL}>Sign in</SignInLink>} className="pt-20" />;
 
   const returns = cost > 0 ? invested - cost : 0;
   const pctOf = (value: number) => (total ? value / total : 0);
@@ -206,8 +205,8 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
               note={returns !== 0 ? <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span> : undefined}
               action={<Link href="/explore" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Trade</Link>}>
               {positions.length ? (
-                <Table head={["Name", "Units", "Value", "30D", "Allocation"]} hideOnPhone={[1, 3]}>
-                  {positions.map(({ index, value, d30, weights }) => (
+                <Table head={["Name", "Units", "Value", "Return", "Allocation", ""]} hideOnPhone={[1, 3]}>
+                  {positions.map(({ index, value, cost, nav, weights }) => (
                     <tr key={index.id} className="hover:bg-tray/50">
                       <Cell>
                         <Link href={`/i/${index.id}`} className="flex items-center gap-2.5">
@@ -217,12 +216,19 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
                       </Cell>
                       <Cell right muted phoneHidden>{held[index.id].tokens.toFixed(4)}</Cell>
                       <Cell right>{usd(value)}</Cell>
-                      <Cell right phoneHidden><Delta value={d30} /></Cell>
+                      <Cell right phoneHidden>{cost > 0 ? <Delta value={value / cost - 1} /> : "—"}</Cell>
                       <Cell right>{pct(pctOf(value))}</Cell>
+                      <td className="w-12 py-2 pr-4 text-right">
+                        <button type="button" aria-label={`Share your ${index.name} position`} onClick={() => setSharing(index.id)}
+                          className="grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tray hover:text-ink">
+                          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden><path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </Table>
-              ) : <p className="px-5 pb-4 text-[13px] text-ink-3">You don&apos;t hold an index yet. <Link href="/explore" className="font-semibold text-brand hover:underline">Browse markets</Link></p>}
+              ) : <EmptyState icon={EmptyIcons.pie} title="No indexes yet" body="Buy an index from Markets and it will show here with its value and share of your balance."
+                  action={<Link href="/explore" className={PRIMARY_PILL}>Browse markets</Link>} className="pb-8 pt-4" />}
             </Section>
 
             {movers.length > 0 && (
@@ -247,6 +253,12 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
         ) : (
           <Transactions orders={orders} />
         )}
+        {(() => {
+          const p = positions.find((x) => x.index.id === sharing);
+          if (!p) return null;
+          return <ShareDialog onClose={() => setSharing(null)}
+            subject={indexSubject(p.index, p.weights, account.handle, p.nav, held[p.index.id], { change: p.d30, from: p.nav })} />;
+        })()}
       </div>
     </div>
   );
@@ -254,7 +266,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
 
 /** Orders as a Coinbase Advanced table: time, name, side, amount, fee. */
 export function Transactions({ orders }: { orders: ReturnType<typeof useStore.getState>["orders"] }) {
-  if (!orders.length) return <p className="px-5 py-10 text-center text-[14px] text-ink-3">No orders yet. Your buys and sells will appear here.</p>;
+  if (!orders.length) return <EmptyState icon={EmptyIcons.orders} title="No orders yet" body="Your buys and sells will appear here with the price, amount and any creator fee." className="py-16" />;
   return (
     <Table head={["Time", "Name", "Side", "Price", "Amount", "Fee"]} hideOnPhone={[0, 3, 5]}>
       {orders.map((order) => (

@@ -16,6 +16,7 @@
     "@mandate/ui": "workspace:*",
     "@privy-io/react-auth": "^3.52.2",
     "@vercel/blob": "2.9.0",
+    "html-to-image": "^1.11.13",
     "jose": "^6.2.19",
     "next": "16.4.6",
     "qrcode": "1.5.4",

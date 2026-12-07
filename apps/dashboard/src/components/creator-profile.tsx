@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { compactUsd, usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
-import { Delta, IndexMark } from "./ui";
+import { profileSubject, ShareButton, ShareDialog } from "./share-card";
+import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 
 /** A creator's public page: every index they've published, with the same redaction as Explore. */
 export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: string; stocks: Stock[]; initialIndexes: Index[] }) {
+  const [sharing, setSharing] = useState(false);
   const deskIndexes = useStore((state) => state.ready && !state.error ? state.indexes : undefined);
   const { stats } = useMarket(stocks);
   const rows = (deskIndexes ?? initialIndexes)
@@ -25,7 +28,12 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
       <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-[13px] text-ink-3">
         <Link href="/explore" className="hover:text-ink">Explore</Link><span aria-hidden>›</span><span className="text-ink">@{name}</span>
       </nav>
-      <h1 className="break-words text-[40px] font-bold leading-[1.05] tracking-[-0.035em]">@{name}</h1>
+      <div className="flex items-start justify-between gap-4">
+        <h1 className="min-w-0 break-words text-[40px] font-bold leading-[1.05] tracking-[-0.035em]">@{name}</h1>
+        <ShareButton onClick={() => setSharing(true)} />
+      </div>
+      {sharing && <ShareDialog onClose={() => setSharing(false)}
+        subject={profileSubject(name, null, [["Indexes", String(rows.length)], ["Holders", holders.toLocaleString()], ["Assets", compactUsd(assets)]])} />}
       <dl className="mt-6 grid grid-cols-3 gap-2 rounded-2xl border border-line p-4 sm:gap-6 sm:p-6">
         {[["Indexes", String(rows.length)], ["Holders", holders.toLocaleString()], ["Assets", compactUsd(assets)]].map(([label, value]) => (
           <div key={label}><dt className="text-[13px] text-ink-3">{label}</dt><dd className="num mt-1 text-2xl font-semibold">{value}</dd></div>
@@ -51,7 +59,8 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
           ))}
         </ul>
       ) : (
-        <p className="mt-6 text-[15px] text-ink-2">@{handle} hasn’t published an index. <Link href="/explore" className="font-medium text-ink underline underline-offset-4">Explore indexes</Link></p>
+        <EmptyState icon={EmptyIcons.chart} title="No published indexes" body={`@${handle} hasn’t published an index yet.`}
+          action={<Link href="/explore" className={PRIMARY_PILL}>Browse markets</Link>} className="mt-6 rounded-2xl border border-line" />
       )}
     </section>
   );

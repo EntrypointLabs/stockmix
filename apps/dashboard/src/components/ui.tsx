@@ -242,3 +242,43 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, className
     </div>
   );
 }
+
+/** A grey placeholder block that pulses while content loads. Size it with classes. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <span aria-hidden className={`block animate-pulse rounded-md bg-tray ${className}`} />;
+}
+
+/**
+ * The one empty state used across the app, after Coinbase's: an icon in a soft circle, a short title, one line of
+ * help and at most one action.
+ */
+export function EmptyState({ icon, title, body, action, className = "" }: {
+  icon: ReactNode; title: string; body?: ReactNode; action?: ReactNode; className?: string;
+}) {
+  return (
+    <div className={`flex flex-col items-center px-6 py-10 text-center ${className}`}>
+      <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-tray text-ink-2 [&>svg]:h-[22px] [&>svg]:w-[22px]">{icon}</span>
+      <p className="mt-3 text-[15px] font-semibold">{title}</p>
+      {body && <p className="mt-1 max-w-[340px] text-[13px] leading-snug text-ink-3">{body}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/** Pill links used inside empty states and section headers. */
+export const PRIMARY_PILL = "inline-flex rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep";
+export const GREY_PILL = "inline-flex rounded-full bg-tray px-4 py-2 text-[13px] font-semibold text-ink hover:bg-[#2b2e35]";
+
+const line = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+/** Icons for empty states. */
+export const EmptyIcons = {
+  orders: <svg {...line}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg>,
+  pie: <svg {...line}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>,
+  search: <svg {...line}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
+  users: <svg {...line}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" /></svg>,
+  cart: <svg {...line}><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L21 8H6" /><circle cx="9" cy="20" r="1.2" /><circle cx="18" cy="20" r="1.2" /></svg>,
+  wallet: <svg {...line}><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 10h18M16 15h2" /><path d="M6 6V5a1 1 0 0 1 1-1h10" /></svg>,
+  plus: <svg {...line}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>,
+  chart: <svg {...line}><path d="M3 17l5-5 4 4 8-8" /><path d="M15 8h5v5" /></svg>,
+  lock: <svg {...line}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
+};

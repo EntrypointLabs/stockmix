@@ -323,7 +323,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="GiftED 2027"
                   maxLength={32}
-                  className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-[15px] outline-none placeholder:text-ink-3 focus:border-ink"
+                  className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-[15px] outline-none placeholder:text-ink-3 focus:border-brand"
                 />
                 {nameError && <span className="mt-1 block text-[13px] text-down">{nameError}</span>}
               </label>
@@ -346,7 +346,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
               <div>
                 <label className="flex items-center justify-between gap-3">
                   <span className="text-[14px] font-medium">Creator fee per purchase</span>
-                  <span className="flex items-center rounded-xl border border-line px-3 focus-within:border-ink">
+                  <span className="flex items-center rounded-xl border border-line px-3 focus-within:border-brand">
                     <input inputMode="decimal" aria-label="Creator fee, percent" value={feeText} maxLength={5}
                       onChange={(e) => setFeeText(e.target.value.replace(/[^\d.]/g, ""))}
                       className="num w-14 py-2 text-right text-[15px] font-semibold outline-none" />
@@ -374,7 +374,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
                 <span className="text-[13px] font-medium text-ink-2">Public description (optional)</span>
                 <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} rows={2}
                   placeholder="What this index is for, without naming every stock"
-                  className="mt-1.5 w-full resize-none rounded-xl border border-line px-3.5 py-2.5 text-[14px] outline-none placeholder:text-ink-3 focus:border-ink" />
+                  className="mt-1.5 w-full resize-none rounded-xl border border-line px-3.5 py-2.5 text-[14px] outline-none placeholder:text-ink-3 focus:border-brand" />
               </label>
 
               <button type="button" onClick={() => setReviewing(true)} disabled={!canReview} className={BUY_BUTTON}>

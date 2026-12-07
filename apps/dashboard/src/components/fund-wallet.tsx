@@ -9,6 +9,7 @@ import { useStore } from "@/lib/store";
 import QRCode from "qrcode";
 import { SignInLink } from "./auth-shell";
 import { PrivyBadge } from "./privy-badge";
+import { WalletSkeleton } from "./skeletons";
 import { useEmbeddedWallet } from "./embedded-wallet";
 
 /** Networks a Mandate wallet can be funded on. Only Base Sepolia is live; the picker is built for more. */
@@ -26,6 +27,7 @@ const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)
 export function FundWallet({ next = "/transfer", compact = false }: { next?: string; compact?: boolean }) {
   const wallet = useEmbeddedWallet();
   const account = useStore((s) => s.account);
+  const ready = useStore((s) => s.ready);
   const linked = useStore((s) => s.wallets);
   const transact = useStore((s) => s.transact);
   const [network, setNetwork] = useState<(typeof NETWORKS)[number]["id"]>("base-sepolia");
@@ -66,6 +68,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
     return () => { live = false; clearInterval(timer); };
   }, [address, refresh]);
 
+  if (!ready) return <WalletSkeleton />;
   if (wallet === undefined) return <p className="text-ink-3">Wallet funding isn’t set up on this site yet.</p>;
   if (!account) return (
     <div className="space-y-3">
@@ -73,7 +76,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
       <SignInLink next={next} className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
     </div>
   );
-  if (wallet === null) return <p role="status" className="text-ink-3">Opening your wallet…</p>;
+  if (wallet === null || !wallet.ready) return <WalletSkeleton />;
   if (!wallet.signedIn) return (
     <div className="space-y-3">
       <p className="text-ink-2">Sign in again to open your Mandate wallet.</p>

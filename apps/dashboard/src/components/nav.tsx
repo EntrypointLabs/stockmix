@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { webUrl } from "@mandate/config";
 import { useStore } from "@/lib/store";
-import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, useMode } from "./mode";
+import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, switchSection, useMode } from "./mode";
+import { Skeleton } from "./ui";
 
 /**
  * The app shell, after Coinbase Advanced: a narrow icon rail (icon over label) with the Creator switch at its foot,
@@ -55,6 +56,8 @@ function title(path: string) {
 export function Nav() {
   const path = usePathname();
   const account = useStore((state) => state.account);
+  const ready = useStore((state) => state.ready);
+  const router = useRouter();
   const refresh = useStore((state) => state.refresh);
   const creator = useMode() === "creator";
   useModeSync(path);
@@ -99,7 +102,12 @@ export function Nav() {
             <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path)}</p>
           </div>
           <div className="flex items-center gap-2.5">
-            {account ? (
+            {!ready ? (
+              <>
+                <Skeleton className="h-9 w-[92px] rounded-full" />
+                <Skeleton className="h-9 w-9 rounded-full" />
+              </>
+            ) : account ? (
               <>
                 <Link href="/transfer" className={`rounded-full px-4 py-2 text-[14px] font-semibold transition-colors ${path === "/transfer" ? "bg-brand text-white" : "bg-tray text-ink hover:bg-[#2b2e35]"}`}>Transfer</Link>
                 <Avatar handle={account.handle} photo={account.avatar} current={path === "/profile"} />
@@ -118,6 +126,12 @@ export function Nav() {
             const on = i < items.length && active(item.href);
             return (
               <Link key={`${item.href}-${i}`} href={item.href} aria-current={on ? "page" : undefined}
+                onClick={i < items.length ? undefined : (event) => {
+                  // The section switch plays the same circular reveal as the rail toggle.
+                  event.preventDefault();
+                  const box = event.currentTarget.getBoundingClientRect();
+                  switchSection(creator ? "invest" : "creator", item.href, router.push, box.left + box.width / 2, box.top + box.height / 2);
+                }}
                 className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-ink [&>svg]:text-brand" : "text-ink-3"}`}>
                 {item.icon}{item.label}
               </Link>

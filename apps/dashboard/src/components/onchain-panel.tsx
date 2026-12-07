@@ -11,7 +11,7 @@ import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
-import { Tray } from "./ui";
+import { Skeleton, Tray } from "./ui";
 
 /**
  * The index's vault on Base Sepolia, where one exists. Buying here deposits test USDC into the vault and
@@ -183,7 +183,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
               ) : (
                 embedded === undefined ? (
                   <button type="button" className="auth-primary" disabled>Install a browser wallet</button>
-                ) : account && embedded === null ? <p className="text-ink-3">Opening your wallet…</p> : (
+                ) : account && (embedded === null || !embedded.ready) ? <Skeleton className="h-[50px] rounded-full" /> : (
                   <>
                     <SignInLink next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Mandate wallet" : "Sign in to buy"}</SignInLink>
                     <p className="text-[13px] text-ink-3">Signing in gives you a wallet. Nothing to install, and gas on the testnet is on us.</p>

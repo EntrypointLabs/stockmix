@@ -9,7 +9,7 @@ import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
 import { THEME_LABEL, type Stock, type Theme } from "@/lib/universe";
 import { Spark } from "./chart";
-import { Delta, IndexMark, Pills } from "./ui";
+import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL, Pills } from "./ui";
 
 type Filter = "all" | Theme;
 
@@ -85,7 +85,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
           </svg>
           <input type="search" aria-label="Search indexes" placeholder="Search index, creator or stock"
             value={query} onChange={(event) => setQuery(event.target.value)}
-            className="h-11 w-full rounded-full bg-tray pl-11 pr-4 text-[15px] placeholder:text-ink-3" />
+            className="h-11 w-full rounded-full border border-transparent bg-tray pl-11 pr-4 text-[15px] outline-none placeholder:text-ink-3 focus:border-brand" />
         </div>
       </section>
 
@@ -173,11 +173,11 @@ export function ExploreMarket({ stocks, initialIndexes }: {
               </li>
             ))}
             {shown.length === 0 && (
-              <li className="px-3 sm:px-5 py-10 text-center text-[15px] text-ink-3">
-                {source === "community" && !hasCommunity ? "No community indexes yet." : "No indexes match your search."}{" "}
-                <Link href="/create" className="font-medium text-brand underline underline-offset-4">
-                  Create an index
-                </Link>
+              <li>
+                {source === "community" && !hasCommunity
+                  ? <EmptyState icon={EmptyIcons.users} title="No community indexes yet" body="Indexes people build and publish show up here."
+                      action={<Link href="/create" className={PRIMARY_PILL}>Build the first one</Link>} />
+                  : <EmptyState icon={EmptyIcons.search} title="No matches" body="No index, creator or stock matches that search. Try a ticker like NVDA or a theme like chips." />}
               </li>
             )}
           </ul>
