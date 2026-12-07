@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Contact, LegalPage } from "@/components/legal-page";
 
 export const metadata: Metadata = {
-  title: "Privacy | Mandate",
-  description: "What the Mandate demo collects, why, and who processes it.",
+  title: "Privacy | Stockmix",
+  description: "What the Stockmix demo collects, why, and who processes it.",
 };
 
 export default function Page() {
   return (
-    <LegalPage title="Privacy notice" intro="Mandate collects as little as it can to run a working demo. This page lists what that is.">
+    <LegalPage title="Privacy notice" intro="Stockmix collects as little as it can to run a working demo. This page lists what that is.">
       <h2>What we collect</h2>
       <ul>
         <li><strong>Sign-in details.</strong> With email-code, Google or Apple sign-in, our sign-in provider Privy

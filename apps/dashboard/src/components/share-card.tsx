@@ -16,7 +16,7 @@ import { IndexMark, Toggle } from "./ui";
 type Style = "signal" | "paper";
 
 const STYLES: { id: Style; label: string; swatch: string }[] = [
-  { id: "signal", label: "Mandate", swatch: "linear-gradient(135deg,#e5484d,#a3232b)" },
+  { id: "signal", label: "Stockmix", swatch: "linear-gradient(135deg,#e5484d,#a3232b)" },
   { id: "paper", label: "Paper", swatch: "#ffffff" },
 ];
 
@@ -100,8 +100,8 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
   const text = [
     caption.trim(),
     figures
-      ? `${subject.name}: ${signedPct(figures.change)}${pnlText}${figures.period ? ` over ${figures.period}` : ""} on Mandate`
-      : `${subject.name} on Mandate${stats?.length ? `: ${stats.map(([k, v]) => `${v} ${k.toLowerCase()}`).join(", ")}` : ""}`,
+      ? `${subject.name}: ${signedPct(figures.change)}${pnlText}${figures.period ? ` over ${figures.period}` : ""} on Stockmix`
+      : `${subject.name} on Stockmix${stats?.length ? `: ${stats.map(([k, v]) => `${v} ${k.toLowerCase()}`).join(", ")}` : ""}`,
     link,
   ].filter(Boolean).join("\n");
   const t = THEME[style];
@@ -216,8 +216,8 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
           <div className="rounded-b-2xl px-6 pb-6 pt-5" style={{ background: t.stub, ...notches("top") }}>
               <div className="flex items-end justify-between gap-4">
                 <span className="flex items-center gap-2 text-[17px] font-bold">
-                  <span className="grid h-6 w-6 place-items-center rounded-full" style={{ background: t.logoBg, color: style === "paper" ? "#fff" : "#0a0b0d" }}><Mark size={13} /></span>
-                  Mandate
+                  <span style={{ color: t.logoBg }}><Mark size={22} /></span>
+                  stockmix
                 </span>
                 <span className="min-w-0 text-right">
                   <span className="block text-[11px]" style={{ color: t.muted }}>{subject.footer}</span>
@@ -312,7 +312,7 @@ export function indexSubject(index: Index, weights: number[], handle: string, na
 /** A profile: the return on everything held when there is one, then the creator's figures. */
 export function profileSubject(handle: string, returns: { change: number; pnl: number } | null, stats: [string, string][]): ShareSubject {
   return {
-    kind: "profile", handle, name: returns ? "Portfolio" : "Creator", tag: returns ? "All time" : "Mandate",
+    kind: "profile", handle, name: returns ? "Portfolio" : "Creator", tag: returns ? "All time" : "Stockmix",
     mark: <Mark size={16} />, path: `/u/${encodeURIComponent(handle)}`, footer: "See my indexes",
     figures: returns ? { change: returns.change, pnl: returns.pnl } : undefined, stats,
   };

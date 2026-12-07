@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { webUrl } from "@mandate/config";
 import { useStore } from "@/lib/store";
 import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, switchSection, useMode } from "./mode";
 import { Skeleton } from "./ui";
+import { MOONCAP } from "@mandate/brand";
 
 /**
  * The app shell, after Coinbase Advanced: a narrow icon rail (icon over label) with the Creator switch at its foot,
@@ -72,14 +72,13 @@ export function Nav() {
   if (LIGHT_ONLY.has(path)) return null;
   const items = creator ? CREATOR : INVEST;
   const active = (href: string) => path === href || (href !== "/explore" && path.startsWith(`${href}/`));
-  const home = account ? (creator ? "/creator" : "/portfolio") : webUrl();
-  const HomeLink = account ? Link : "a";
+  const home = account ? (creator ? "/creator" : "/portfolio") : "/explore";
 
   return (
     <>
       {/* Desktop icon rail */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[80px] flex-col items-center border-r border-line bg-paper lg:flex">
-        <HomeLink href={home} aria-label="Mandate home" className="grid h-[60px] w-full place-items-center"><Logo /></HomeLink>
+        <Link href={home} aria-label="Stockmix home" className="grid h-[60px] w-full place-items-center"><Logo /></Link>
         <nav aria-label="Main navigation" className="mt-1 grid w-full gap-1 px-2">
           {items.map((item) => {
             const on = active(item.href);
@@ -98,7 +97,7 @@ export function Nav() {
       <header className={`sticky top-0 z-20 border-b border-line bg-paper ${SIDEBAR}`}>
         <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <HomeLink href={home} aria-label="Mandate home" className="lg:hidden"><Logo /></HomeLink>
+            <Link href={home} aria-label="Stockmix home" className="lg:hidden"><Logo /></Link>
             <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path)}</p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -164,20 +163,14 @@ export function avatarColor(handle: string) {
   return `oklch(0.58 0.14 ${hash})`;
 }
 
-/** Mandate's mark in a filled circle, the way Coinbase sets its logo at the top of the rail. */
 function Logo() {
-  return (
-    <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#0a0b0d]"><Mark size={16} /></span>
-  );
+  return <Mark size={28} />;
 }
 
 export function Mark({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden>
-      <circle cx="5.2" cy="5.2" r="4.2" fill="currentColor" />
-      <circle cx="14.8" cy="5.2" r="4.2" fill="currentColor" />
-      <circle cx="5.2" cy="14.8" r="4.2" fill="currentColor" />
-      <circle cx="14.8" cy="14.8" r="4.2" style={{ fill: "var(--brand)" }} />
+    <svg width={size} height={size} viewBox={MOONCAP.viewBox} fill="currentColor" aria-hidden>
+      <path fillRule="evenodd" d={MOONCAP.path} />
     </svg>
   );
 }

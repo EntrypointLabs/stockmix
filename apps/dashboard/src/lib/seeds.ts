@@ -4,7 +4,7 @@ import snapshot from "./stocks.snapshot.json";
 import type { Stock } from "./universe";
 
 /**
- * Mandate's sample indexes. Server-only by convention: their prompts plus the public basket engine would
+ * Stockmix's sample indexes. Server-only by convention: their prompts plus the public basket engine would
  * reproduce their gated baskets, so nothing imported by a client component may import this module.
  */
 const SEEDS = [

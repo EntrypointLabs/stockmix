@@ -124,7 +124,7 @@ describe("linking a wallet", () => {
     expect(() => linkWallet(second, wallet, "fresh", [], now)).toThrow(/expired/);
     linkWallet(first, wallet, "fresh", [], now);
     saveWalletChallenge(second, wallet, "mine", now + WALLET_CHALLENGE_MS);
-    expect(() => linkWallet(second, wallet, "mine", [gated.id], now)).toThrow(/another Mandate account/);
+    expect(() => linkWallet(second, wallet, "mine", [gated.id], now)).toThrow(/another Stockmix account/);
     expect(find(readDesk(second, stocks, now).indexes, gated.id).locked).toBeDefined();
   });
 

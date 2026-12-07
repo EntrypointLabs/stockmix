@@ -38,7 +38,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<"all" | "community" | "sample">("all");
   const hasCommunity = indexes.some((index) => !index.sample);
-  // Indexes people hold come first; among the rest, Mandate's samples lead so a throwaway listing can't top the page.
+  // Indexes people hold come first; among the rest, Stockmix's samples lead so a throwaway listing can't top the page.
   const rows = indexes.map((index) => ({ index, ...stats(index) })).sort((a, b) =>
     b.assets - a.assets || b.index.holders - a.index.holders || Number(Boolean(b.index.sample)) - Number(Boolean(a.index.sample)));
   const creators = [...rows.filter(({ index }) => !index.sample).reduce((byCreator, { index, assets }) => {
@@ -160,7 +160,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
                     <IndexMark weights={weights} hue={index.hue} size={30} />
                     <div className="min-w-0">
                       <span className="block break-words text-[14px] font-semibold leading-snug sm:text-[15px]">{index.name}</span>
-                      <span className="block truncate text-[12.5px] text-ink-3">{index.sample ? "Mandate sample" : `@${index.creator}`} · {basketLine(index, creatorMode)}</span>
+                      <span className="block truncate text-[12.5px] text-ink-3">{index.sample ? "Stockmix sample" : `@${index.creator}`} · {basketLine(index, creatorMode)}</span>
                     </div>
                   </div>
                   <span className="num text-right text-[15px] font-semibold">{usd(nav)}</span>

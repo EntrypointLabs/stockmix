@@ -4,8 +4,9 @@ import { syncedRead } from "@/lib/desk-sync";
 import { feeLabel } from "@/lib/fees";
 import { exactPct } from "@/lib/format";
 import { getStocks } from "@/lib/stocks";
+import { MOONCAP } from "@mandate/brand";
 
-export const alt = "A stock index on Mandate";
+export const alt = "A stock index on Stockmix";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -29,13 +30,16 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         padding: 72, background: "#fbfaf7", color: "#17171a", fontFamily: "sans-serif",
       }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 30 }}>
-          <div style={{ display: "flex", fontWeight: 700 }}>Mandate</div>
+          <div style={{ display: "flex", alignItems: "center", fontWeight: 700 }}>
+            <svg width="40" height="40" viewBox={MOONCAP.viewBox} style={{ marginRight: 12 }}><path fill="#17171a" fillRule="evenodd" d={MOONCAP.path} /></svg>
+            Stockmix
+          </div>
           <div style={{ display: "flex", color: "#6b6b70" }}>Stock indexes with rules the contract enforces</div>
         </div>
         <div style={{ display: "flex", alignItems: "center" }}>
           <div style={{ display: "flex", width: 120, height: 120, borderRadius: 32, marginRight: 40, background: `linear-gradient(135deg, hsl(${hue} 70% 55%), hsl(${(hue + 40) % 360} 75% 40%))` }} />
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", fontSize: 84, fontWeight: 700, letterSpacing: -2 }}>{index?.name ?? "Mandate"}</div>
+            <div style={{ display: "flex", fontSize: 84, fontWeight: 700, letterSpacing: -2 }}>{index?.name ?? "Stockmix"}</div>
             <div style={{ display: "flex", fontSize: 36, color: "#6b6b70" }}>{index ? `by @${index.creator}` : "Build, publish and buy stock indexes"}</div>
           </div>
         </div>

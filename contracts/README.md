@@ -1,4 +1,4 @@
-# Mandate contracts
+# Stockmix contracts
 
 One vault per published index, deployed by a factory, on Base Sepolia.
 
@@ -19,7 +19,7 @@ the owner of the mock oracle.
 | The creator never has custody | No function sends assets to the creator. The fee is minted as index shares |
 | Any holder can redeem at any time | `redeem` pays a pro-rata slice of every token and the USDC, in kind. No oracle, swap or pause involved |
 | The basket can't change | Tokens and target weights are set in the constructor; nothing writes them again. A test asserts the only state-changing functions are `deposit`, `redeem`, `rebalance`, `accrueFee` and ERC-20 `transfer`/`approve`/`transferFrom` |
-| An index ID belongs to its Mandate creator | `create` needs an EIP-712 permit from the factory's `publisher` (Mandate's server) for the ID, `msg.sender` and a deadline. The web server signs it only for the index's owner, from a wallet linked to their account (`MANDATE_PUBLISHER_KEY`) |
+| An index ID belongs to its Stockmix creator | `create` needs an EIP-712 permit from the factory's `publisher` (Stockmix's server) for the ID, `msg.sender` and a deadline. The web server signs it only for the index's owner, from a wallet linked to their account (`MANDATE_PUBLISHER_KEY`) |
 | The only trade is trimming an over-cap holding | `rebalance` sells only `value - cap` of holdings above `maxWeight + tolerance`, rounding down so nothing ends below the cap. Proceeds stay as USDC |
 
 ## Mapping to `apps/dashboard/src/lib/engine.ts`

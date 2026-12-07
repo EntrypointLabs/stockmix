@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 /**
- * The wallets linked to this account. A link only records "this Mandate account controls this address", which
+ * The wallets linked to this account. A link only records "this Stockmix account controls this address", which
  * lets vault shares held there unlock gated baskets and lets you publish on-chain from it. Unlinking removes that
  * record: nothing on-chain changes, the wallet keeps its shares and tokens, and baskets already unlocked stay
  * unlocked. It frees the wallet to be linked to another account (a wallet belongs to one account at a time).

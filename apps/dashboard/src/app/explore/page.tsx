@@ -8,8 +8,8 @@ import { getStocks } from "@/lib/stocks";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Explore indexes on Base | Mandate",
-  description: "Browse published and sample stock indexes on Mandate. See prices, rules, and performance.",
+  title: "Explore indexes on Base | Stockmix",
+  description: "Browse published and sample stock indexes on Stockmix. See prices, rules, and performance.",
 };
 
 export default async function Page() {
