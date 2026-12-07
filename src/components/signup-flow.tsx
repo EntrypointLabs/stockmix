@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useStore } from "@/lib/store";
+import { PrivyBadge } from "./privy-badge";
 import { AuthError, AuthField, AuthLegal, AuthShell, SignedIn, exitFor } from "./auth-shell";
 
 const PrivySignup = dynamic(() => import("./signup-privy").then((module) => module.PrivySignup), {
@@ -151,7 +152,7 @@ export function SignupFlow({ next, auth }: SignupProps & { auth: AuthAdapter }) 
             </button>
           </form>
           <AuthLegal />
-          <p className="auth-footnote">Secured by Privy</p>
+          <PrivyBadge />
         </>
       )}
     </AuthShell>
