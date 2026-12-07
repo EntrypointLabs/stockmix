@@ -39,7 +39,7 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
       async addFunds(chain, asset) {
         if (!latest.current) await create.current();
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
-        if (!latest.current) throw new Error("Couldn’t open your Mandate wallet. Sign out and in again.");
+        if (!latest.current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
         // Testnets use the onramp sandbox: the flow is the real one, with test payments.
         const testnet = chain === "eip155:84532";
         await fund.current({
@@ -52,7 +52,7 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
         // The new wallet reaches `useWallets` on a later render.
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
         const current = latest.current;
-        if (!current) throw new Error("Couldn’t open your Mandate wallet. Sign out and in again.");
+        if (!current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
         await current.switchChain(baseSepolia.id);
         return { provider: await current.getEthereumProvider() as EIP1193Provider, address: current.address as Address };
       },

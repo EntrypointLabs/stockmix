@@ -32,13 +32,13 @@ function readSnapshot(encoded: unknown) {
  */
 export async function generateMetadata({ params, searchParams }: PageProps<"/i/[id]">): Promise<Metadata> {
   const [{ id }, { snapshot }] = await Promise.all([params, searchParams]);
-  if (snapshot !== undefined) return { title: "Shared index snapshot | Mandate" };
+  if (snapshot !== undefined) return { title: "Shared index snapshot | Stockmix" };
   // The read stamps the current time, so it runs per request rather than at prerender.
   await connection();
   const stocks = await getStocks();
   const index = await syncedRead(() => readPublicIndex(id, stocks)).catch(() => null);
-  if (!index) return { title: "Index | Mandate" };
-  const title = `${index.name} by @${index.creator} | Mandate`;
+  if (!index) return { title: "Index | Stockmix" };
+  const title = `${index.name} by @${index.creator} | Stockmix`;
   const m = index.mandate;
   const description = `${publicDescription(index)} Creator fee: ${feeLabel(m.feeBps).toLowerCase()}. ` +
     `Cap ${exactPct(m.maxWeight)} per company.${index.locked ? " Buy to see the full basket." : ""}`;

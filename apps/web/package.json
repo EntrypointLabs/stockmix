@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@mandate/brand": "workspace:*",
     "@mandate/config": "workspace:*",
     "@mandate/ui": "workspace:*",
     "next": "16.4.6",

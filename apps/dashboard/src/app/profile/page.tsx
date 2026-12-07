@@ -4,7 +4,7 @@ import { Profile } from "@/components/profile";
 import { privySettings } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
 
-export const metadata: Metadata = { title: "Profile | Mandate" };
+export const metadata: Metadata = { title: "Profile | Stockmix" };
 
 export default async function Page() {
   const privy = privySettings();

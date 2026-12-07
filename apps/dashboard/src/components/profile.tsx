@@ -114,13 +114,13 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
           {saved && !editing && <p role="status" className="mt-1 text-[13px] font-medium text-up">Username saved.</p>}
         </Row>
         <Row label="Email" value={account.email || "Managed by your sign-in"} />
-        <Row label="Mandate wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"} />
+        <Row label="Stockmix wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"} />
       </Section>
 
       <LinkedWallets />
 
       <Section title="Session">
-        <Row label="This browser" value="Sign out of Mandate on this browser." action={
+        <Row label="This browser" value="Sign out of Stockmix on this browser." action={
           <button type="button" onClick={() => void signOut()} disabled={busy} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-[#2b2e35] disabled:text-ink-3">Sign out</button>
         } />
       </Section>

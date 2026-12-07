@@ -158,7 +158,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
                   {busy === "publish" ? "Publishing…" : "Publish on Base Sepolia"}
                 </button>
               )}
-              {!canConnect && <p className="text-ink-3">Sign in again to publish from your Mandate wallet.</p>}
+              {!canConnect && <p className="text-ink-3">Sign in again to publish from your Stockmix wallet.</p>}
             </>
           ) : <p className="text-ink-3">This index isn’t on-chain yet.</p>
         ) : state && (
@@ -178,14 +178,14 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
               canConnect ? (
                 <button type="button" className="auth-primary" disabled={!!busy}
                   onClick={() => void run("connect", async () => {})}>
-                  {busy ? "Opening…" : useEmbedded ? "Buy with your Mandate wallet" : "Connect wallet"}
+                  {busy ? "Opening…" : useEmbedded ? "Buy with your Stockmix wallet" : "Connect wallet"}
                 </button>
               ) : (
                 embedded === undefined ? (
-                  <p className="text-ink-3">On-chain buying opens here once your Mandate wallet is ready. You can buy from the Trade card now.</p>
+                  <p className="text-ink-3">On-chain buying opens here once your Stockmix wallet is ready. You can buy from the Trade card now.</p>
                 ) : account && (embedded === null || !embedded.ready) ? <Skeleton className="h-[50px] rounded-full" /> : (
                   <>
-                    <SignInLink next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Mandate wallet" : "Sign in to buy"}</SignInLink>
+                    <SignInLink next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Stockmix wallet" : "Sign in to buy"}</SignInLink>
                     <p className="text-[13px] text-ink-3">Signing in gives you a wallet. Nothing to install, and gas is on us.</p>
                   </>
                 )

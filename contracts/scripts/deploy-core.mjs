@@ -13,7 +13,7 @@ const FOREVER = 2n ** 64n;
 
 /**
  * `universe`: every stock an index may hold, [{ symbol, price }]. `sample`: the vault to publish first.
- * `publisher`: the address whose signatures the factory accepts as publish permits (Mandate's server key).
+ * `publisher`: the address whose signatures the factory accepts as publish permits (Stockmix's server key).
  */
 export async function deployAll(chain, sample, universe, publisher) {
   const usdc = await chain.deploy("MockUSDC", []);
@@ -23,7 +23,7 @@ export async function deployAll(chain, sample, universe, publisher) {
 
   const stocks = {};
   for (const { symbol } of universe) {
-    const token = await chain.deploy("MockToken", [`${symbol} (Mandate test stock)`, `${symbol}t`, 18]);
+    const token = await chain.deploy("MockToken", [`${symbol} (Stockmix test stock)`, `${symbol}t`, 18]);
     await chain.send(token, "setMinter", [swap.address, true]);
     stocks[symbol] = token.address;
   }
@@ -34,7 +34,7 @@ export async function deployAll(chain, sample, universe, publisher) {
   const factory = await chain.deploy("MandateFactory", [usdc.address, oracle.address, swap.address, publisher]);
   const digest = await chain.read(factory, "publishDigest", [sample.id, chain.account, FOREVER]);
   await chain.send(factory, "create", [
-    sample.id, `Mandate: ${sample.name}`, sample.symbol,
+    sample.id, `Stockmix: ${sample.name}`, sample.symbol,
     sample.holdings.map((h) => stocks[h.symbol]), sample.holdings.map((h) => h.targetBps), sample.rules,
     { deadline: FOREVER, signature: await chain.signDigest(digest) },
   ]);

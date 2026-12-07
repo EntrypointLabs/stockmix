@@ -6,7 +6,7 @@ export const LEGAL_UPDATED = "3 December 2026";
 /** Where people send questions or deletion requests. Set NEXT_PUBLIC_MANDATE_CONTACT to an email or URL. */
 export function Contact() {
   const contact = process.env.NEXT_PUBLIC_MANDATE_CONTACT?.trim();
-  if (!contact) return <>the Mandate team through the contact listed on our Stocks Maxxing Season submission</>;
+  if (!contact) return <>the Stockmix team through the contact listed on our Stocks Maxxing Season submission</>;
   const href = contact.includes("@") && !contact.startsWith("http") ? `mailto:${contact}` : contact;
   return <a href={href} className="underline underline-offset-4">{contact.replace(/^mailto:/, "")}</a>;
 }

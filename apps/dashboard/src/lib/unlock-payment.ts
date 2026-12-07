@@ -5,7 +5,7 @@ import deployment from "@mandate/contracts/deployments/84532.json";
 type Deployment = { usdc: Address | null; deployer?: Address | null };
 const { usdc, deployer } = deployment as unknown as Deployment;
 
-/** Mandate's own wallet, which receives an unlock payment when the index's creator has no linked wallet. */
+/** Stockmix's own wallet, which receives an unlock payment when the index's creator has no linked wallet. */
 export const MANDATE_PAYEE = usdc && deployer ? deployer : null;
 
 /** The subset of a viem public client used here, so tests can pass a stand-in. */

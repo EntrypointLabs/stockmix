@@ -9,7 +9,7 @@ export const instant = false;
 
 export async function generateMetadata({ params }: PageProps<"/u/[handle]">): Promise<Metadata> {
   const { handle } = await params;
-  return { title: `@${decodeURIComponent(handle)} | Mandate`, description: `Stock indexes published by @${decodeURIComponent(handle)} on Mandate.` };
+  return { title: `@${decodeURIComponent(handle)} | Stockmix`, description: `Stock indexes published by @${decodeURIComponent(handle)} on Stockmix.` };
 }
 
 export default async function Page({ params }: PageProps<"/u/[handle]">) {

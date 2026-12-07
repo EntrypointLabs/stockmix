@@ -87,7 +87,7 @@ export function SignupFlow({ next, auth }: SignupProps & { auth: AuthAdapter }) 
       {auth.finishing ? (
         <>
           <h1>Opening your account.</h1>
-          <p className="auth-subtitle" role="status">{auth.error ? "We couldn’t connect your sign-in to Mandate." : "Connecting your sign-in to Mandate…"}</p>
+          <p className="auth-subtitle" role="status">{auth.error ? "We couldn’t connect your sign-in to Stockmix." : "Connecting your sign-in to Stockmix…"}</p>
           {auth.error && <div className="auth-form">
             <AuthError>{auth.error}</AuthError>
             <button type="button" onClick={auth.retry} className="auth-primary">Try again</button>
@@ -131,7 +131,7 @@ export function SignupFlow({ next, auth }: SignupProps & { auth: AuthAdapter }) 
         </>
       ) : (
         <>
-          <h1>Welcome to Mandate.</h1>
+          <h1>Welcome to Stockmix.</h1>
           <p className="auth-subtitle">Log in or sign up. New here? We’ll set up your account automatically.</p>
           <div className="auth-methods">
             <button type="button" className="auth-social" disabled={disabled} onClick={() => social("google", "Google")}>

@@ -40,7 +40,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
   const shown = locked ? locked.teaser.map((t) => t.symbol) : index.positions.map((p) => p.symbol);
   const hidden = total - shown.length;
   const mine = !!account && index.ownerId === account.id;
-  const author = index.ownerId ? `@${index.creator}` : "Mandate";
+  const author = index.ownerId ? `@${index.creator}` : "Stockmix";
   const useEmbedded = Boolean(embedded?.signedIn && account);
   // Until both the session and Privy have loaded, there is no telling who is signed in or which wallet pays.
   const settled = ready && (embedded === undefined || Boolean(embedded?.ready));
@@ -146,7 +146,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
           <>
             <dl className="mt-3 divide-y divide-line text-sm">
               <Row k={`Unlock ${hidden} more`} v={fee} />
-              {confirming && quote && <Row k="Paid to" v={quote.toCreator ? author : "Mandate"} />}
+              {confirming && quote && <Row k="Paid to" v={quote.toCreator ? author : "Stockmix"} />}
               {balance !== null && <Row k="Wallet balance" v={`${usd(balance)} USDC`} />}
             </dl>
             {short && (
@@ -175,7 +175,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
             ) : onchainReady && embedded ? (
               <>
                 <SignInLink next={`/i/${index.id}`} className={`${BUY_BUTTON} mt-4 grid place-items-center`}>Sign in again to pay</SignInLink>
-                <p className="mt-3 text-xs text-ink-2">The {fee} unlock is paid in USDC from your Mandate wallet.</p>
+                <p className="mt-3 text-xs text-ink-2">The {fee} unlock is paid in USDC from your Stockmix wallet.</p>
               </>
             ) : (
               <>

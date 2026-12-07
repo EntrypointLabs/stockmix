@@ -26,7 +26,7 @@ export const useStore = create<State>((set, get) => ({
       const desk = await response.json() as Desk;
       if (requestRevision === revision) set({ ...desk, ready: true, error: "" });
     } catch (error) {
-      if (requestRevision === revision) set({ ready: true, error: error instanceof Error ? error.message : "Couldn’t load Mandate. Refresh to try again." });
+      if (requestRevision === revision) set({ ready: true, error: error instanceof Error ? error.message : "Couldn’t load Stockmix. Refresh to try again." });
     }
   },
   async transact<T extends object = { order?: Order; index?: Index }>(action: Action) {

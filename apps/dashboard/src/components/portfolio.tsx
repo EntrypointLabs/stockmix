@@ -30,7 +30,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const [sharing, setSharing] = useState<string | null>(null);
   const [open, setOpen] = useState({ list: true, cash: true, indexes: true, movers: true });
 
-  // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Mandate wallet.
+  // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Stockmix wallet.
   const linked = useStore((s) => s.wallets);
   const embedded = useEmbeddedWallet();
   const wallets = [...new Set([...linked, ...(embedded?.address ? [embedded.address.toLowerCase() as Address] : [])])];

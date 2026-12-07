@@ -1,4 +1,4 @@
-# Mandate
+# Stockmix
 
 **Stock indexes anyone can build, publish and buy, with rules the contract enforces.**
 
@@ -10,7 +10,7 @@ Programmable Stock Markets track ("Build-your-own stock indexes").
 ## What it does
 
 1. **Build.** Describe an index in plain words ("Robotics, no crypto, max 25% per company, keep 5% in cash") or
-   pick stocks and weights by hand. Mandate builds the basket from the tokenized stocks listed on Base, explains
+   pick stocks and weights by hand. Stockmix builds the basket from the tokenized stocks listed on Base, explains
    each holding, and flags anything it couldn't include. No account is needed to try the builder.
 2. **Publish.** The creator names the index, sets a weight cap, a cash floor, whether it may trim on its own, and
    a creator fee. Publishing locks those rules.
@@ -20,7 +20,7 @@ Programmable Stock Markets track ("Build-your-own stock indexes").
 
 ## What is different
 
-Other build-your-own index products let the manager change the basket. A Mandate index can't be changed after it
+Other build-your-own index products let the manager change the basket. A Stockmix index can't be changed after it
 is published, and the contract, not the creator, enforces that.
 
 | Promise | How the vault keeps it |
@@ -122,5 +122,5 @@ A code map, the demo script and known gaps are in [`HANDOFF.md`](HANDOFF.md).
 2. A licensed price-history source in place of the public chart data.
 3. Mainnet: real tokenized stocks, a production price feed and a trading venue, after an audit.
 
-Mandate is a testnet demo and nothing here is investment advice. Buying and publishing are blocked for visitors
+Stockmix is a testnet demo and nothing here is investment advice. Buying and publishing are blocked for visitors
 in the United States (by the country Vercel reports for the request), which the competition rules also require.

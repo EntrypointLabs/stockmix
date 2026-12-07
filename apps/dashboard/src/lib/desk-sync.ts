@@ -29,7 +29,7 @@ async function pull() {
   const result = await get(PATHNAME, { access: "private", useCache: false, ifNoneMatch: etag ?? undefined });
   if (!result) {
     // Nothing uploaded yet. Start from an empty file, which the schema and sample indexes then fill.
-    if (etag !== null) throw new Error("The shared Mandate database disappeared.");
+    if (etag !== null) throw new Error("The shared Stockmix database disappeared.");
     return;
   }
   if (result.statusCode === 304) return;

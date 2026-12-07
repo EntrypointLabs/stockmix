@@ -195,7 +195,7 @@ export function signInWithPrivy(appId: string, subject: string, previousToken?: 
       .run(accountId, email, handle, "privy", STARTING_USDC * 100);
     if (created.changes) return issueSession(accountId, previousToken);
   }
-  throw new DeskError("Couldn’t create your Mandate profile. Try again.", 409);
+  throw new DeskError("Couldn’t create your Stockmix profile. Try again.", 409);
 }
 
 /** Saves the display name and photo. `finish` marks first-sign-in setup as done. Pass avatar null to remove it. */
@@ -594,7 +594,7 @@ export function linkWallet(user: UserRow, address: string, message: string, unlo
       .run(user.id, wallet, message, now);
     if (!used.changes) throw new DeskError("That signature request expired. Try linking again.", 409);
     const owner = db().prepare("SELECT account_id FROM wallets WHERE address = ?").get(wallet);
-    if (owner && owner.account_id !== user.id) throw new DeskError("That wallet is linked to another Mandate account.", 409);
+    if (owner && owner.account_id !== user.id) throw new DeskError("That wallet is linked to another Stockmix account.", 409);
     if (!owner) db().prepare("INSERT INTO wallets VALUES (?, ?, ?)").run(wallet, user.id, now);
     grantVaultAccess(user, unlocked, now);
   });

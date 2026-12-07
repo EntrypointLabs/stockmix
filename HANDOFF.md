@@ -1,8 +1,8 @@
-# Mandate: handoff
+# Stockmix: handoff
 
 Last updated 7 December 2026.
 
-Mandate lets someone build a stock index (by describing it in plain words or picking stocks), publish it
+Stockmix lets someone build a stock index (by describing it in plain words or picking stocks), publish it
 with locked rules, and let other people buy it in one order. It is an entry for Base's Stocks Maxxing
 Season, Programmable Stock Markets track, under the "Build-your-own stock indexes" idea.
 
@@ -59,7 +59,7 @@ These need an account or a key this repository can't hold.
   right (below the chart on phones). Screenshots: `screenshots/portfolio-*.png`.
 - **Coinbase Advanced, one to one (7 December 2026).** The whole app (not `/` or `/account`) is dark:
   `[data-theme="dark"]` in `globals.css` holds Coinbase's neutrals (#0a0b0d surfaces, #1e2025 pills, #8a919e grey
-  text) with Mandate red only on primary buttons and active states. `apps/dashboard/src/components/mode.tsx` sets the theme before
+  text) with Stockmix red only on primary buttons and active states. `apps/dashboard/src/components/mode.tsx` sets the theme before
   first paint and keeps a section, Invest or Creator (`data-mode`), which only changes the navigation.
 - **App shell** (`apps/dashboard/src/components/nav.tsx`): an 80px icon rail (icon over label: Portfolio, Markets, Orders; in
   Creator, Studio, New index, Markets) with the Creator switch at its foot, like Coinbase's Advanced toggle; a top bar
@@ -139,7 +139,7 @@ Known limits:
   any more.
 - A buyer can share what they see.
 
-**Unlocking through a vault (wallet linking).** Someone who bought through the on-chain vault has no Mandate
+**Unlocking through a vault (wallet linking).** Someone who bought through the on-chain vault has no Stockmix
 order, so the basket stayed locked for them. The on-chain panel now shows them "Link wallet to unlock" when the
 connected wallet holds shares and the basket is locked:
 1. `wallet-challenge` stores a "Sign in with Ethereum" (EIP-4361) message for the account, valid 10 minutes.
@@ -173,7 +173,7 @@ sold order, stays after unlinking or redeeming.
 **Unlinking** (`/account`, "Linked wallets", `apps/dashboard/src/components/linked-wallets.tsx`): deletes the `wallets` row only.
 A link just records that this account controls the address; nothing on-chain changes, shares stay in the wallet,
 and baskets already unlocked stay unlocked (`vault_access` is kept). Reasons to unlink: a wrong or compromised
-wallet, or moving it to another Mandate account (one account per wallet). The confirm step warns creators: a
+wallet, or moving it to another Stockmix account (one account per wallet). The confirm step warns creators: a
 vault published from that wallet stops unlocking their basket for buyers until it is linked again, because
 `indexPublishers` only trusts linked wallets. Screenshots: `screenshots/account-wallets-*.png`.
 

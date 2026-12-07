@@ -38,7 +38,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<"all" | "community" | "sample">("all");
   const hasCommunity = indexes.some((index) => !index.sample);
-  // Indexes people hold come first; among the rest, Mandate's samples lead so a throwaway listing can't top the page.
+  // Indexes people hold come first; among the rest, Stockmix's samples lead so a throwaway listing can't top the page.
   const rows = indexes.map((index) => ({ index, ...stats(index) })).sort((a, b) =>
     b.assets - a.assets || b.index.holders - a.index.holders || Number(Boolean(b.index.sample)) - Number(Boolean(a.index.sample)));
   const creators = [...rows.filter(({ index }) => !index.sample).reduce((byCreator, { index, assets }) => {

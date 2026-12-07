@@ -12,7 +12,7 @@ import { PrivyBadge } from "./privy-badge";
 import { WalletSkeleton } from "./skeletons";
 import { useEmbeddedWallet } from "./embedded-wallet";
 
-/** Networks a Mandate wallet can be funded on. Only Base Sepolia is live; the picker is built for more. */
+/** Networks a Stockmix wallet can be funded on. Only Base Sepolia is live; the picker is built for more. */
 const NETWORKS = [
   { id: "base-sepolia", name: "Base Sepolia", logo: "/brand/base-square.svg", live: true },
   { id: "solana", name: "Solana", logo: "/brand/solana-mark.svg", live: false },
@@ -72,14 +72,14 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
   if (wallet === undefined) return <p className="text-ink-3">Wallet funding isn’t set up on this site yet.</p>;
   if (!account) return (
     <div className="space-y-3">
-      <p className="text-ink-2">Sign in to get your Mandate wallet and add funds to it.</p>
+      <p className="text-ink-2">Sign in to get your Stockmix wallet and add funds to it.</p>
       <SignInLink next={next} className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
     </div>
   );
   if (wallet === null || !wallet.ready) return <WalletSkeleton />;
   if (!wallet.signedIn) return (
     <div className="space-y-3">
-      <p className="text-ink-2">Sign in again to open your Mandate wallet.</p>
+      <p className="text-ink-2">Sign in again to open your Stockmix wallet.</p>
       <SignInLink next={next} className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in again</SignInLink>
     </div>
   );

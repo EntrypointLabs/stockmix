@@ -74,13 +74,8 @@
 }
 .l-logo { color: var(--ink); }
 .l-logo-mark {
-  width: 16px;
-  height: 16px;
-  background:
-    radial-gradient(circle at 25% 25%, var(--ink) 24%, transparent 26%),
-    radial-gradient(circle at 75% 25%, var(--ink) 24%, transparent 26%),
-    radial-gradient(circle at 25% 75%, var(--ink) 24%, transparent 26%),
-    radial-gradient(circle at 75% 75%, var(--red-light) 24%, transparent 26%);
+  width: 20px;
+  height: 20px;
 }
 .l-actions { display: flex; gap: 4px; }
 .l-pill {
