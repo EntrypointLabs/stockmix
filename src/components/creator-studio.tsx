@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
 import { compactUsd, usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
@@ -19,8 +19,9 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
   const market = useMarket(stocks);
   const [metric, setMetric] = useState<"fees" | "volume">("fees");
   const [open, setOpen] = useState<string | null>(null);
-  const [today] = useState(() => Math.floor(Date.now() / 86_400_000));
-  if (!ready || error) return <p role="status" className="pt-10">{error || "Loading creator studio…"}</p>;
+  // Read the clock on the client only; prerendering cannot use the current time.
+  const today = useSyncExternalStore(noop, currentDay, () => 0);
+  if (!ready || error || !today) return <p role="status" className="pt-10">{error || "Loading creator studio…"}</p>;
 
   if (!account) return (
     <section className="pt-10">
@@ -319,3 +320,6 @@ function IndexSettings({ index }: { index: Index }) {
     </div>
   );
 }
+
+const noop = () => () => {};
+const currentDay = () => Math.floor(Date.now() / 86_400_000);
