@@ -12,12 +12,12 @@ export function SiteMain({ children }: { children: React.ReactNode }) {
   if (LIGHT_ONLY.has(path)) return <main className="w-full">{children}</main>;
   if (FULL_BLEED.has(path)) return (
     <div className={`${SIDEBAR} overflow-x-clip`}>
-      <main className="w-full pb-16 lg:pb-0">{children}</main>
+      <main className="min-h-[calc(100dvh-184px)] w-full lg:min-h-[calc(100dvh-120px)]">{children}</main>
     </div>
   );
   return (
     <div className={`${SIDEBAR} overflow-x-clip`}>
-      <main className="mx-auto w-full max-w-[1280px] px-5 pb-10 pt-6 sm:px-8 lg:pb-16">{children}</main>
+      <main className="mx-auto min-h-[calc(100dvh-184px)] w-full max-w-[1280px] px-5 pb-10 pt-6 sm:px-8 lg:min-h-[calc(100dvh-120px)]">{children}</main>
     </div>
   );
 }

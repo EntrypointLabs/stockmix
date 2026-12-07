@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useStore } from "@/lib/store";
 import { PrivyBadge } from "./privy-badge";
-import { AuthError, AuthField, AuthLegal, AuthShell, SignedIn, exitFor } from "./auth-shell";
+import { AuthError, AuthField, AuthLegal, AuthShell, SignedIn } from "./auth-shell";
 
 const PrivySignup = dynamic(() => import("./signup-privy").then((module) => module.PrivySignup), {
   loading: () => <section className="auth-surface"><p className="auth-loading" role="status">Loading secure sign-in…</p></section>,
@@ -29,9 +29,8 @@ export function Signup({ appId, ...props }: SignupProps & { appId: string }) {
 }
 
 function Unavailable({ next }: { next: string }) {
-  const router = useRouter();
   return (
-    <AuthShell next={next} onBack={() => router.replace(exitFor(next))}>
+    <AuthShell next={next}>
       <h1>Sign-in is unavailable.</h1>
       <p className="auth-subtitle">This deployment’s sign-in provider isn’t fully set up. You can still browse every index.</p>
     </AuthShell>
@@ -84,7 +83,7 @@ export function SignupFlow({ next, auth }: SignupProps & { auth: AuthAdapter }) 
 
   return (
     <AuthShell next={next} busy={busy}
-      onBack={() => (step === "code" && signedOut ? changeStep("email") : router.replace(exitFor(next)))}>
+      onBack={step === "code" && signedOut ? () => changeStep("email") : undefined}>
       {auth.finishing ? (
         <>
           <h1>Opening your account.</h1>
@@ -138,9 +137,6 @@ export function SignupFlow({ next, auth }: SignupProps & { auth: AuthAdapter }) 
             <button type="button" className="auth-social" disabled={disabled} onClick={() => social("google", "Google")}>
               <GoogleMark />Continue with Google
             </button>
-            <button type="button" className="auth-social" disabled={disabled} onClick={() => social("apple", "Apple")}>
-              <AppleMark />Continue with Apple
-            </button>
           </div>
           <div className="auth-divider">or</div>
           <form onSubmit={submit} className="auth-form">
@@ -166,14 +162,6 @@ function GoogleMark() {
       <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18Z" />
       <path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33Z" />
       <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58Z" />
-    </svg>
-  );
-}
-
-function AppleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-      <path fill="currentColor" d="M14.37 9.56c-.02-2.04 1.67-3.02 1.75-3.07-.95-1.39-2.43-1.58-2.96-1.6-1.26-.13-2.46.74-3.1.74-.64 0-1.63-.72-2.68-.7-1.38.02-2.65.8-3.36 2.04-1.43 2.48-.37 6.16 1.03 8.18.68.99 1.5 2.1 2.56 2.06 1.03-.04 1.42-.67 2.66-.67 1.24 0 1.59.67 2.68.65 1.11-.02 1.81-1.01 2.49-2 .78-1.15 1.1-2.26 1.12-2.32-.02-.01-2.16-.83-2.19-3.31ZM12.33 3.55c.57-.69.95-1.65.85-2.6-.82.03-1.81.54-2.4 1.23-.53.61-.99 1.59-.86 2.52.91.07 1.84-.46 2.41-1.15Z" />
     </svg>
   );
 }

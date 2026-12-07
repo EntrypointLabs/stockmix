@@ -38,7 +38,7 @@ function useModeSync(path: string) {
   }, [path]);
 }
 
-function title(path: string) {
+function title(path: string, indexName?: string) {
   if (path === "/portfolio") return "Portfolio";
   if (path === "/explore") return "Markets";
   if (path === "/orders") return "Orders";
@@ -46,11 +46,11 @@ function title(path: string) {
   if (path === "/creator") return "Studio";
   if (path === "/create") return "New index";
   if (path === "/profile") return "Profile";
-  if (path.startsWith("/i/")) return "Index";
-  if (path.startsWith("/u/")) return "Creator";
+  if (path.startsWith("/i/")) return indexName ?? "Index";
+  if (path.startsWith("/u/")) return `@${decodeURIComponent(path.slice(3))}`;
   if (path === "/terms") return "Terms";
   if (path === "/privacy") return "Privacy";
-  return "";
+  return "Not found";
 }
 
 export function Nav() {
@@ -60,6 +60,7 @@ export function Nav() {
   const router = useRouter();
   const refresh = useStore((state) => state.refresh);
   const creator = useMode() === "creator";
+  const indexName = useStore((state) => path.startsWith("/i/") ? state.indexes.find((index) => index.id === decodeURIComponent(path.slice(3)))?.name : undefined);
   useModeSync(path);
 
   useEffect(() => {
@@ -98,7 +99,7 @@ export function Nav() {
         <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link href={home} aria-label="Stockmix home" className="lg:hidden"><Logo /></Link>
-            <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path)}</p>
+            <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path, indexName)}</p>
           </div>
           <div className="flex items-center gap-2.5">
             {!ready ? (
@@ -108,7 +109,7 @@ export function Nav() {
               </>
             ) : account ? (
               <>
-                <Link href="/transfer" className={`rounded-full px-4 py-2 text-[14px] font-semibold transition-colors ${path === "/transfer" ? "bg-brand text-white" : "bg-tray text-ink hover:bg-[#2b2e35]"}`}>Transfer</Link>
+                <Link href="/transfer" className={`grid h-10 place-items-center rounded-full px-4 text-[14px] font-semibold transition-colors ${path === "/transfer" ? "bg-ink text-paper" : "bg-tray text-ink hover:bg-[#2b2e35]"}`} aria-current={path === "/transfer" ? "page" : undefined}>Transfer</Link>
                 <Avatar handle={account.handle} photo={account.avatar} current={path === "/profile"} />
               </>
             ) : (
@@ -118,10 +119,10 @@ export function Nav() {
         </div>
       </header>
 
-      {/* Phone tab bar. Index pages hide it for their own Buy/Sell bar. */}
-      {!path.startsWith("/i/") && (
+      {/* Phone tab bar. On index pages the Buy/Sell bar docks above it. */}
+      {(
         <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {[...items, creator ? { href: "/portfolio", label: "Invest", icon: <PieIcon /> } : { href: "/creator", label: "Creator", icon: <StarIcon /> }].map((item, i) => {
+          {[...items, creator ? { href: "/portfolio", label: "Invest", icon: <SwapIcon /> } : { href: "/creator", label: "Creator", icon: <StarIcon /> }].map((item, i) => {
             const on = i < items.length && active(item.href);
             return (
               <Link key={`${item.href}-${i}`} href={item.href} aria-current={on ? "page" : undefined}
@@ -131,7 +132,7 @@ export function Nav() {
                   const box = event.currentTarget.getBoundingClientRect();
                   switchSection(creator ? "invest" : "creator", item.href, router.push, box.left + box.width / 2, box.top + box.height / 2);
                 }}
-                className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-ink [&>svg]:text-brand" : "text-ink-3"}`}>
+                className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-ink [&>svg]:text-brand" : "text-ink-3"}`}>
                 {item.icon}{item.label}
               </Link>
             );
@@ -181,4 +182,5 @@ function BarsIcon() { return <svg {...icon}><path d="M6 20V9M12 20V4M18 20v-7" /
 function ListIcon() { return <svg {...icon}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>; }
 function ChartIcon() { return <svg {...icon}><path d="M3 17l5-5 4 4 8-8" /><path d="M15 8h5v5" /></svg>; }
 function PlusIcon() { return <svg {...icon}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>; }
+function SwapIcon() { return <svg {...icon}><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>; }
 function StarIcon() { return <svg {...icon}><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>; }

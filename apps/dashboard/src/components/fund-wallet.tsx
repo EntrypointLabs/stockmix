@@ -141,7 +141,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
               <button key={item.id} type="button" role="radio" aria-checked={active} disabled={!item.live}
                 onClick={() => setNetwork(item.id)}
                 className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[14px] font-medium transition-colors ${
-                  active ? "border-brand bg-brand-wash text-ink" : "border-line text-ink-2"} disabled:cursor-not-allowed disabled:opacity-60`}>
+                  active ? "border-ink-3 bg-tray text-ink" : "border-line text-ink-2"} disabled:cursor-not-allowed disabled:opacity-60`}>
                 <Image src={item.logo} alt="" width={22} height={22} className="h-[22px] w-[22px] shrink-0 rounded-md" />
                 <span className="min-w-0 flex-1 truncate">{item.name}</span>
                 {!item.live && <span className="rounded-full bg-tray px-2 py-0.5 text-[11px] font-semibold text-ink-3">Soon</span>}
@@ -174,7 +174,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
                 <code className="block truncate text-[13px]" title={address ?? undefined}>{address ?? "Creating your wallet…"}</code>
               </span>
               <button type="button" onClick={() => void copy()} disabled={!address}
-                className="shrink-0 rounded-full bg-paper px-3.5 py-1.5 text-[13px] font-semibold hover:text-brand disabled:opacity-50">
+                className="shrink-0 rounded-full bg-paper px-3.5 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35] disabled:text-ink-3">
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
@@ -191,7 +191,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
           <button type="button" className="auth-primary" disabled={!!busy || !onchainReady} onClick={() => void addFunds()}>
             {busy === "add" ? "Opening…" : "Add funds"}
           </button>
-          <button type="button" className="auth-secondary" disabled={!!busy || !onchainReady} onClick={() => void testUsdc()}>
+          <button type="button" className="auth-text-button mx-auto text-[13px] text-ink-2" disabled={!!busy || !onchainReady} onClick={() => void testUsdc()}>
             {busy === "faucet" ? "Minting…" : "Get 1,000 test USDC"}
           </button>
         </div>

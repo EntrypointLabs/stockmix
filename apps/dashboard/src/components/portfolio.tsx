@@ -20,7 +20,6 @@ import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
   const account = useStore((s) => s.account);
-  const orders = useStore((s) => s.orders);
   const error = useStore((s) => s.error);
   const usdc = useStore((s) => s.usdc);
   const held = useStore((s) => s.held);
@@ -28,7 +27,6 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const { stats } = useMarket(stocks);
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
-  const [tab, setTab] = useState<"overview" | "transactions">("overview");
   const [sharing, setSharing] = useState<string | null>(null);
   const [open, setOpen] = useState({ list: true, cash: true, indexes: true, movers: true });
 
@@ -86,8 +84,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
         <div className="hidden p-2 lg:block">
           <a href="#overview" className="flex items-center gap-3 rounded-lg bg-tray px-3 py-2.5 text-[14px] font-semibold">
             <span className="grid h-7 w-7 place-items-center rounded-full bg-paper text-ink"><PieIcon /></span>
-            <span className="flex-1">Total balance</span>
-            <span className="num">{usd(total)}</span>
+            <span className="flex-1">Overview</span>
           </a>
         </div>
         <div className="hidden border-t border-line px-2 py-2 lg:block">
@@ -115,19 +112,6 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
               </li>
             </ul>
           )}
-        </div>
-        <div className="flex gap-3 border-line px-5 py-4 lg:border-t">
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-semibold">Fund your wallet</p>
-            <p className="mt-1 text-[13px] leading-snug text-ink-3">Add USDC on Base to your Stockmix wallet. No outside wallet needed.</p>
-            <Link href="/transfer" className="mt-2 inline-block text-[13px] font-semibold text-brand hover:underline">Transfer USDC</Link>
-          </div>
-          <Image src="/brand/usdc.svg" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
-        </div>
-        <div className="border-t border-line px-5 py-4">
-          <p className="text-[14px] font-semibold">Buying power</p>
-          <p className="mt-1 text-[13px] leading-snug text-ink-3">What you can use to buy indexes right now.</p>
-          <p className="num mt-3 flex items-baseline justify-between text-[14px] font-semibold">{usd(usdc)} <span className="text-[12px] font-normal text-ink-3">USDC</span></p>
         </div>
         {onchain.length > 0 && (
           <div className="border-t border-line px-5 py-4">
@@ -169,7 +153,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
               <div className="flex shrink-0 flex-col gap-1" role="group" aria-label="Chart range">
                 {RANGES.map((r) => (
                   <button key={r.value} type="button" aria-pressed={r.value === range} onClick={() => { setHover(null); setRange(r.value); }}
-                    className={`num rounded-md px-2 py-0.5 text-[12px] font-semibold ${r.value === range ? "bg-tray text-ink" : "text-ink-3 hover:text-ink"}`}>
+                    className={`num h-7 rounded-full px-2.5 text-[12px] font-semibold ${r.value === range ? "bg-ink text-paper" : "text-ink-3 hover:text-ink"}`}>
                     {r.label}
                   </button>
                 ))}
@@ -178,32 +162,19 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
           )}
         </section>
 
-        <div role="tablist" aria-label="Portfolio views" className="flex gap-6 border-b border-line px-5">
-          {(["overview", "transactions"] as const).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={`-mb-px border-b-2 py-3 text-[14px] font-semibold capitalize ${tab === t ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
-              {t}
-            </button>
-          ))}
-        </div>
-
-        {tab === "overview" ? (
-          <>
-            <Section id="cash" title="Cash" value={usd(usdc)} open={open.cash} onToggle={() => setOpen((o) => ({ ...o, cash: !o.cash }))}
-              action={<Link href="/transfer" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Transfer</Link>}>
-              <Table head={["Name", "Balance", "Available", "Allocation"]}>
+        <>
+            <Section id="cash" title="Cash" value={usd(usdc)} open={open.cash} onToggle={() => setOpen((o) => ({ ...o, cash: !o.cash }))}>
+              <Table head={["Name", "Balance", "Allocation"]} hideOnPhone={[2]}>
                 <tr className="hover:bg-tray/50">
                   <Cell><span className="flex items-center gap-2.5"><Image src="/brand/usdc.svg" alt="" width={22} height={22} className="h-[22px] w-[22px]" /><span className="font-semibold">USDC</span></span></Cell>
                   <Cell right>{usd(usdc)}</Cell>
-                  <Cell right muted>{usd(usdc)}</Cell>
-                  <Cell right>{pct(pctOf(usdc))}</Cell>
+                  <Cell right phoneHidden>{pct(pctOf(usdc))}</Cell>
                 </tr>
               </Table>
             </Section>
 
             <Section id="indexes" title="Indexes" value={usd(invested)} open={open.indexes} onToggle={() => setOpen((o) => ({ ...o, indexes: !o.indexes }))}
-              note={returns !== 0 ? <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span> : undefined}
-              action={<Link href="/explore" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Trade</Link>}>
+              note={returns !== 0 ? <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span> : undefined}>
               {positions.length ? (
                 <Table head={["Name", "Units", "Value", "Return", "Allocation", ""]} hideOnPhone={[1, 3]}>
                   {positions.map(({ index, value, cost, nav, weights }) => (
@@ -220,7 +191,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
                       <Cell right>{pct(pctOf(value))}</Cell>
                       <td className="w-12 py-2 pr-4 text-right">
                         <button type="button" aria-label={`Share your ${index.name} position`} onClick={() => setSharing(index.id)}
-                          className="grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tray hover:text-ink">
+                          className="grid h-10 w-10 place-items-center rounded-lg text-ink-2 hover:bg-tray hover:text-ink">
                           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden><path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                         </button>
                       </td>
@@ -249,10 +220,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
                 </ul>
               </Section>
             )}
-          </>
-        ) : (
-          <Transactions orders={orders} />
-        )}
+        </>
         {(() => {
           const p = positions.find((x) => x.index.id === sharing);
           if (!p) return null;
@@ -268,7 +236,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
 export function Transactions({ orders }: { orders: ReturnType<typeof useStore.getState>["orders"] }) {
   if (!orders.length) return <EmptyState icon={EmptyIcons.orders} title="No orders yet" body="Your buys and sells will appear here with the price, amount and any creator fee." className="py-16" />;
   return (
-    <Table head={["Time", "Name", "Side", "Price", "Amount", "Fee"]} hideOnPhone={[0, 3, 5]}>
+    <Table head={["Time", "Name", "Side", "Price", "Amount", "Fee"]} hideOnPhone={[0, 3, 5]} left={[0, 1, 2]}>
       {orders.map((order) => (
         <tr key={order.id} className="hover:bg-tray/50">
           <Cell muted phoneHidden>{new Date(order.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Cell>
@@ -294,21 +262,21 @@ function Section({ id, title, value, note, action, open, onToggle, children }: {
         </h2>
         {action}
         <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${title}`}
-          className="grid h-8 w-8 place-items-center rounded-full bg-tray text-ink-2 hover:text-ink"><Chevron up={open} /></button>
+          className="grid h-10 w-10 place-items-center rounded-full bg-tray text-ink-2 hover:text-ink"><Chevron up={open} /></button>
       </div>
       {open && children}
     </section>
   );
 }
 
-function Table({ head, hideOnPhone = [], children }: { head: string[]; hideOnPhone?: number[]; children: React.ReactNode }) {
+function Table({ head, hideOnPhone = [], left = [0], children }: { head: string[]; hideOnPhone?: number[]; left?: number[]; children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto pb-3">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-[12px] text-ink-3">
             {head.map((h, i) => (
-              <th key={h} className={`px-5 py-2 font-medium ${i === 0 ? "text-left" : "text-right"} ${hideOnPhone.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>
+              <th key={h} className={`px-5 py-2 font-medium ${left.includes(i) ? "text-left" : "text-right"} ${hideOnPhone.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>
             ))}
           </tr>
         </thead>

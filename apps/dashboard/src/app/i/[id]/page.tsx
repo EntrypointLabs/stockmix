@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { EmbeddedWalletProvider } from "@/components/embedded-wallet";
 import { IndexView } from "@/components/index-view";
 import { readPublicIndex } from "@/lib/desk-db";
@@ -32,6 +33,8 @@ function readSnapshot(encoded: unknown) {
 export async function generateMetadata({ params, searchParams }: PageProps<"/i/[id]">): Promise<Metadata> {
   const [{ id }, { snapshot }] = await Promise.all([params, searchParams]);
   if (snapshot !== undefined) return { title: "Shared index snapshot | Stockmix" };
+  // The read stamps the current time, so it runs per request rather than at prerender.
+  await connection();
   const stocks = await getStocks();
   const index = await syncedRead(() => readPublicIndex(id, stocks)).catch(() => null);
   if (!index) return { title: "Index | Stockmix" };
