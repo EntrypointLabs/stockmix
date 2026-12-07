@@ -1,17 +1,20 @@
-<!-- BEGIN:nextjs-agent-rules -->
+## Repository layout
 
-## This is NOT the Next.js you know
+A pnpm workspace with two Next.js apps and three small packages:
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+- `apps/web`: the public landing page (light). Port 3000.
+- `apps/dashboard`: the signed-in product, sign-in, Terms, Privacy and every API route (dark shell). Port 3001.
+- `packages/ui`: design tokens and base CSS both apps import. `packages/config`: the URLs that link the apps and the session cookie name.
+- `contracts`: Solidity sources, ABIs and deployments, imported by the dashboard as `@mandate/contracts`.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+Links from one app to the other are plain `<a>` tags built with `webUrl()` or `dashboardUrl()` from `@mandate/config`, never `next/link` and never a hardcoded host.
 
-<!-- END:nextjs-agent-rules -->
+Next.js is installed per app, so its agent rules live in `apps/web/AGENTS.md` and `apps/dashboard/AGENTS.md`, where `next dev` writes and refreshes them. Read the one for the app you are changing before writing Next.js code.
 
 ## Design rules
 
 - **Three-second rule.** Someone should understand what a screen is and what to do next within 3 seconds. Use icons and logos to make that faster, not just words.
-- **Follow the industry standard.** When building a common pattern (sign-in, payments, wallets, "secured by"), match how leading products do it, including the brand marks people expect. Example: a "Protected by Privy" line uses Privy's official logo lockup (`src/components/privy-badge.tsx`), and "Continue with Google" or "Continue with Apple" show those logos.
+- **Follow the industry standard.** When building a common pattern (sign-in, payments, wallets, "secured by"), match how leading products do it, including the brand marks people expect. Example: a "Protected by Privy" line uses Privy's official logo lockup (`apps/dashboard/src/components/privy-badge.tsx`), and "Continue with Google" or "Continue with Apple" show those logos.
 - **Use official brand assets.** Take logos from the vendor's SDK or brand kit. Don't redraw them.
 - **Two calls to action at most.** Never stack three or more buttons in one spot. A sign-in page gets one primary button and one secondary at most; "Forgot password" and similar go in as a text link, not a third button. The same applies to a row: the top bar holds the page title plus no more than two actions (Transfer and the avatar). Navigation lives in the icon rail (desktop) or the tab bar (phones); the Invest/Creator switch sits at the foot of the rail, like Coinbase's Advanced toggle. Anything else, such as "New index", lives in the navigation or on the page where it belongs, never repeated in several places.
 - **Don't call the product a demo.** No "this is a demo", "simulated" or "demo balances" notices anywhere in the app. The exceptions are the Terms and Privacy pages, and chart labels that say the data isn't real price history.

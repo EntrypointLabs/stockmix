@@ -11,18 +11,18 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Area | State |
 |---|---|
 | Web app, full flow | Working. On `main` and live at mandate-ecru.vercel.app (Vercel project `mandate`) |
-| Accounts, indexes, orders | Server-side SQLite (`src/lib/desk-db.ts`), not browser storage |
+| Accounts, indexes, orders | Server-side SQLite (`apps/dashboard/src/lib/desk-db.ts`), not browser storage |
 | Shared storage on Vercel | Blob store connected (3 December 2026); the SQLite file is synced through it |
 | Sign-in | Privy, live. Email code and Google confirmed working; Apple parked, untested. Demo password accounts hidden |
 | Stock list and prices | Live from Coinbase's public API, cached about a minute, snapshot fallback |
-| Chart history | Backtest on real daily closes (`src/lib/price-history.ts`, Yahoo Finance chart data, cached for hours); simulated fallback in `src/lib/history.ts` |
+| Chart history | Backtest on real daily closes (`apps/dashboard/src/lib/price-history.ts`, Yahoo Finance chart data, cached for hours); simulated fallback in `apps/dashboard/src/lib/history.ts` |
 | Vault contracts | Redeployed to Base Sepolia on 7 December 2026 from a fresh key, with publish permits and a per-purchase creator fee. Addresses in `contracts/deployments/84532.json`; factory `0x3258c5d37e24a1e015fc8c29ad4b9998b3552b2f`, sample vault (Robots at Work) `0x793B2508110FFF10813CaEA3f86AA7fd801F29c9` |
-| Wallet at sign-in | `PRIVY_CONFIG` (`src/lib/privy-config.ts`) creates a Privy wallet at sign-in. The index page and Portfolio load Privy lazily (`embedded-wallet.tsx`, `privy-wallet-source.tsx`); the on-chain card buys with that wallet with no pop-ups. `/api/desk` action `gas` sends 0.0001 test ETH from the operations key to a linked wallet, at most 5 times per account (tested on Base Sepolia). **The Privy part has not been run in a real browser session yet**: sign in on the live site and buy from an index page to confirm. A browser wallet still works as before |
+| Wallet at sign-in | `PRIVY_CONFIG` (`apps/dashboard/src/lib/privy-config.ts`) creates a Privy wallet at sign-in. The index page and Portfolio load Privy lazily (`embedded-wallet.tsx`, `privy-wallet-source.tsx`); the on-chain card buys with that wallet with no pop-ups. `/api/desk` action `gas` sends 0.0001 test ETH from the operations key to a linked wallet, at most 5 times per account (tested on Base Sepolia). **The Privy part has not been run in a real browser session yet**: sign in on the live site and buy from an index page to confirm. A browser wallet still works as before |
 | On-chain prices | `/api/oracle` copies live Coinbase prices onto the test oracle when one has moved 0.25%. Called daily by Vercel Cron and whenever an on-chain panel opens |
 | Builder | Works signed out; sign-in is asked for at the publish step and the draft survives it |
 | Wallet and on-chain buy/redeem/trim | On the index page ("On-chain vault" panel), reading and writing the deployed contracts |
 | Terms and Privacy | `/terms`, `/privacy`, linked from sign-up and the footer |
-| Landing | Our own code (`src/components/landing.tsx`, `src/app/landing.css`) |
+| Landing | Our own code (`apps/web/src/components/landing.tsx`, `apps/web/src/app/landing.css`) |
 | Creator fees | Any fee from 0% to 5% per purchase, editable in Creator Studio (cuts at once, rises after 7 days' notice) |
 | Gated baskets | Full holdings only for the creator, holders and past buyers; redacted on the server |
 | Tests | 89, Vitest: engine, fees, gating, wallet linking, Blob sync, oracle sync, vault, deploy |
@@ -59,37 +59,37 @@ These need an account or a key this repository can't hold.
   right (below the chart on phones). Screenshots: `screenshots/portfolio-*.png`.
 - **Coinbase Advanced, one to one (7 December 2026).** The whole app (not `/` or `/account`) is dark:
   `[data-theme="dark"]` in `globals.css` holds Coinbase's neutrals (#0a0b0d surfaces, #1e2025 pills, #8a919e grey
-  text) with Mandate red only on primary buttons and active states. `src/components/mode.tsx` sets the theme before
+  text) with Mandate red only on primary buttons and active states. `apps/dashboard/src/components/mode.tsx` sets the theme before
   first paint and keeps a section, Invest or Creator (`data-mode`), which only changes the navigation.
-- **App shell** (`src/components/nav.tsx`): an 80px icon rail (icon over label: Portfolio, Markets, Orders; in
+- **App shell** (`apps/dashboard/src/components/nav.tsx`): an 80px icon rail (icon over label: Portfolio, Markets, Orders; in
   Creator, Studio, New index, Markets) with the Creator switch at its foot, like Coinbase's Advanced toggle; a top bar
   with the page title, Transfer and the avatar (photo, or the username's initial); a bottom tab bar on phones.
   `/portfolio`, `/transfer` and `/orders` are full-bleed (`site-main.tsx`).
 - **Portfolio** (`/portfolio`) follows Coinbase Advanced's Portfolio: a second panel (Total balance, the indexes
   held, Fund your wallet, Buying power, on-chain vaults), then the balance with a small chart, Overview and
   Transactions tabs, and collapsible Cash, Indexes and What moved it sections. `/orders` lists every order.
-- **Transfer** (`/transfer`, `src/components/fund-wallet.tsx`) funds the Privy wallet. It uses the standard Receive
+- **Transfer** (`/transfer`, `apps/dashboard/src/components/fund-wallet.tsx`) funds the Privy wallet. It uses the standard Receive
   layout: network picker (Base Sepolia live, Solana shown as Soon), USDC balance, QR code, address with Copy, a
   wrong-network warning, Privy's Add funds sheet (`useAddFunds`, sandbox on testnet) and a test USDC faucet (the
   server tops up gas once the wallet is linked). Funding must be enabled for the app in the Privy dashboard for the
-  Add funds sheet to open. Official marks: `public/brand/usdc.svg` and `solana-mark.svg` (both from Privy's bundle).
+  Add funds sheet to open. Official marks: `apps/dashboard/public/brand/usdc.svg` and `solana-mark.svg` (both from Privy's bundle).
 - **Not done yet:** buying power still comes from the server ledger ($10,000 at sign-up), not wallet USDC. That needs
   vault deposits per index. Also pending: the first-sign-in setup (display name, photo, fund), with the `profile` desk
   action and `profiles` table already in place.
 - **Profile** (`/profile`): avatar header, Account rows that edit in place (username rename via the `rename` desk
   action, which also updates the creator name on the account's indexes), linked wallets and sign out. Privy accounts
   start as `@member_…` and are prompted to pick a username.
-- **Browser crashes** go to the server log through `/api/client-error` (`src/app/error.tsx`, `global-error.tsx`).
+- **Browser crashes** go to the server log through `/api/client-error` (`apps/dashboard/src/app/error.tsx`, `global-error.tsx`).
 - **Demo password accounts once Privy is on:** hidden, so there is one account system. Set
   `MANDATE_ALLOW_DEMO_ACCOUNTS=1` to keep them as a "Use a demo account instead" link (useful if judges
   should not need their own email).
 - **Storage:** the SQLite file is synced to one private Vercel Blob with ETag-checked writes
-  (`src/lib/desk-sync.ts`). Chosen because it needs no new vendor and keeps the existing SQL. Fine for
+  (`apps/dashboard/src/lib/desk-sync.ts`). Chosen because it needs no new vendor and keeps the existing SQL. Fine for
   demo traffic; every write uploads the whole file, so move to Postgres if usage grows.
 
 ## Creator fees and gated baskets (3 December 2026)
 
-**Fee cap: 5.00% per purchase** (`MAX_FEE_BPS = 500` in `src/lib/fees.ts`), in steps of 0.01% (whole basis points).
+**Fee cap: 5.00% per purchase** (`MAX_FEE_BPS = 500` in `apps/dashboard/src/lib/fees.ts`), in steps of 0.01% (whole basis points).
 Traditional fund front-end loads top out around 5.75%, and above about 5% a one-off fee eats most of a year's
 expected return. Enforced by zod (`feeBpsSchema`) on publish, on fee edits and on orders, not only in the form.
 
@@ -106,7 +106,7 @@ anyone holding the index, and anyone who has ever bought it (it stays visible af
 choose to publish openly: the "Show the full basket to everyone" toggle, off by default, in the composer and in
 Creator Studio.
 
-Everyone else gets `redactIndex()` (`src/lib/gate.ts`), applied in `readDesk`/`readPublicIndex`. They see the
+Everyone else gets `redactIndex()` (`apps/dashboard/src/lib/gate.ts`), applied in `readDesk`/`readPublicIndex`. They see the
 name, creator, themes, a public description, the rules and fee, the number of stocks, cash, the performance
 chart and stats (computed on the server from the full basket), and a teaser: the largest holding for 3 to 4
 stocks, the largest two for 5 or more, never more than half the basket. Not sent to them: other positions and
@@ -122,7 +122,7 @@ Where holdings could leak, and how each is handled:
 | Link previews (`generateMetadata`) | Built from the signed-out view: public description, fee, cap |
 | Explore cards and search | Teaser symbols and a count only; the server-rendered list is the signed-out view |
 | Activity log, trim proposals | Rewritten without symbols; proposal replaced by a flag |
-| Client JS bundle | Sample seeds moved to `src/lib/seeds.ts` (server only); the store starts empty. Their prompts plus the public engine would rebuild the baskets |
+| Client JS bundle | Sample seeds moved to `apps/dashboard/src/lib/seeds.ts` (server only); the store starts empty. Their prompts plus the public engine would rebuild the baskets |
 | Creator's prompt | Hidden from non-buyers for the same reason. The composer has an optional public description; otherwise a summary from themes and rules is shown |
 | Landing copy | No longer lists Robots at Work's weights |
 | Order review | A buyer sees the fee, rules, stock count, cash and teaser, and is told the full list unlocks once the order fills. `/terms` sections 5 and 6 say this |
@@ -156,7 +156,7 @@ connected wallet holds shares and the basket is locked:
    this sees "Link this wallet".
 5. **Index IDs can't be squatted (publish permits).** `MandateFactory.create` now needs an EIP-712 permit
    signed by the factory's `publisher` for (indexId, `msg.sender`, deadline). The server signs one
-   (`vault-permit` action, `src/lib/publish-permit.ts`, 15-minute deadline) only for the index's owner and only
+   (`vault-permit` action, `apps/dashboard/src/lib/publish-permit.ts`, 15-minute deadline) only for the index's owner and only
    for a wallet linked to their account. A forged, expired or other wallet's permit reverts `InvalidPermit` /
    `PermitExpired`; the permit names the sender, so one seen in the mempool is useless to anyone else.
    **Not live yet:** the factory on Base Sepolia predates this. Until `deploy.mjs` is re-run (it writes
@@ -165,12 +165,12 @@ connected wallet holds shares and the basket is locked:
    (optionally `PUBLISHER_KEY=0x...`, defaulting to the deploy key), commit the new `84532.json`, and set
    `MANDATE_PUBLISHER_KEY` on Vercel to the publisher key. Redeploying starts a fresh factory: vaults on the old
    one are no longer shown.
-Code: `src/lib/vault-access.ts`, the wallet functions in `desk-db.ts`, `walletCommand` in `api/desk/route.ts`.
+Code: `apps/dashboard/src/lib/vault-access.ts`, the wallet functions in `desk-db.ts`, `walletCommand` in `api/desk/route.ts`.
 Chain reads and signature checks run before the database write, never inside it. Limits: only a current balance
 counts (someone who already redeemed and never linked isn't recognised; there's no event scan); access, like a
 sold order, stays after unlinking or redeeming.
 
-**Unlinking** (`/account`, "Linked wallets", `src/components/linked-wallets.tsx`): deletes the `wallets` row only.
+**Unlinking** (`/account`, "Linked wallets", `apps/dashboard/src/components/linked-wallets.tsx`): deletes the `wallets` row only.
 A link just records that this account controls the address; nothing on-chain changes, shares stay in the wallet,
 and baskets already unlocked stay unlocked (`vault_access` is kept). Reasons to unlink: a wrong or compromised
 wallet, or moving it to another Mandate account (one account per wallet). The confirm step warns creators: a
@@ -204,6 +204,9 @@ pnpm install
 pnpm dev
 ```
 
+`pnpm dev` starts the landing on http://localhost:3000 and the dashboard on http://localhost:3001;
+`pnpm dev:web` and `pnpm dev:dashboard` start one. The same suffixes work for `build` and `lint`.
+
 ```bash
 pnpm test
 ```
@@ -212,7 +215,7 @@ pnpm test
 pnpm typecheck && pnpm lint && pnpm build
 ```
 
-Locally the database is `.mandate-data/desk.sqlite`. Set `MANDATE_DEMO_DB` to put it on a persistent
+Locally the database is `apps/dashboard/.mandate-data/desk.sqlite`. Set `MANDATE_DEMO_DB` to put it on a persistent
 volume instead (single Node host). Environment variables, all optional:
 
 | Variable | Effect |
@@ -226,7 +229,7 @@ volume instead (single Node host). Environment variables, all optional:
 | `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | RPC for on-chain reads (defaults to the public one) |
 | `MANDATE_PUBLISHER_KEY` | Signs publish permits for the vault factory; must be the key whose address is `publisher` in `84532.json` |
 
-Next.js is version 16 with Cache Components. Read `node_modules/next/dist/docs/` before changing routing
+Next.js is version 16 with Cache Components. Read `apps/dashboard/node_modules/next/dist/docs/` before changing routing
 or data fetching. Things that already caught us out:
 
 - A page that reads `params`/`searchParams` needs `export const instant = false` or a Suspense boundary.
@@ -234,7 +237,7 @@ or data fetching. Things that already caught us out:
 - `next build` type-checks app code at ES2017 whatever `tsconfig.json` says, so app code can't use
   bigint literals (`0n`); use `BigInt(0)`. Contract tests have their own `contracts/tsconfig.json`.
 - A restored Turbopack build cache once shipped a stale `globals.css`;
-  `turbopackFileSystemCacheForBuild: false` in `next.config.ts` prevents it (checked on the PR #4 build).
+  `turbopackFileSystemCacheForBuild: false` in each app's `next.config.ts` prevents it (checked on the PR #4 build).
 
 ## Demo script
 
@@ -253,14 +256,17 @@ or data fetching. Things that already caught us out:
 ## Code map
 
 ```
-src/
+apps/web/src/
+  app/page.tsx              Landing (styles in app/landing.css)
+  components/landing.tsx    Landing sections
+  proxy.ts                  Sends a visitor who has a session to the dashboard
+apps/dashboard/src/
+  proxy.ts                  "/" on the dashboard: signed-in visitors go to Explore, others get the landing
   app/
-    page.tsx                Landing
     explore/, create/, creator/, portfolio/, i/[id]/, account/
     terms/, privacy/        Legal pages
     api/desk/route.ts       The one API: sign-in, publish, trade, simulate; every write goes through desk-sync
   components/
-    landing.tsx             Landing sections (styles in app/landing.css)
     signup-flow.tsx, signup-privy.tsx, account-form.tsx, auth-shell.tsx   Sign-in
     index-view.tsx          Index page; onchain-panel.tsx is its vault panel
     composer.tsx, manual-builder.tsx, creator-studio.tsx, portfolio.tsx, explore-market.tsx
@@ -276,6 +282,8 @@ src/
     index-model.ts          Index type, seed indexes, settle()
     privy-server.ts         Privy settings and token verification
     stocks.ts, universe.ts, market.ts, history.ts, store.ts, format.ts
+packages/ui/tokens.css      Palette, Tailwind theme mapping and base rules for both apps
+packages/config/            webUrl(), dashboardUrl() and the session cookie name
 contracts/                  See contracts/README.md
 ```
 
