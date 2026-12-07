@@ -216,13 +216,6 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
               </span>
               <span className="flex items-center gap-1.5"><span className="w-4 border-t border-dotted border-ink/50" />Start of range</span>
             </div>
-            {/* Phones: Cash App-style actions right under the chart. */}
-            {live && (
-              <div className="mt-5 grid grid-cols-2 gap-2 lg:hidden">
-                <a href="#trade" onClick={() => tradeSide("buy")} className="grid h-12 place-items-center rounded-full bg-brand text-[15px] font-semibold text-white">Buy</a>
-                <a href="#trade" onClick={() => tradeSide("sell")} className="grid h-12 place-items-center rounded-full bg-ink text-[15px] font-semibold text-paper">Sell</a>
-              </div>
-            )}
           </section>
 
           <section className="rounded-2xl border border-line bg-panel" aria-label="Index details">
