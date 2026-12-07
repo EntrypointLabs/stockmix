@@ -23,11 +23,11 @@ export function modeForPath(path: string): Mode | null {
 }
 
 /** Pages with their own fixed light design. */
-export const LIGHT_ONLY = new Set(["/", "/account", "/welcome"]);
+export const LIGHT_ONLY = new Set(["/", "/account", "/welcome", "/offline"]);
 
 /** Inline script for <head>: sets section and theme before first paint so a Creator page never flashes white. */
 export const MODE_BOOT = `(function(){try{var p=location.pathname,d=document.documentElement;
-if(p==="/"||p==="/account"||p==="/welcome")return;
+if(p==="/"||p==="/account"||p==="/welcome"||p==="/offline")return;
 var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":(p==="/portfolio"||p==="/orders"||p==="/transfer")?"invest":localStorage.getItem("${KEY}");
 if(m==="creator"){d.dataset.mode="creator";d.dataset.theme="dark";}else d.dataset.theme="light";}catch(e){}})();`;
 
@@ -51,6 +51,9 @@ export function applyMode(mode: Mode, path: string, remember = true) {
   else root.dataset.theme = mode === "creator" ? "dark" : "light";
   if (mode === "creator") root.dataset.mode = "creator";
   else delete root.dataset.mode;
+  // The browser bar and the installed app's status bar take this colour, so it follows the page surface.
+  const bar = !LIGHT_ONLY.has(path) && mode === "creator" ? "#0a0b0d" : "#ffffff";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", bar));
   if (remember) try { localStorage.setItem(KEY, mode); } catch {}
   window.dispatchEvent(new Event(EVENT));
 }

@@ -101,7 +101,7 @@ export function Nav() {
       </aside>
 
       {/* Top bar: title, plus Transfer and the avatar */}
-      <header className={`sticky top-0 z-20 border-b border-line bg-paper ${SIDEBAR}`}>
+      <header className={`sticky top-0 z-20 border-b border-line bg-paper pt-[env(safe-area-inset-top)] ${SIDEBAR}`}>
         <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link href={home} aria-label="Stockmix home" className="lg:hidden"><Logo /></Link>

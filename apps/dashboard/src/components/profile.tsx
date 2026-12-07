@@ -9,6 +9,7 @@ import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { LinkedWallets } from "./linked-wallets";
+import { InstallRow } from "./pwa";
 import { avatarColor } from "./nav";
 import { profileSubject, ShareButton, ShareDialog } from "./share-card";
 import { ProfileSkeleton } from "./skeletons";
@@ -155,6 +156,10 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
       </Section>
 
       <LinkedWallets />
+
+      <Section title="App">
+        <InstallRow />
+      </Section>
 
       <Section title="Session">
         <Row label="This browser" value="Sign out of Stockmix on this browser." action={
