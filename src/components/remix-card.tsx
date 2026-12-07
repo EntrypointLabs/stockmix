@@ -42,6 +42,8 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
   const mine = !!account && index.ownerId === account.id;
   const author = index.ownerId ? `@${index.creator}` : "Mandate";
   const useEmbedded = Boolean(embedded?.signedIn && account);
+  // Until both the session and Privy have loaded, there is no telling who is signed in or which wallet pays.
+  const settled = ready && (embedded === undefined || Boolean(embedded?.ready));
   const canPay = onchainReady && (useEmbedded || hasWallet());
   const walletAddress = useEmbedded ? embedded?.address ?? null : null;
   const paidKey = `mandate-unlock:${account?.id}:${index.id}`;
@@ -152,7 +154,9 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
                 Your wallet needs {fee} in USDC. <Link href="/transfer" className="font-medium text-ink underline underline-offset-2">Add funds</Link>
               </p>
             )}
-            {!account ? (
+            {!settled ? (
+              <Skeleton className="mt-4 h-12 rounded-full" />
+            ) : !account ? (
               <SignInLink next={`/i/${index.id}`} className={`${BUY_BUTTON} mt-4 grid place-items-center`}>Sign in to unlock</SignInLink>
             ) : confirming ? (
               <>
@@ -163,13 +167,11 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
               </>
             ) : canPay ? (
               <>
-                <button type="button" disabled={!ready} onClick={() => void review()} className={`${BUY_BUTTON} mt-4`}>
+                <button type="button" onClick={() => void review()} className={`${BUY_BUTTON} mt-4`}>
                   Unlock to remix · {fee}
                 </button>
                 <p className="mt-3 text-xs text-ink-2">One USDC payment from your wallet. The basket stays unlocked for you.</p>
               </>
-            ) : onchainReady && embedded !== undefined && (embedded === null || !embedded.ready) ? (
-              <Skeleton className="mt-4 h-12 rounded-full" />
             ) : onchainReady && embedded ? (
               <>
                 <SignInLink next={`/i/${index.id}`} className={`${BUY_BUTTON} mt-4 grid place-items-center`}>Sign in again to pay</SignInLink>
