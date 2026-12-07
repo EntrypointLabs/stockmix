@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Address, WalletClient } from "viem";
-import { ChainError, MIN_GAS, connectWallet, describeError, gasBalance, hasWallet, onchainReady, sendUsdc, usdcBalance } from "@/lib/chain";
+import { ChainError, MIN_GAS, RevertedError, confirmPayment, connectWallet, describeError, gasBalance, hasWallet, onchainReady, sendUsdc, usdcBalance } from "@/lib/chain";
 import { exactPct, usd } from "@/lib/format";
 import { REMIX_UNLOCK_CENTS } from "@/lib/remix";
 import { useStore, type Index } from "@/lib/store";
@@ -86,8 +86,9 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
     if (busy || !quote || performance.now() - confirmOpened.current < 500) return;
     setBusy("Opening your wallet…"); setError(""); setShort(false);
     try {
-      // A payment that was sent but not yet recorded is offered again instead of being paid twice.
-      let hash = sessionStorage.getItem(paidKey);
+      // The hash is kept from the moment the payment is broadcast, so a reload or a failed wait resumes that
+      // payment instead of sending a second one.
+      let hash = sessionStorage.getItem(paidKey) as `0x${string}` | null;
       if (!hash) {
         const { wallet: client, address } = await connectWallet(useEmbedded ? await embedded!.connect() : undefined);
         await linkAndFuel(client, address);
@@ -98,12 +99,15 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
         hash = await sendUsdc(client, quote.payee, REMIX_UNLOCK_CENTS);
         sessionStorage.setItem(paidKey, hash);
       }
+      setBusy("Confirming payment…");
+      await confirmPayment(hash);
       setBusy("Unlocking…");
       await ask({ action: "unlock", indexId: index.id, hash });
       sessionStorage.removeItem(paidKey);
       setJustUnlocked(true);
       setConfirming(false);
     } catch (cause) {
+      if (cause instanceof RevertedError) sessionStorage.removeItem(paidKey);
       setError(describeError(cause));
     } finally {
       setBusy("");

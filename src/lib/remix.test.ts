@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.hoisted(() => { process.env.MANDATE_DEMO_DB = ":memory:"; });
 
-import { getAccount, publication, publishIndex, readDesk, recordUnlock, signIn } from "./desk-db";
+import { getAccount, publication, publishIndex, readDesk, recordUnlock, saveUnlockQuote, signIn, unlockQuote } from "./desk-db";
 import type { Index } from "./index-model";
 import { REMIX_UNLOCK_CENTS } from "./remix";
 import snapshot from "./stocks.snapshot.json";
@@ -69,6 +69,16 @@ describe("remixing a gated index", () => {
     const publicCopy = find(readDesk(null, stocks).indexes, remix.id);
     expect(publicCopy.locked).toBeDefined();
     expect(publicCopy.remixOf?.id).toBe(source.id);
+  });
+
+  it("keeps the quoted recipient per account and index until the unlock is recorded", () => {
+    const other = publish(author, "Fourth Basket");
+    const payee = `0x${"2".repeat(40)}` as const;
+    saveUnlockQuote(remixer, other.id, { payee, toCreator: true });
+    expect(unlockQuote(remixer, other.id)).toEqual({ payee, toCreator: true });
+    expect(unlockQuote(author, other.id)).toBeNull();
+    recordUnlock(remixer, other.id, { tx: tx(5), toCreator: true });
+    expect(unlockQuote(remixer, other.id)).toBeNull();
   });
 
   it("unlocks a Mandate sample", () => {

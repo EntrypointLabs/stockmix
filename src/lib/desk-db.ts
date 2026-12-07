@@ -98,6 +98,10 @@ function db() {
       PRIMARY KEY(account_id, index_id)
     );
     CREATE INDEX IF NOT EXISTS basket_unlocks_by_index ON basket_unlocks(index_id);
+    CREATE TABLE IF NOT EXISTS unlock_quotes (
+      account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
+      payee TEXT NOT NULL, to_creator INTEGER NOT NULL, PRIMARY KEY(account_id, index_id)
+    );
     CREATE INDEX IF NOT EXISTS wallets_by_account ON wallets(account_id);
     CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
   `);
@@ -379,6 +383,21 @@ export function publishIndex(user: UserRow, input: z.infer<typeof publication>, 
   return index;
 }
 
+type UnlockQuote = { payee: `0x${string}`; toCreator: boolean };
+
+/**
+ * Remembers who `user` was told to pay for this basket. The payment is checked against this recipient, so the
+ * creator changing their linked wallets afterwards can't strand a payment that was already sent.
+ */
+export function saveUnlockQuote(user: UserRow, indexId: string, quote: UnlockQuote) {
+  db().prepare("INSERT OR REPLACE INTO unlock_quotes VALUES (?, ?, ?, ?)").run(user.id, indexId, quote.payee, quote.toCreator ? 1 : 0);
+}
+
+export function unlockQuote(user: UserRow, indexId: string): UnlockQuote | null {
+  const row = db().prepare("SELECT payee, to_creator FROM unlock_quotes WHERE account_id = ? AND index_id = ?").get(user.id, indexId);
+  return row ? { payee: String(row.payee) as `0x${string}`, toCreator: Boolean(row.to_creator) } : null;
+}
+
 export function basketVisible(user: UserRow, indexId: string) {
   return canSeeBasket(storedIndex(indexId), readerOf(user));
 }
@@ -399,6 +418,7 @@ export function recordUnlock(user: UserRow, indexId: string, payment: { tx: stri
     }
     connection.prepare("INSERT INTO basket_unlocks VALUES (?, ?, ?, ?, ?, ?)")
       .run(user.id, index.id, REMIX_UNLOCK_CENTS, now, tx, payment.toCreator ? 1 : 0);
+    connection.prepare("DELETE FROM unlock_quotes WHERE account_id = ? AND index_id = ?").run(user.id, index.id);
   });
 }
 

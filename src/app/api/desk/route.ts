@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, basketVisible, recordUnlock } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, basketVisible, recordUnlock, saveUnlockQuote, unlockQuote } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
@@ -213,17 +213,22 @@ async function walletCommand(request: NextRequest, command: WalletCommand, token
     const publishers = await syncedRead(() => indexPublishers(command.indexId));
     if (!publishers) throw new DeskError("That index doesn’t exist.", 404);
     if (!MANDATE_PAYEE) throw new DeskError("Unlocking isn’t available right now.", 503);
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
     if (command.action === "unlock-quote") {
-      return { payee: publishers.wallets[0] ?? MANDATE_PAYEE, cents: REMIX_UNLOCK_CENTS, toCreator: publishers.wallets.length > 0 };
+      const quote = { payee: publishers.wallets[0] ?? MANDATE_PAYEE, toCreator: publishers.wallets.length > 0 };
+      await syncedWrite(() => saveUnlockQuote(user, command.indexId, quote));
+      return { ...quote, cents: REMIX_UNLOCK_CENTS };
     }
     if (!await syncedRead(() => basketVisible(user, command.indexId))) {
-      // A payment sent just before the creator linked a wallet went to Mandate, so both are accepted.
+      // The quoted recipient is accepted even if the creator has since unlinked that wallet; the creator's
+      // current wallets and Mandate's cover a payment whose quote was replaced by a later one.
+      const quoted = await syncedRead(() => unlockQuote(user, command.indexId));
       const payee = await unlockPaymentRecipient({
         hash: command.hash as `0x${string}`, payers: await syncedRead(() => linkedWallets(user)),
-        payees: [...publishers.wallets, MANDATE_PAYEE], cents: REMIX_UNLOCK_CENTS,
+        payees: [...(quoted ? [quoted.payee] : []), ...publishers.wallets, MANDATE_PAYEE], cents: REMIX_UNLOCK_CENTS,
       });
       if (!payee) throw new DeskError("We couldn’t confirm that payment yet. Try again in a moment.", 409);
-      const toCreator = publishers.wallets.some((wallet) => wallet.toLowerCase() === payee.toLowerCase());
+      const toCreator = quoted && same(quoted.payee, payee) ? quoted.toCreator : publishers.wallets.some((wallet) => same(wallet, payee));
       await syncedWrite(() => recordUnlock(user, command.indexId, { tx: command.hash, toCreator }, now));
     }
     return { desk: await syncedRead(() => readDesk(user, stocks)) };

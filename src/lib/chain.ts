@@ -164,13 +164,22 @@ export async function faucet(wallet: WalletClient, amount = 1_000) {
   }));
 }
 
-/** Sends `cents` of USDC from the connected wallet to `to`, and returns the mined transaction's hash. */
-export async function sendUsdc(wallet: WalletClient, to: Address, cents: number) {
-  const hash = await wallet.writeContract({
+/**
+ * Broadcasts a transfer of `cents` of USDC from the connected wallet to `to` and returns its hash without waiting
+ * for it to be mined, so the caller can keep the hash before anything else can fail. Follow with `confirmPayment`.
+ */
+export function sendUsdc(wallet: WalletClient, to: Address, cents: number) {
+  return wallet.writeContract({
     account: wallet.account!, chain, address: config.usdc!, abi: mockUSDCAbi, functionName: "transfer", args: [to, parseUnits((cents / 100).toFixed(2), 6)],
   });
-  await confirm(hash);
-  return hash;
+}
+
+export class RevertedError extends ChainError {}
+
+/** Waits for a broadcast payment to be mined; throws `RevertedError` if it failed on-chain and moved no money. */
+export async function confirmPayment(hash: `0x${string}`) {
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success") throw new RevertedError("The payment didn’t go through. Try again.");
 }
 
 /** Buys `amount` USDC of the index: approves if needed, then deposits with a guard of 1% below the shares expected after the fee. */
