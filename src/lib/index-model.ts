@@ -171,7 +171,13 @@ export function settle(index: Index, prices: Prices): Index {
 
 
 export type Holding = { tokens: number; cost: number };
-export type Account = { id: string; handle: string; email: string };
+export type Account = {
+  id: string; handle: string; email: string;
+  /** Display name and photo (a small data URL) from Profile or first-sign-in setup. */
+  name?: string | null; avatar?: string | null;
+  /** False until a new Privy account finishes setup on /welcome. */
+  onboarded?: boolean;
+};
 export type Order = {
   id: string; indexId: string; indexName: string; side: "buy" | "sell";
   amount: number; fee: number; units: number; price: number; at: number;

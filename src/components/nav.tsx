@@ -4,41 +4,43 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
-import { applyMode, LIGHT_ONLY, ModeLink, ModeSwitch, modeForPath, useMode } from "./mode";
+import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, useMode } from "./mode";
 
 /**
- * The app shell, after Coinbase's web app: a left sidebar on desktop, a top bar with the page title and the
- * account avatar, and a bottom tab bar on phones (as in Robinhood and Cash App).
+ * The app shell, after Coinbase Advanced: a narrow icon rail (icon over label) with the Creator switch at its foot,
+ * a top bar with the page title, Transfer and the avatar, and a bottom tab bar on phones.
  */
 type Item = { href: string; label: string; icon: ReactNode };
 
 const INVEST: Item[] = [
-  { href: "/portfolio", label: "Home", icon: <HomeIcon /> },
-  { href: "/explore", label: "Explore", icon: <CompassIcon /> },
+  { href: "/portfolio", label: "Portfolio", icon: <PieIcon /> },
+  { href: "/explore", label: "Markets", icon: <BarsIcon /> },
+  { href: "/orders", label: "Orders", icon: <ListIcon /> },
 ];
 const CREATOR: Item[] = [
   { href: "/creator", label: "Studio", icon: <ChartIcon /> },
   { href: "/create", label: "New index", icon: <PlusIcon /> },
-  { href: "/explore", label: "Explore", icon: <CompassIcon /> },
+  { href: "/explore", label: "Markets", icon: <BarsIcon /> },
 ];
 
-export const SIDEBAR = "lg:pl-[240px]";
+export const SIDEBAR = "lg:pl-[80px]";
 
-/** Keeps <html data-mode> in step with the page: fixed pages set it, others keep the last mode. */
+/** Keeps theme and section in step with the page: section pages set the section, others keep the last one. */
 function useModeSync(path: string) {
   useEffect(() => {
-    if (LIGHT_ONLY.has(path)) { applyMode("invest", false); return; }
     const fixed = modeForPath(path);
-    if (fixed) { applyMode(fixed); return; }
+    if (fixed) { applyMode(fixed, path); return; }
     let saved: string | null = null;
     try { saved = localStorage.getItem("mandate-mode"); } catch {}
-    applyMode(saved === "creator" ? "creator" : "invest", false);
+    applyMode(saved === "creator" ? "creator" : "invest", path, false);
   }, [path]);
 }
 
 function title(path: string) {
-  if (path === "/portfolio") return "Home";
-  if (path === "/explore") return "Explore";
+  if (path === "/portfolio") return "Portfolio";
+  if (path === "/explore") return "Markets";
+  if (path === "/orders") return "Orders";
+  if (path === "/transfer") return "Transfer";
   if (path === "/creator") return "Studio";
   if (path === "/create") return "New index";
   if (path === "/profile") return "Profile";
@@ -66,67 +68,76 @@ export function Nav() {
   if (LIGHT_ONLY.has(path)) return null;
   const items = creator ? CREATOR : INVEST;
   const active = (href: string) => path === href || (href !== "/explore" && path.startsWith(`${href}/`));
-  const heading = title(path);
+  const home = account ? (creator ? "/creator" : "/portfolio") : "/";
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col border-r border-line bg-panel lg:flex">
-        <Link href={account ? (creator ? "/creator" : "/portfolio") : "/"} className="flex h-16 items-center gap-2 px-6 text-[20px] font-bold tracking-[-0.03em]">
-          <Mark />Mandate
-          {creator && <span className="rounded-md bg-brand-wash px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-brand">Creator</span>}
-        </Link>
-        <nav aria-label="Main navigation" className="mt-2 grid gap-1 px-3 text-[15px] font-semibold">
-          {items.map((item) => (
-            <ModeLink key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-full px-4 py-2.5 transition-colors ${active(item.href) ? "bg-brand-wash text-brand" : "text-ink hover:bg-tray"}`}>
-              {item.icon}{item.label}
-            </ModeLink>
-          ))}
+      {/* Desktop icon rail */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[80px] flex-col items-center border-r border-line bg-paper lg:flex">
+        <Link href={home} aria-label="Mandate home" className="grid h-[60px] w-full place-items-center"><Logo /></Link>
+        <nav aria-label="Main navigation" className="mt-1 grid w-full gap-1 px-2">
+          {items.map((item) => {
+            const on = active(item.href);
+            return (
+              <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined}
+                className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition-colors ${on ? "bg-tray text-ink [&>svg]:text-brand" : "text-ink-3 hover:bg-tray/60 hover:text-ink"}`}>
+                {item.icon}{item.label}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="mt-auto grid gap-4 px-6 pb-6">
-          <ModeSwitch className="w-full [&>button]:flex-1" />
-          <p className="text-[12px] text-ink-3">
-            <Link href="/terms" className="hover:text-ink">Terms</Link> · <Link href="/privacy" className="hover:text-ink">Privacy</Link>
-          </p>
-        </div>
+        <ModeToggle className="mb-5 mt-auto" />
       </aside>
 
-      {/* Top bar */}
-      <header className={`sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur ${SIDEBAR}`}>
-        <div className="flex h-16 items-center justify-between gap-3 px-5 sm:px-8">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link href={account ? (creator ? "/creator" : "/portfolio") : "/"} aria-label="Mandate home" className="lg:hidden"><Mark /></Link>
-            <p className="truncate text-[22px] font-bold tracking-[-0.02em]">{heading}</p>
-            {creator && <span className="rounded-md bg-brand-wash px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-brand lg:hidden">Creator</span>}
+      {/* Top bar: title, plus Transfer and the avatar */}
+      <header className={`sticky top-0 z-20 border-b border-line bg-paper ${SIDEBAR}`}>
+        <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href={home} aria-label="Mandate home" className="lg:hidden"><Logo /></Link>
+            <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path)}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <ModeSwitch className="lg:hidden" />
+          <div className="flex items-center gap-2.5">
             {account ? (
-              <Link href="/profile" aria-label={`Profile, @${account.handle}`}
-                className={`grid h-9 w-9 place-items-center rounded-full text-[14px] font-bold uppercase text-white ${path === "/profile" ? "ring-2 ring-brand ring-offset-2 ring-offset-paper" : ""}`}
-                style={{ background: avatarColor(account.handle) }}>
-                {account.handle.replace(/^member_/, "").slice(0, 1)}
-              </Link>
+              <>
+                <Link href="/transfer" className={`rounded-full px-4 py-2 text-[14px] font-semibold transition-colors ${path === "/transfer" ? "bg-brand text-white" : "bg-tray text-ink hover:bg-[#2b2e35]"}`}>Transfer</Link>
+                <Avatar handle={account.handle} photo={account.avatar} current={path === "/profile"} />
+              </>
             ) : (
-              <Link href={`/account?next=${encodeURIComponent(path)}`} className="rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep">Sign in</Link>
+              <Link href={`/account?next=${encodeURIComponent(path)}`} className="rounded-full bg-brand px-4 py-2 text-[14px] font-semibold text-white hover:bg-brand-deep">Sign in</Link>
             )}
           </div>
         </div>
       </header>
 
-      {/* Phone tab bar. Index pages hide it for their own Buy/Sell bar, as Robinhood does on a stock page. */}
+      {/* Phone tab bar. Index pages hide it for their own Buy/Sell bar. */}
       {!path.startsWith("/i/") && (
-        <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-          {[...items, ...(account ? [{ href: "/profile", label: "Profile", icon: <UserIcon /> }] : [])].map((item) => (
-            <ModeLink key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined}
-              className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${active(item.href) ? "text-brand" : "text-ink-3"}`}>
-              {item.icon}{item.label}
-            </ModeLink>
-          ))}
+        <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
+          {[...items, creator ? { href: "/portfolio", label: "Invest", icon: <PieIcon /> } : { href: "/creator", label: "Creator", icon: <StarIcon /> }].map((item, i) => {
+            const on = i < items.length && active(item.href);
+            return (
+              <Link key={`${item.href}-${i}`} href={item.href} aria-current={on ? "page" : undefined}
+                className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-ink [&>svg]:text-brand" : "text-ink-3"}`}>
+                {item.icon}{item.label}
+              </Link>
+            );
+          })}
         </nav>
       )}
     </>
+  );
+}
+
+/** The account circle: the profile photo, or the first letter of the username on a colour of its own. */
+export function Avatar({ handle, photo, size = 36, current = false }: { handle: string; photo?: string | null; size?: number; current?: boolean }) {
+  const ring = current ? "ring-2 ring-brand ring-offset-2 ring-offset-paper" : "";
+  return (
+    <Link href="/profile" aria-label={`Profile, @${handle}`} className={`grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold uppercase text-white ${ring}`}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: photo ? undefined : avatarColor(handle) }}>
+      {photo
+        // eslint-disable-next-line @next/next/no-img-element -- a small data URL the user uploaded
+        ? <img src={photo} alt="" className="h-full w-full object-cover" />
+        : handle.replace(/^member_/, "").slice(0, 1)}
+    </Link>
   );
 }
 
@@ -134,12 +145,19 @@ export function Nav() {
 export function avatarColor(handle: string) {
   let hash = 0;
   for (const char of handle) hash = (hash * 31 + char.charCodeAt(0)) % 360;
-  return `oklch(0.55 0.14 ${hash})`;
+  return `oklch(0.58 0.14 ${hash})`;
 }
 
-export function Mark() {
+/** Mandate's mark in a filled circle, the way Coinbase sets its logo at the top of the rail. */
+function Logo() {
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
+    <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#0a0b0d]"><Mark size={16} /></span>
+  );
+}
+
+export function Mark({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden>
       <circle cx="5.2" cy="5.2" r="4.2" fill="currentColor" />
       <circle cx="14.8" cy="5.2" r="4.2" fill="currentColor" />
       <circle cx="5.2" cy="14.8" r="4.2" fill="currentColor" />
@@ -149,8 +167,9 @@ export function Mark() {
 }
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
-function HomeIcon() { return <svg {...icon}><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>; }
-function CompassIcon() { return <svg {...icon}><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>; }
-function ChartIcon() { return <svg {...icon}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>; }
+function PieIcon() { return <svg {...icon}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>; }
+function BarsIcon() { return <svg {...icon}><path d="M6 20V9M12 20V4M18 20v-7" /></svg>; }
+function ListIcon() { return <svg {...icon}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>; }
+function ChartIcon() { return <svg {...icon}><path d="M3 17l5-5 4 4 8-8" /><path d="M15 8h5v5" /></svg>; }
 function PlusIcon() { return <svg {...icon}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>; }
-function UserIcon() { return <svg {...icon}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>; }
+function StarIcon() { return <svg {...icon}><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>; }

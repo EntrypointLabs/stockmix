@@ -1,32 +1,33 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
-import Link from "next/link";
+import { useSyncExternalStore } from "react";
 
 /**
- * Two modes, one platform: Invest (light) and Creator (dark). The mode is an attribute on <html>, so every
- * colour token swaps at once. Switching grows the new palette as a circle from the point that was pressed.
+ * One dark app with two sections, after Coinbase Advanced: Invest (portfolio, markets, orders) and Creator (studio,
+ * your indexes, earnings). The section is `data-mode` on <html> and only changes the navigation; the palette is
+ * `data-theme="dark"` on every app page. The landing and sign-in pages keep their own light design.
  */
 export type Mode = "invest" | "creator";
 
 const KEY = "mandate-mode";
 const EVENT = "mandate-mode";
 
-/** Pages that always use one mode. Others keep whichever mode the visitor was last in. */
+/** Pages that belong to one section. Others keep whichever section the visitor was last in. */
 export function modeForPath(path: string): Mode | null {
   if (path === "/creator" || path.startsWith("/creator/") || path === "/create") return "creator";
-  if (path === "/portfolio") return "invest";
+  if (path === "/portfolio" || path === "/orders" || path === "/transfer") return "invest";
   return null;
 }
 
-/** Pages with their own fixed light design. They never take Creator mode. */
+/** Pages with their own fixed light design. */
 export const LIGHT_ONLY = new Set(["/", "/account"]);
 
-/** Inline script for <head>: sets the mode before first paint so a dark page never flashes white. */
+/** Inline script for <head>: sets theme and section before first paint so the app never flashes white. */
 export const MODE_BOOT = `(function(){try{var p=location.pathname,d=document.documentElement;
 if(p==="/"||p==="/account")return;
-var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":p==="/portfolio"?"invest":localStorage.getItem("${KEY}");
+d.dataset.theme="dark";
+var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":(p==="/portfolio"||p==="/orders"||p==="/transfer")?"invest":localStorage.getItem("${KEY}");
 if(m==="creator")d.dataset.mode="creator";}catch(e){}})();`;
 
 function read(): Mode {
@@ -42,87 +43,39 @@ export function useMode(): Mode {
   return useSyncExternalStore(subscribe, read, () => "invest");
 }
 
-/** Sets the attribute without animation, for page loads and light-only pages. */
-export function applyMode(mode: Mode, remember = true) {
+/** Sets the section and the theme for `path`. */
+export function applyMode(mode: Mode, path: string, remember = true) {
   const root = document.documentElement;
+  if (LIGHT_ONLY.has(path)) delete root.dataset.theme;
+  else root.dataset.theme = "dark";
   if (mode === "creator") root.dataset.mode = "creator";
   else delete root.dataset.mode;
   if (remember) try { localStorage.setItem(KEY, mode); } catch {}
   window.dispatchEvent(new Event(EVENT));
 }
 
-/**
- * Switches mode with the circular reveal starting at (x, y), then runs `after` (usually a navigation).
- * Uses the View Transitions API where available and an expanding overlay otherwise.
- */
-export function switchMode(next: Mode, x: number, y: number, after?: () => void) {
-  if (read() === next) { after?.(); return; }
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) { applyMode(next); after?.(); return; }
-
-  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  const frames = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`];
-  const timing = { duration: 720, easing: "cubic-bezier(0.7, 0, 0.25, 1)" };
-
-  const doc = document as Document & { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } };
-  if (doc.startViewTransition) {
-    const transition = doc.startViewTransition(() => applyMode(next));
-    transition.ready.then(() => {
-      document.documentElement.animate({ clipPath: frames }, { ...timing, pseudoElement: "::view-transition-new(root)" });
-    }).catch(() => {});
-    transition.finished.finally(() => after?.());
-    return;
-  }
-
-  // Fallback: a full-screen layer in the new page colour grows from the click, then the mode flips under it.
-  const layer = document.createElement("div");
-  layer.setAttribute("aria-hidden", "true");
-  layer.style.cssText = `position:fixed;inset:0;z-index:9999;pointer-events:none;background:${next === "creator" ? "#0c0a0b" : "#fff"}`;
-  document.body.appendChild(layer);
-  layer.animate({ clipPath: frames }, timing).finished.then(() => {
-    applyMode(next);
-    after?.();
-    layer.animate({ opacity: [1, 0] }, { duration: 260 }).finished.then(() => layer.remove());
-  });
-}
-
-/** A link that, when it leads into the other mode, plays the reveal from where it was pressed before navigating. */
-export function ModeLink({ href, className, children, ...rest }: { href: string; className?: string; children: ReactNode; "aria-current"?: "page" }) {
-  const router = useRouter();
-  const target = modeForPath(href);
-  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!target || target === read() || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    event.preventDefault();
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX || box.left + box.width / 2;
-    const y = event.clientY || box.top + box.height / 2;
-    router.prefetch(href);
-    switchMode(target, x, y, () => router.push(href));
-  };
-  return <Link href={href} className={className} onClick={onClick} {...rest}>{children}</Link>;
-}
-
-/** The Invest / Creator switch in the header. */
-export function ModeSwitch({ className = "" }: { className?: string }) {
+/** The Creator switch at the foot of the rail, like Coinbase's Advanced toggle. On goes to the studio, off to the portfolio. */
+export function ModeToggle({ className = "" }: { className?: string }) {
   const mode = useMode();
   const router = useRouter();
-  const go = (next: Mode, event: MouseEvent<HTMLButtonElement>) => {
-    if (next === mode) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = event.clientX || box.left + box.width / 2;
-    const y = event.clientY || box.top + box.height / 2;
-    const href = next === "creator" ? "/creator" : "/portfolio";
-    router.prefetch(href);
-    switchMode(next, x, y, () => router.push(href));
-  };
+  const on = mode === "creator";
   return (
-    <div role="group" aria-label="Mode" className={`flex rounded-full bg-tray p-0.5 text-[12.5px] font-semibold ${className}`}>
-      {(["invest", "creator"] as const).map((m) => (
-        <button key={m} type="button" aria-pressed={mode === m} onClick={(e) => go(m, e)}
-          className={`rounded-full px-3 py-1.5 transition-colors ${mode === m ? (m === "creator" ? "bg-brand text-white" : "bg-panel text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]") : "text-ink-3 hover:text-ink"}`}>
-          {m === "invest" ? "Invest" : "Creator"}
-        </button>
-      ))}
-    </div>
+    <button type="button" role="switch" aria-checked={on} aria-label="Creator mode"
+      onClick={() => router.push(on ? "/portfolio" : "/creator")}
+      className={`flex flex-col items-center gap-1.5 text-[11px] font-medium text-ink-3 hover:text-ink ${className}`}>
+      <CreatorIcon />
+      Creator
+      <span className={`relative h-[18px] w-8 rounded-full transition-colors ${on ? "bg-brand" : "bg-tray"}`}>
+        <span className={`absolute left-[2px] top-[2px] h-[14px] w-[14px] rounded-full bg-white transition-transform ${on ? "translate-x-[14px]" : ""}`} />
+      </span>
+    </button>
+  );
+}
+
+function CreatorIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+    </svg>
   );
 }

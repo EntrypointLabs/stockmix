@@ -13,6 +13,8 @@ export type EmbeddedWallet = {
   connect: () => Promise<{ provider: EIP1193Provider; address: Address }>;
   /** Ends the Privy session, so signing out of Mandate doesn't sign straight back in. */
   logout: () => Promise<void>;
+  /** Opens Privy's Add funds sheet (card, exchange or transfer) to send `asset` to this wallet on `chain` (CAIP-2). */
+  addFunds: (chain: `${string}:${string}`, asset: string) => Promise<void>;
 };
 
 const Context = createContext<EmbeddedWallet | null | undefined>(undefined);

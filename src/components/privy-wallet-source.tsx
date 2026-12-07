@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivyProvider, useCreateWallet, usePrivy, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
+import { PrivyProvider, useAddFunds, useCreateWallet, usePrivy, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
 import { useEffect, useRef } from "react";
 import type { Address, EIP1193Provider } from "viem";
 import { baseSepolia } from "viem/chains";
@@ -25,6 +25,9 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
   useEffect(() => { create.current = createWallet; }, [createWallet]);
   const end = useRef(logout);
   useEffect(() => { end.current = logout; }, [logout]);
+  const { addFunds } = useAddFunds();
+  const fund = useRef(addFunds);
+  useEffect(() => { fund.current = addFunds; }, [addFunds]);
 
   const signedIn = ready && walletsReady && authenticated;
   const address = (wallet?.address ?? null) as Address | null;
@@ -32,6 +35,17 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
     report({
       signedIn, address,
       logout: () => end.current(),
+      async addFunds(chain, asset) {
+        if (!latest.current) await create.current();
+        for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+        if (!latest.current) throw new Error("Couldn’t open your Mandate wallet. Sign out and in again.");
+        // Testnets use the onramp sandbox: the flow is the real one, with test payments.
+        const testnet = chain === "eip155:84532";
+        await fund.current({
+          destination: { address: latest.current.address, chain, asset },
+          fiat: { environment: testnet ? "sandbox" : "production", source: { defaultAsset: "usd" } },
+        });
+      },
       async connect() {
         if (!latest.current) await create.current();
         // The new wallet reaches `useWallets` on a later render.

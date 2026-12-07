@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Colours live in variables so Creator mode can swap the whole palette (see [data-mode="creator"]). */
+/* Colours live in variables so the app's dark theme can swap the whole palette (see [data-theme="dark"]). */
 :root {
   --ink: #0b0607;
   --ink-2: rgb(11 6 7 / 0.72);
@@ -20,23 +20,24 @@
   color-scheme: light;
 }
 
-/* Creator mode: the same platform as a dark, denser workspace. Red stays the accent. */
-[data-mode="creator"] {
-  --ink: #f5efef;
-  --ink-2: rgb(245 239 239 / 0.74);
-  --ink-3: rgb(245 239 239 / 0.52);
-  --paper: #0c0a0b;
-  --panel: #161314;
-  --tray: rgb(255 255 255 / 0.06);
-  --line: rgb(255 255 255 / 0.09);
+/* The app itself is dark, after Coinbase Advanced: near-black surfaces split by hairlines, white type, grey
+   secondary text. Red is kept for CTAs and active states only. The landing and sign-in pages stay light. */
+[data-theme="dark"] {
+  --ink: #fff;
+  --ink-2: #c5c9d0;
+  --ink-3: #8a919e;
+  --paper: #0a0b0d;
+  --panel: #0a0b0d;
+  --tray: #1e2025;
+  --line: #22252b;
   --brand: #e5484d;
   --brand-deep: #c93a3f;
-  --brand-wash: rgb(229 72 77 / 0.16);
-  --up: #3dd68c;
-  --up-line: #2fbf71;
-  --down: #ff6b70;
-  --down-line: #e5484d;
-  --note: rgb(229 72 77 / 0.14);
+  --brand-wash: rgb(229 72 77 / 0.14);
+  --up: #27ad75;
+  --up-line: #27ad75;
+  --down: #f0616d;
+  --down-line: #f0616d;
+  --note: rgb(229 72 77 / 0.12);
   color-scheme: dark;
 }
 
@@ -313,3 +314,17 @@ h2 {
 }
 ::view-transition-new(root) { z-index: 2; }
 ::view-transition-old(root) { z-index: 1; }
+
+/* The shared form controls inside the dark app (on-chain panel, Transfer, Profile). */
+[data-theme="dark"] {
+  --auth-line: var(--line);
+  --auth-muted: var(--ink-3);
+}
+[data-theme="dark"] .auth-social { background: var(--color-tray); border-color: transparent; color: var(--color-ink); }
+[data-theme="dark"] .auth-social:hover:not(:disabled) { background: #2b2e35; border-color: transparent; }
+[data-theme="dark"] .auth-primary:disabled { background: var(--color-tray); color: var(--color-ink-3); }
+[data-theme="dark"] .auth-secondary { background: var(--color-tray); }
+[data-theme="dark"] .auth-secondary:hover:not(:disabled) { background: #2b2e35; }
+[data-theme="dark"] .auth-field input { background: var(--color-paper); color: var(--color-ink); border-color: var(--color-line); }
+[data-theme="dark"] .auth-field input::placeholder { color: var(--color-ink-3); }
+[data-theme="dark"] .auth-privy { color: var(--color-ink-3); }

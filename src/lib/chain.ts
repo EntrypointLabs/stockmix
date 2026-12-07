@@ -72,6 +72,18 @@ export async function connectWallet(embedded?: { provider: EIP1193Provider; addr
 /** Below this much test ETH a wallet can't reliably pay for a transaction. */
 export const MIN_GAS = 0.00002;
 
+/** USDC on Base Sepolia (Mandate's test USDC, which has a faucet). Null until contracts are deployed. */
+export const usdcAddress = config.usdc;
+/** CAIP-2 id of the network funds arrive on. */
+export const CHAIN_ID = `eip155:${baseSepolia.id}` as const;
+
+/** The wallet's USDC balance. */
+export async function usdcBalance(address: Address) {
+  if (!config.usdc) return 0;
+  const raw = await publicClient.readContract({ address: config.usdc, abi: mockUSDCAbi, functionName: "balanceOf", args: [address] });
+  return Number(formatUnits(raw as bigint, 6));
+}
+
 /** The wallet's test ETH, which pays for transactions. */
 export async function gasBalance(address: Address) {
   return Number(formatUnits(await publicClient.getBalance({ address }), 18));

@@ -59,6 +59,9 @@ function db() {
       id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, handle TEXT NOT NULL UNIQUE COLLATE NOCASE,
       password TEXT NOT NULL, cents INTEGER NOT NULL CHECK(cents >= 0)
     );
+    CREATE TABLE IF NOT EXISTS profiles (
+      account_id TEXT PRIMARY KEY REFERENCES accounts(id), name TEXT, avatar TEXT, onboarded INTEGER
+    );
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), expires INTEGER NOT NULL
     );
@@ -184,6 +187,16 @@ export function signInWithPrivy(appId: string, subject: string, previousToken?: 
   throw new DeskError("Couldn’t create your Mandate profile. Try again.", 409);
 }
 
+/** Saves the display name and photo. `finish` marks first-sign-in setup as done. Pass avatar null to remove it. */
+export function saveProfile(user: UserRow, input: { name?: string; avatar?: string | null; finish?: boolean }) {
+  const current = db().prepare("SELECT name, avatar, onboarded FROM profiles WHERE account_id = ?").get(user.id);
+  const name = input.name !== undefined ? input.name.trim() || null : current?.name ?? null;
+  const avatar = input.avatar !== undefined ? input.avatar : current?.avatar ?? null;
+  const onboarded = input.finish ? 1 : Number(current?.onboarded ?? 0);
+  db().prepare("INSERT INTO profiles VALUES (?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, onboarded = excluded.onboarded")
+    .run(user.id, name, avatar, onboarded);
+}
+
 /** Changes the account's username, and the creator name on every index it published. Index ids keep the old name. */
 export function renameAccount(user: UserRow, handle: string) {
   if (handle === user.handle) return;
@@ -258,7 +271,13 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
   const indexes = stored.map((index) => viewIndex(index, reader, stocks, now));
 
   if (!user) return { account: null, usdc: 0, held: {}, orders: [], creator: [], indexes, wallets: [] };
-  const account: Account = { id: user.id, email: user.password === "privy" ? "" : user.email, handle: user.handle };
+  const profile = connection.prepare("SELECT name, avatar, onboarded FROM profiles WHERE account_id = ?").get(user.id);
+  const account: Account = {
+    id: user.id, email: user.password === "privy" ? "" : user.email, handle: user.handle,
+    name: profile?.name ? String(profile.name) : null, avatar: profile?.avatar ? String(profile.avatar) : null,
+    // Password accounts chose a username at sign-up; Privy accounts finish setup on /welcome.
+    onboarded: Boolean(profile?.onboarded) || user.password !== "privy",
+  };
   const held = Object.fromEntries(connection.prepare("SELECT * FROM positions WHERE account_id = ?").all(user.id)
     .map((row) => [row.index_id, { tokens: Number(row.units), cost: Number(row.cost_cents) / 100 }]));
   const orders = connection.prepare(`

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Address } from "viem";
@@ -11,8 +12,8 @@ import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
-import { PriceChart, Spark, trendColor } from "./chart";
-import { Delta, IndexMark, sliceColor, Tray } from "./ui";
+import { PriceChart, trendColor } from "./chart";
+import { Delta, IndexMark } from "./ui";
 
 export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
@@ -25,6 +26,8 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const { stats } = useMarket(stocks);
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
+  const [tab, setTab] = useState<"overview" | "transactions">("overview");
+  const [open, setOpen] = useState({ list: true, cash: true, indexes: true, movers: true });
 
   // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Mandate wallet.
   const linked = useStore((s) => s.wallets);
@@ -65,8 +68,8 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const moverMax = Math.max(1e-9, ...movers.map((m) => Math.abs(m.change)));
   const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
-  if (!ready || error) return <p role="status" className="pt-4">{error || "Loading portfolio…"}</p>;
-  if (!account) return <section className="max-w-md pt-4">
+  if (!ready || error) return <p role="status" className="px-5 pt-6">{error || "Loading portfolio…"}</p>;
+  if (!account) return <section className="max-w-md px-5 pt-6">
     <p className="text-[15px] text-ink-2">Sign in to see your balance, holdings and transactions.</p>
     <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
       <SignInLink next="/portfolio" className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
@@ -74,232 +77,245 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
     </div>
   </section>;
 
-  const allocation = [...positions.map((p) => ({ id: p.index.id, name: p.index.name, value: p.value, color: sliceColor(p.index.hue, 1, 4) })),
-    { id: "cash", name: "Cash", value: usdc, color: "var(--line)" }];
   const returns = cost > 0 ? invested - cost : 0;
+  const pctOf = (value: number) => (total ? value / total : 0);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
-        {/* Balance and chart */}
-        <section className="rounded-2xl border border-line bg-panel p-6" aria-label="Balance">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="text-[13px] font-medium text-ink-3">Your balance</h2>
-              <div className="num mt-1 text-[40px] font-bold leading-none tracking-[-0.03em]" aria-live="polite">{usd(shown)}</div>
-              <div className="num mt-2 flex flex-wrap items-center gap-x-2 text-[14px] font-semibold">
-                {chart.length > 1 ? (
-                  <>
-                    <span style={{ color }}>{change >= 0 ? "▲" : "▼"} {usd(Math.abs(change))} ({signedPct(chart[0] ? change / chart[0] : 0)})</span>
-                    <span className="font-medium text-ink-3">{hover === null ? rangeLabel : agoLabel(chart.length - 1 - hover)}</span>
-                  </>
-                ) : <span className="font-medium text-ink-3">Buy an index to start tracking performance</span>}
-              </div>
+    <div className="grid min-h-[calc(100svh-60px)] grid-cols-[minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]">
+      {/* Second panel: balances by portfolio, funding and buying power */}
+      <aside className="order-last lg:order-none lg:border-r lg:border-line" aria-label="Balances">
+        <div className="hidden p-2 lg:block">
+          <a href="#overview" className="flex items-center gap-3 rounded-lg bg-tray px-3 py-2.5 text-[14px] font-semibold">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-paper text-ink"><PieIcon /></span>
+            <span className="flex-1">Total balance</span>
+            <span className="num">{usd(total)}</span>
+          </a>
+        </div>
+        <div className="hidden border-t border-line px-2 py-2 lg:block">
+          <button type="button" onClick={() => setOpen((o) => ({ ...o, list: !o.list }))} aria-expanded={open.list}
+            className="flex w-full items-center justify-between px-3 py-2 text-[14px] font-semibold">
+            Portfolios <Chevron up={open.list} />
+          </button>
+          {open.list && (
+            <ul className="grid gap-0.5 pb-1">
+              {positions.map(({ index, value, weights }) => (
+                <li key={index.id}>
+                  <Link href={`/i/${index.id}`} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] hover:bg-tray/60">
+                    <IndexMark weights={weights} hue={index.hue} size={24} />
+                    <span className="min-w-0 flex-1 truncate font-medium">{index.name}</span>
+                    <span className="num text-ink-2">{usd(value)}</span>
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <a href="#cash" className="flex items-center gap-3 rounded-lg px-3 py-2 text-[14px] hover:bg-tray/60">
+                  <Image src="/brand/usdc.svg" alt="" width={24} height={24} className="h-6 w-6" />
+                  <span className="flex-1 font-medium">Cash</span>
+                  <span className="num text-ink-2">{usd(usdc)}</span>
+                </a>
+              </li>
+            </ul>
+          )}
+        </div>
+        <div className="flex gap-3 border-line px-5 py-4 lg:border-t">
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-semibold">Fund your wallet</p>
+            <p className="mt-1 text-[13px] leading-snug text-ink-3">Add USDC on Base to your Mandate wallet. No outside wallet needed.</p>
+            <Link href="/transfer" className="mt-2 inline-block text-[13px] font-semibold text-brand hover:underline">Transfer USDC</Link>
+          </div>
+          <Image src="/brand/usdc.svg" alt="" width={44} height={44} className="h-11 w-11 shrink-0" />
+        </div>
+        <div className="border-t border-line px-5 py-4">
+          <p className="text-[14px] font-semibold">Buying power</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-3">What you can use to buy indexes right now.</p>
+          <p className="num mt-3 flex items-baseline justify-between text-[14px] font-semibold">{usd(usdc)} <span className="text-[12px] font-normal text-ink-3">USDC</span></p>
+        </div>
+        {onchain.length > 0 && (
+          <div className="border-t border-line px-5 py-4">
+            <p className="text-[14px] font-semibold">On-chain vaults</p>
+            <ul className="mt-2 grid gap-2">
+              {onchain.map((holding) => (
+                <li key={holding.indexId}>
+                  <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-3 text-[13px] hover:text-ink">
+                    <span className="min-w-0 truncate text-ink-2">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
+                    <span className="num shrink-0 font-semibold">{usd(holding.value)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+
+      {/* Main: balance, tabs, then a collapsible section per asset class */}
+      <div id="overview" className="min-w-0">
+        <section className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 pb-4 pt-5" aria-label="Total balance">
+          <div>
+            <h1 className="text-[14px] font-semibold text-ink-2">Total balance</h1>
+            <div className="num mt-0.5 text-[32px] font-semibold leading-tight tracking-[-0.02em]" aria-live="polite">{usd(shown)}</div>
+            <div className="num mt-1 flex flex-wrap items-center gap-x-2 text-[13px] font-medium">
+              {chart.length > 1 ? (
+                <>
+                  <span style={{ color }}>{change >= 0 ? "+" : "−"}{usd(Math.abs(change))} ({signedPct(chart[0] ? change / chart[0] : 0)})</span>
+                  <span className="text-ink-3">{hover === null ? rangeLabel : agoLabel(chart.length - 1 - hover)}</span>
+                </>
+              ) : <span className="text-ink-3">Buy an index to start tracking performance</span>}
             </div>
-            {chart.length > 1 && (
-              <div className="flex gap-1 rounded-full bg-tray p-1" role="group" aria-label="Chart range">
+          </div>
+          {chart.length > 1 && (
+            <div className="flex w-full items-end gap-3 sm:w-[420px]">
+              <div className="min-w-0 flex-1">
+                <PriceChart values={chart} hover={hover} onHover={setHover} height={84} fill={false} label={(i) => agoLabel(chart.length - 1 - i)} />
+              </div>
+              <div className="flex shrink-0 flex-col gap-1" role="group" aria-label="Chart range">
                 {RANGES.map((r) => (
                   <button key={r.value} type="button" aria-pressed={r.value === range} onClick={() => { setHover(null); setRange(r.value); }}
-                    className={`num rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${r.value === range ? "bg-panel text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink-3 hover:text-ink"}`}>
+                    className={`num rounded-md px-2 py-0.5 text-[12px] font-semibold ${r.value === range ? "bg-tray text-ink" : "text-ink-3 hover:text-ink"}`}>
                     {r.label}
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-          {chart.length > 1 && (
-            <div className="mt-6">
-              <PriceChart values={chart} hover={hover} onHover={setHover} height={240} label={(i) => agoLabel(chart.length - 1 - i)} />
-              <p className="mt-2 text-[12px] text-ink-3">{historyLabel()} history of current holdings</p>
             </div>
           )}
-          <div className="mt-5 grid border-t border-line sm:grid-cols-2">
-            <Summary icon={<PieIcon />} label="Indexes" value={usd(invested)} note={cost > 0 ? <Delta value={invested / cost - 1} /> : "None yet"} href="#assets" />
-            <Summary icon={<CashIcon />} label="Cash" value={usd(usdc)} note="Ready to invest" href="/explore" />
-          </div>
         </section>
 
-        {/* Assets table */}
-        <section id="assets" className="rounded-2xl border border-line bg-panel" aria-labelledby="assets-heading">
-          <div className="flex items-center justify-between px-6 pb-2 pt-5">
-            <h2 id="assets-heading" className="text-[17px] font-semibold">My assets</h2>
-            {returns !== 0 && <span className="num text-[13px] text-ink-3">Total return <span className={returns >= 0 ? "font-semibold text-up" : "font-semibold text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span></span>}
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[14px]">
-              <thead>
-                <tr className="text-left text-[12px] font-medium text-ink-3">
-                  <th className="px-4 py-2 sm:px-6 font-medium">Name</th>
-                  <th className="px-3 py-2 text-right font-medium">Balance</th>
-                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Price</th>
-                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">30D</th>
-                  <th className="px-4 py-2 sm:px-6 text-right font-medium">Allocation</th>
-                </tr>
-              </thead>
-              <tbody className="num">
-                {positions.map(({ index, value, nav, d30, weights }) => (
-                  <tr key={index.id} className="border-t border-line hover:bg-tray/60">
-                    <td className="px-4 py-3.5 sm:px-6">
-                      <Link href={`/i/${index.id}`} className="flex items-center gap-3">
-                        <IndexMark weights={weights} hue={index.hue} size={32} />
-                        <span className="min-w-0"><span className="block truncate font-semibold">{index.name}</span>
-                          <span className="block text-[12px] text-ink-3">{held[index.id].tokens.toFixed(4)} units</span></span>
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3.5 text-right font-semibold">{usd(value)}</td>
-                    <td className="hidden px-3 py-3.5 text-right sm:table-cell">{usd(nav)}</td>
-                    <td className="hidden px-3 py-3.5 text-right sm:table-cell"><Delta value={d30} /></td>
-                    <td className="px-4 py-3.5 sm:px-6"><AllocationCell share={total ? value / total : 0} color={sliceColor(index.hue, 1, 4)} /></td>
-                  </tr>
-                ))}
-                <tr className="border-t border-line">
-                  <td className="px-4 py-3.5 sm:px-6"><span className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-tray text-ink-2"><CashIcon /></span><span className="font-semibold">Cash</span></span></td>
-                  <td className="px-3 py-3.5 text-right font-semibold">{usd(usdc)}</td>
-                  <td className="hidden px-3 py-3.5 text-right text-ink-3 sm:table-cell">$1.00</td>
-                  <td className="hidden px-3 py-3.5 text-right text-ink-3 sm:table-cell">—</td>
-                  <td className="px-4 py-3.5 sm:px-6"><AllocationCell share={total ? usdc / total : 0} color="var(--ink-3)" /></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          {!positions.length && <p className="border-t border-line px-6 py-4 text-[14px] text-ink-2">You don&apos;t hold an index yet. <Link href="/explore" className="font-semibold text-brand hover:underline">Explore indexes</Link></p>}
-        </section>
+        <div role="tablist" aria-label="Portfolio views" className="flex gap-6 border-b border-line px-5">
+          {(["overview", "transactions"] as const).map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+              className={`-mb-px border-b-2 py-3 text-[14px] font-semibold capitalize ${tab === t ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
+              {t}
+            </button>
+          ))}
+        </div>
 
-        {movers.length > 0 && (
-          <section className="rounded-2xl border border-line bg-panel p-6" aria-labelledby="movers-heading">
-            <h2 id="movers-heading" className="text-[17px] font-semibold">What moved it <span className="font-medium text-ink-3">· {rangeLabel.toLowerCase()}</span></h2>
-            <ul className="mt-4 space-y-2.5">
-              {movers.map((m) => {
-                const up = m.change >= 0;
-                const w = `${(Math.abs(m.change) / moverMax) * 100}%`;
-                return (
-                  <li key={m.name} className="num grid grid-cols-[minmax(0,140px)_1fr_1fr_84px] items-center gap-2 text-[13px]">
-                    <span className="truncate font-semibold">{m.name}</span>
-                    <span className="flex h-3.5 justify-end">{!up && <span className="h-full rounded-l-sm bg-down-line" style={{ width: w }} />}</span>
-                    <span className="flex h-3.5 border-l border-line">{up && <span className="h-full rounded-r-sm bg-up-line" style={{ width: w }} />}</span>
-                    <span className={`text-right font-semibold ${up ? "text-up" : "text-down"}`}>{up ? "+" : "−"}{usd(Math.abs(m.change))}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+        {tab === "overview" ? (
+          <>
+            <Section id="cash" title="Cash" value={usd(usdc)} open={open.cash} onToggle={() => setOpen((o) => ({ ...o, cash: !o.cash }))}
+              action={<Link href="/transfer" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Transfer</Link>}>
+              <Table head={["Name", "Balance", "Available", "Allocation"]}>
+                <tr className="hover:bg-tray/50">
+                  <Cell><span className="flex items-center gap-2.5"><Image src="/brand/usdc.svg" alt="" width={22} height={22} className="h-[22px] w-[22px]" /><span className="font-semibold">USDC</span></span></Cell>
+                  <Cell right>{usd(usdc)}</Cell>
+                  <Cell right muted>{usd(usdc)}</Cell>
+                  <Cell right>{pct(pctOf(usdc))}</Cell>
+                </tr>
+              </Table>
+            </Section>
+
+            <Section id="indexes" title="Indexes" value={usd(invested)} open={open.indexes} onToggle={() => setOpen((o) => ({ ...o, indexes: !o.indexes }))}
+              note={returns !== 0 ? <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span> : undefined}
+              action={<Link href="/explore" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Trade</Link>}>
+              {positions.length ? (
+                <Table head={["Name", "Units", "Value", "30D", "Allocation"]} hideOnPhone={[1, 3]}>
+                  {positions.map(({ index, value, d30, weights }) => (
+                    <tr key={index.id} className="hover:bg-tray/50">
+                      <Cell>
+                        <Link href={`/i/${index.id}`} className="flex items-center gap-2.5">
+                          <IndexMark weights={weights} hue={index.hue} size={22} />
+                          <span className="truncate font-semibold">{index.name}</span>
+                        </Link>
+                      </Cell>
+                      <Cell right muted phoneHidden>{held[index.id].tokens.toFixed(4)}</Cell>
+                      <Cell right>{usd(value)}</Cell>
+                      <Cell right phoneHidden><Delta value={d30} /></Cell>
+                      <Cell right>{pct(pctOf(value))}</Cell>
+                    </tr>
+                  ))}
+                </Table>
+              ) : <p className="px-5 pb-4 text-[13px] text-ink-3">You don&apos;t hold an index yet. <Link href="/explore" className="font-semibold text-brand hover:underline">Browse markets</Link></p>}
+            </Section>
+
+            {movers.length > 0 && (
+              <Section id="movers" title="What moved it" value={rangeLabel} open={open.movers} onToggle={() => setOpen((o) => ({ ...o, movers: !o.movers }))}>
+                <ul className="space-y-2.5 px-5 pb-5">
+                  {movers.map((m) => {
+                    const up = m.change >= 0;
+                    const w = `${(Math.abs(m.change) / moverMax) * 100}%`;
+                    return (
+                      <li key={m.name} className="num grid grid-cols-[minmax(0,140px)_1fr_1fr_84px] items-center gap-2 text-[13px]">
+                        <span className="truncate font-medium text-ink-2">{m.name}</span>
+                        <span className="flex h-3 justify-end">{!up && <span className="h-full rounded-l-sm bg-down-line" style={{ width: w }} />}</span>
+                        <span className="flex h-3 border-l border-line">{up && <span className="h-full rounded-r-sm bg-up-line" style={{ width: w }} />}</span>
+                        <span className={`text-right font-semibold ${up ? "text-up" : "text-down"}`}>{up ? "+" : "−"}{usd(Math.abs(m.change))}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Section>
+            )}
+          </>
+        ) : (
+          <Transactions orders={orders} />
         )}
-
-        {/* Transactions */}
-        <section className="rounded-2xl border border-line bg-panel" aria-labelledby="history-heading">
-          <h2 id="history-heading" className="px-6 pb-2 pt-5 text-[17px] font-semibold">Transactions</h2>
-          {orders.length ? (
-            <ul className="divide-y divide-line border-t border-line">
-              {orders.map((order) => (
-                <li key={order.id}>
-                  <Link href={`/i/${order.indexId}`} className="flex items-center gap-3 px-4 py-3.5 sm:px-6 hover:bg-tray/60">
-                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${order.side === "buy" ? "bg-brand-wash text-brand" : "bg-tray text-ink-2"}`}>
-                      {order.side === "buy" ? <ArrowIcon down /> : <ArrowIcon />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-semibold">{order.side === "buy" ? "Bought" : "Sold"} {order.indexName}</span>
-                      <span className="num block text-[12px] text-ink-3">{new Date(order.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {order.units.toFixed(4)} units at {usd(order.price)}</span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="num block text-[14px] font-semibold">{order.side === "buy" ? "−" : "+"}{usd(order.amount + order.fee)}</span>
-                      {order.fee > 0 && <span className="num block text-[12px] text-ink-3">{usd(order.fee)} creator fee</span>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="border-t border-line px-6 py-4 text-sm text-ink-2">Your buys and sells will appear here.</p>}
-        </section>
       </div>
-
-      {/* Right rail */}
-      <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-6 lg:sticky lg:top-[88px] lg:self-start" aria-label="Buying power and actions">
-        <section className="rounded-2xl border border-line bg-panel p-6">
-          <h2 className="text-[13px] font-medium text-ink-3">Buying power</h2>
-          <div className="num mt-1 text-[28px] font-bold tracking-[-0.02em]">{usd(usdc)}</div>
-          <div className="mt-5 flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full bg-tray" role="img"
-            aria-label={allocation.map((a) => `${a.name} ${pct(total ? a.value / total : 0)}`).join(", ")}>
-            {allocation.filter((a) => a.value > 0).map((a) => <span key={a.id} style={{ flexGrow: a.value, flexBasis: 0, background: a.color }} />)}
-          </div>
-          <ul className="mt-4 grid gap-2 text-[13px]">
-            {allocation.map((a) => (
-              <li key={a.id} className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color }} />
-                <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
-                <span className="num text-ink-3">{pct(total ? a.value / total : 0)}</span>
-              </li>
-            ))}
-          </ul>
-          <Link href="/explore" className="mt-6 flex h-11 items-center justify-center rounded-full bg-brand text-[14px] font-semibold text-white hover:bg-brand-deep">Buy an index</Link>
-        </section>
-
-        <nav aria-label="Quick actions" className="rounded-2xl border border-line bg-panel py-2">
-          <Action href="/explore" icon={<SearchIcon />} label="Find an index" note="Browse every index and its returns" />
-          <Action href="/create" icon={<PlusIcon />} label="Build your own" note="Earn a fee when others buy it" />
-          <Action href="/profile" icon={<UserIcon />} label="Profile" note={`@${account.handle}`} />
-        </nav>
-
-        {onchain.length > 0 && (
-          <Tray label="On-chain" aside="Base Sepolia testnet">
-            <ul className="divide-y divide-line">
-              {onchain.map((holding) => (
-                <li key={holding.indexId}>
-                  <Link href={`/i/${holding.indexId}`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-tray/70">
-                    <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-semibold">{indexes.find((index) => index.id === holding.indexId)?.name ?? holding.indexId}</span>
-                      <span className="num block text-[12px] text-ink-3">{holding.shares.toFixed(4)} shares</span>
-                    </span>
-                    <span className="num shrink-0 text-[14px] font-semibold">{usd(holding.value)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Tray>
-        )}
-      </aside>
     </div>
   );
 }
 
-function Summary({ icon, label, value, note, href }: { icon: React.ReactNode; label: string; value: string; note: React.ReactNode; href: string }) {
+/** Orders as a Coinbase Advanced table: time, name, side, amount, fee. */
+export function Transactions({ orders }: { orders: ReturnType<typeof useStore.getState>["orders"] }) {
+  if (!orders.length) return <p className="px-5 py-10 text-center text-[14px] text-ink-3">No orders yet. Your buys and sells will appear here.</p>;
   return (
-    <Link href={href} className="flex items-center gap-3 py-4 pr-4 hover:bg-tray/50 sm:[&:last-child]:border-l sm:[&:last-child]:border-line sm:[&:last-child]:pl-5">
-      <span className="grid h-9 w-9 place-items-center rounded-full bg-tray text-ink-2">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[13px] text-ink-3">{label}</span>
-        <span className="num block text-[16px] font-semibold">{value}</span>
-      </span>
-      <span className="num text-right text-[13px] text-ink-3">{note}</span>
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden className="text-ink-3"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    </Link>
+    <Table head={["Time", "Name", "Side", "Price", "Amount", "Fee"]} hideOnPhone={[0, 3, 5]}>
+      {orders.map((order) => (
+        <tr key={order.id} className="hover:bg-tray/50">
+          <Cell muted phoneHidden>{new Date(order.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Cell>
+          <Cell><Link href={`/i/${order.indexId}`} className="font-semibold hover:underline">{order.indexName}</Link></Cell>
+          <Cell><span className={order.side === "buy" ? "font-semibold text-up" : "font-semibold text-down"}>{order.side === "buy" ? "Buy" : "Sell"}</span></Cell>
+          <Cell right phoneHidden>{usd(order.price)}</Cell>
+          <Cell right>{usd(order.amount)}</Cell>
+          <Cell right muted phoneHidden>{order.fee > 0 ? usd(order.fee) : "—"}</Cell>
+        </tr>
+      ))}
+    </Table>
   );
 }
 
-function AllocationCell({ share, color }: { share: number; color: string }) {
+function Section({ id, title, value, note, action, open, onToggle, children }: {
+  id: string; title: string; value: string; note?: React.ReactNode; action?: React.ReactNode; open: boolean; onToggle: () => void; children: React.ReactNode;
+}) {
   return (
-    <span className="flex items-center justify-end gap-2">
-      <span className="num w-12 text-right">{pct(share)}</span>
-      <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-tray sm:block"><span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: color }} /></span>
-    </span>
+    <section id={id} className="border-b border-line" aria-labelledby={`${id}-title`}>
+      <div className="flex items-center gap-3 px-5 py-4">
+        <h2 id={`${id}-title`} className="num min-w-0 flex-1 truncate text-[16px] font-semibold">
+          {title} <span className="ml-1 font-medium text-ink-2">{value}</span>{note && <span className="ml-2 text-[13px] font-medium">{note}</span>}
+        </h2>
+        {action}
+        <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${title}`}
+          className="grid h-8 w-8 place-items-center rounded-full bg-tray text-ink-2 hover:text-ink"><Chevron up={open} /></button>
+      </div>
+      {open && children}
+    </section>
   );
 }
 
-function Action({ href, icon, label, note }: { href: string; icon: React.ReactNode; label: string; note: string }) {
+function Table({ head, hideOnPhone = [], children }: { head: string[]; hideOnPhone?: number[]; children: React.ReactNode }) {
   return (
-    <Link href={href} className="flex items-center gap-3 px-5 py-3 hover:bg-tray/60">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-wash text-brand">{icon}</span>
-      <span className="min-w-0"><span className="block text-[14px] font-semibold">{label}</span><span className="block truncate text-[12px] text-ink-3">{note}</span></span>
-    </Link>
+    <div className="overflow-x-auto pb-3">
+      <table className="w-full text-[13px]">
+        <thead>
+          <tr className="text-[12px] text-ink-3">
+            {head.map((h, i) => (
+              <th key={h} className={`px-5 py-2 font-medium ${i === 0 ? "text-left" : "text-right"} ${hideOnPhone.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="num">{children}</tbody>
+      </table>
+    </div>
   );
+}
+
+function Cell({ children, right, muted, phoneHidden }: { children: React.ReactNode; right?: boolean; muted?: boolean; phoneHidden?: boolean }) {
+  return <td className={`px-5 py-2.5 ${right ? "text-right" : ""} ${muted ? "text-ink-3" : ""} ${phoneHidden ? "hidden sm:table-cell" : ""}`}>{children}</td>;
+}
+
+function Chevron({ up }: { up: boolean }) {
+  return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ transform: up ? "rotate(180deg)" : undefined }}><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 const glyph = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 function PieIcon() { return <svg {...glyph}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>; }
-function CashIcon() { return <svg {...glyph}><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>; }
-function SearchIcon() { return <svg {...glyph}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>; }
-function PlusIcon() { return <svg {...glyph}><path d="M12 5v14M5 12h14" /></svg>; }
-function UserIcon() { return <svg {...glyph}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>; }
-function ArrowIcon({ down }: { down?: boolean }) { return <svg {...glyph} style={{ transform: down ? "rotate(180deg)" : undefined }}><path d="M12 19V5M6 11l6-6 6 6" /></svg>; }
 
 const RANGES = [
   { value: 7, label: "1W", long: "Past week" },

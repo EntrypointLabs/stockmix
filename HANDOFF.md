@@ -57,17 +57,25 @@ These need an account or a key this repository can't hold.
   layout: a large balance that follows the cursor on a bare line chart coloured by direction, range tabs
   underlined in that colour, a Buying power row that opens, flat History rows, and a sticky holdings card on the
   right (below the chart on phones). Screenshots: `screenshots/portfolio-*.png`.
-- **Two modes: Invest (light) and Creator (dark).** Looks follow Robinhood, Cash App and Coinbase; page structure
-  follows Binance (figures strip, basket, chart with tabs, trade panel). `src/components/mode.tsx` holds the mode
-  store and the switch; changing mode plays a circle that grows from the click (View Transitions, overlay fallback).
-  `/creator` and `/create` force Creator, `/portfolio` forces Invest, `/` and `/account` stay light. Colours are CSS
-  variables in `globals.css`, swapped by `[data-mode="creator"]`. Brand red marks the active state, the main action
-  and the Creator badge; keep it to accents. Rules, fees and holdings are shown as gauges and bars, not paragraphs.
-- **App shell after Coinbase's web app** (`src/components/nav.tsx`): a left sidebar on desktop (Home, Explore; in
-  Creator mode Studio, New index, Explore) with the mode switch at its foot, a top bar with the page title and the
-  avatar, and a bottom tab bar on phones (hidden on index pages, which have their own Buy/Sell bar). Home
-  (`/portfolio`) follows Coinbase's home: balance and chart, Indexes and Cash rows, an assets table with allocation,
-  transactions, and a right rail with buying power and quick actions.
+- **Coinbase Advanced, one to one (7 December 2026).** The whole app (not `/` or `/account`) is dark:
+  `[data-theme="dark"]` in `globals.css` holds Coinbase's neutrals (#0a0b0d surfaces, #1e2025 pills, #8a919e grey
+  text) with Mandate red only on primary buttons and active states. `src/components/mode.tsx` sets the theme before
+  first paint and keeps a section, Invest or Creator (`data-mode`), which only changes the navigation.
+- **App shell** (`src/components/nav.tsx`): an 80px icon rail (icon over label: Portfolio, Markets, Orders; in
+  Creator, Studio, New index, Markets) with the Creator switch at its foot, like Coinbase's Advanced toggle; a top bar
+  with the page title, Transfer and the avatar (photo, or the username's initial); a bottom tab bar on phones.
+  `/portfolio`, `/transfer` and `/orders` are full-bleed (`site-main.tsx`).
+- **Portfolio** (`/portfolio`) follows Coinbase Advanced's Portfolio: a second panel (Total balance, the indexes
+  held, Fund your wallet, Buying power, on-chain vaults), then the balance with a small chart, Overview and
+  Transactions tabs, and collapsible Cash, Indexes and What moved it sections. `/orders` lists every order.
+- **Transfer** (`/transfer`, `src/components/fund-wallet.tsx`) funds the Privy wallet. It uses the standard Receive
+  layout: network picker (Base Sepolia live, Solana shown as Soon), USDC balance, QR code, address with Copy, a
+  wrong-network warning, Privy's Add funds sheet (`useAddFunds`, sandbox on testnet) and a test USDC faucet (the
+  server tops up gas once the wallet is linked). Funding must be enabled for the app in the Privy dashboard for the
+  Add funds sheet to open. Official marks: `public/brand/usdc.svg` and `solana-mark.svg` (both from Privy's bundle).
+- **Not done yet:** buying power still comes from the server ledger ($10,000 at sign-up), not wallet USDC. That needs
+  vault deposits per index. Also pending: the first-sign-in setup (display name, photo, fund), with the `profile` desk
+  action and `profiles` table already in place.
 - **Profile** (`/profile`): avatar header, Account rows that edit in place (username rename via the `rename` desk
   action, which also updates the creator name on the account's indexes), linked wallets and sign out. Privy accounts
   start as `@member_…` and are prompted to pick a username.
