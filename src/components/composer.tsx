@@ -10,7 +10,7 @@ import { exactPct, pct, slug, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
 import { LAUNCH_PRICE, useStore } from "@/lib/store";
 import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
-import { SignInLink } from "./account-form";
+import { SignInLink } from "./auth-shell";
 import { PriceChart } from "./chart";
 import { PromptBox } from "./prompt-box";
 import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
@@ -291,7 +291,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
               </dl>
               <p className="mt-4 text-[13px] leading-relaxed text-ink-3">
                 Publishing locks the holdings, weight cap, cash floor and trim permission. You can change the fee later in
-                Creator Studio: cuts apply at once, rises after 7 days’ notice. Buyers see the fee before confirming. Demo fees are credited to your buying power.
+                Creator Studio: cuts apply at once, rises after 7 days’ notice. Buyers see the fee before confirming.
               </p>
               {!publicBasket && (
                 <p className="mt-2 text-[13px] leading-relaxed text-ink-3">
@@ -305,7 +305,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
                 </button>
               ) : (
                 <>
-                  <SignInLink register next={manual ? "/create" : `/create?q=${encodeURIComponent(query ?? "")}`}
+                  <SignInLink next={manual ? "/create" : `/create?q=${encodeURIComponent(query ?? "")}`}
                     className={`${BUY_BUTTON} mt-5 grid place-items-center`}>Sign in to publish</SignInLink>
                   <p className="mt-2 text-center text-[13px] text-ink-3">Your index is saved in this tab and will be here when you come back.</p>
                 </>

@@ -5,15 +5,19 @@ import { LinkedWallets } from "./linked-wallets";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Mark } from "./nav";
 
+export function SignInLink({ next, children = "Sign in to continue", className = "" }: {
+  next: string; children?: ReactNode; className?: string;
+}) {
+  return <Link href={`/account?next=${encodeURIComponent(next)}`} className={className}>{children}</Link>;
+}
+
 /** Where Close goes: back to the index that asked for sign-in, otherwise Explore. */
 export const exitFor = (next: string) => (next.startsWith("/i/") ? next.replace(/#.*$/, "") : "/explore");
 
-export function AuthShell({ next, onBack, busy = false, step, children }: {
+export function AuthShell({ next, onBack, busy = false, children }: {
   next: string;
   onBack: () => void;
   busy?: boolean;
-  /** Shows the two-step indicator when set. */
-  step?: 1 | 2;
   children: ReactNode;
 }) {
   return (
@@ -33,12 +37,6 @@ export function AuthShell({ next, onBack, busy = false, step, children }: {
           </svg>
         </Link>
       </header>
-      {step && (
-        <div className="auth-progress" role="progressbar" aria-label="Sign-up progress" aria-valuemin={1} aria-valuemax={2}
-          aria-valuenow={step} aria-valuetext={`Step ${step} of 2`}>
-          <i /><i data-reached={step === 2} />
-        </div>
-      )}
       <div className="auth-focus">{children}</div>
       </div>
     </section>

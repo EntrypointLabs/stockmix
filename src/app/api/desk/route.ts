@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof DeskError) return json({ error: error.message }, error.status);
     if (error instanceof SyntaxError) return json({ error: "Invalid request." }, 400);
-    console.error("Mandate demo request failed", error);
+    console.error("Mandate desk request failed", error);
     return json({ error: "Something went wrong. Try again." }, 500);
   }
 }

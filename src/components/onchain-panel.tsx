@@ -9,7 +9,7 @@ import {
 import { usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
-import { SignInLink } from "./account-form";
+import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { Tray } from "./ui";
 
@@ -160,7 +160,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
               )}
               {!canConnect && <p className="text-ink-3">Sign in again to publish from your Mandate wallet, or install a browser wallet.</p>}
             </>
-          ) : <p className="text-ink-3">This index isn’t on-chain yet. Trades here use demo balances.</p>
+          ) : <p className="text-ink-3">This index isn’t on-chain yet.</p>
         ) : state && (
           <>
             <dl className="num grid grid-cols-2 gap-y-2">
@@ -185,7 +185,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
                   <button type="button" className="auth-primary" disabled>Install a browser wallet</button>
                 ) : account && embedded === null ? <p className="text-ink-3">Opening your wallet…</p> : (
                   <>
-                    <SignInLink register={!account} next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Mandate wallet" : "Sign in to buy"}</SignInLink>
+                    <SignInLink next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Mandate wallet" : "Sign in to buy"}</SignInLink>
                     <p className="text-[13px] text-ink-3">Signing in gives you a wallet. Nothing to install, and gas on the testnet is on us.</p>
                   </>
                 )

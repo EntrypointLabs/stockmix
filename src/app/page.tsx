@@ -7,7 +7,7 @@ const landingFont = Inter_Tight({ subsets: ["latin"], variable: "--font-landing"
 
 export const metadata: Metadata = {
   title: "Mandate | Stock indexes on Base",
-  description: "Build a basket of stocks, set the weights, and share it as one index. Explore and trade sample indexes with demo buying power.",
+  description: "Build a basket of stocks, set the weights, and share it as one index. Explore and trade indexes built by others.",
 };
 
 export default function Page() {

@@ -22,11 +22,11 @@ export const useStore = create<State>((set, get) => ({
     const requestRevision = ++revision;
     try {
       const response = await fetch("/api/desk", { cache: "no-store" });
-      if (!response.ok) throw new Error("Couldn’t load your demo account. Refresh to try again.");
+      if (!response.ok) throw new Error("Couldn’t load your account. Refresh to try again.");
       const desk = await response.json() as Desk;
       if (requestRevision === revision) set({ ...desk, ready: true, error: "" });
     } catch (error) {
-      if (requestRevision === revision) set({ ready: true, error: error instanceof Error ? error.message : "Couldn’t load the demo." });
+      if (requestRevision === revision) set({ ready: true, error: error instanceof Error ? error.message : "Couldn’t load Mandate. Refresh to try again." });
     }
   },
   async transact<T extends object = { order?: Order; index?: Index }>(action: Action) {

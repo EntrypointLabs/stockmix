@@ -125,9 +125,6 @@ h2 {
 }
 .auth-icon:hover { background: var(--color-tray); color: var(--color-ink); }
 
-.auth-progress { display: flex; gap: 6px; padding-inline: clamp(20px, 2.4vw, 32px); }
-.auth-progress i { flex: 1; height: 3px; border-radius: 3px; background: var(--color-brand); transition: background-color 250ms ease; }
-.auth-progress i[data-reached="false"] { background: var(--auth-line); }
 
 .auth-focus {
   width: min(100% - 40px, 424px);

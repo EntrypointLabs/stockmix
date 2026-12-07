@@ -41,9 +41,9 @@ function PrivyFlow(props: SignupProps) {
   return <SignupFlow {...props} auth={{
     ready, finishing: ready && authenticated && !account,
     error,
-    send: (email, mode) => sendCode({ email, disableSignup: mode === "login" }),
+    send: (email) => sendCode({ email }),
     verify: (code) => loginWithCode({ code }),
-    oauth: async (provider, mode) => { setError(""); await initOAuth({ provider, disableSignup: mode === "login" }); },
+    oauth: async (provider) => { setError(""); await initOAuth({ provider }); },
     logout,
     retry: () => { request.current = false; setError(""); setAttempt((n) => n + 1); },
   }} />;

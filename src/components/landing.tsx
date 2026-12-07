@@ -12,7 +12,7 @@ const MENU = [
   { label: "See an example index", href: "/i/robots-at-work", art: "index-allocation" },
   { label: "View your portfolio", href: "/portfolio", art: "index-basket" },
   { label: "Open Creator Studio", href: "/creator", art: "index-allocation" },
-  { label: "Create an account", href: "/account?mode=register", art: "index-basket" },
+  { label: "Create an account", href: "/account", art: "index-basket" },
 ];
 
 type Scene = { tone: Tone; art: string; title: string; copy: string; action: string; href: string; card?: boolean };
@@ -57,7 +57,7 @@ const LATER_SCENES: Scene[] = [
     tone: "dark",
     art: "index-rebalance",
     title: "The contract keeps the rules, not the creator.",
-    copy: "Each index can live in a vault on Base. The basket and its rules can’t be changed after publishing, the only trade allowed is trimming a stock that has grown past its cap, and any holder can redeem for the underlying stocks at any time. It runs on the Base Sepolia testnet today.",
+    copy: "Each index can live in a vault on Base. The basket and its rules can’t be changed after publishing, the only trade allowed is trimming a stock that has grown past its cap, and any holder can redeem for the underlying stocks at any time.",
     action: "See the vault on an index",
     href: "/i/robots-at-work",
   },
@@ -90,15 +90,10 @@ const FOOTER_LINKS = [
   { label: "Sample index", href: "/i/robots-at-work" },
   { label: "Portfolio", href: "/portfolio" },
   { label: "Creator Studio", href: "/creator" },
-  { label: "Create account", href: "/account?mode=register" },
+  { label: "Create account", href: "/account" },
   { label: "Sign in", href: "/account" },
   { label: "Terms", href: "/terms" },
   { label: "Privacy", href: "/privacy" },
-];
-
-const DISCLOSURES = [
-  "Mandate runs on the Base Sepolia testnet. Vault tokens are test tokens with no value, and orders placed without a wallet use simulated balances.",
-  "Sample index performance is illustrative. Demo results do not represent returns from live trading.",
 ];
 
 const art = (name: string) => `/landing/${name}.webp`;
@@ -293,7 +288,7 @@ export function Landing({ fontClass }: { fontClass: string }) {
           Mandate
         </Link>
         <div className="l-actions">
-          <Link href="/account?mode=register" className="l-pill l-pill--signup">Sign up <Arrow /></Link>
+          <Link href="/account" className="l-pill l-pill--signup">Sign up <Arrow /></Link>
           <Link href="/account" className="l-pill l-pill--login">Log in</Link>
           <button
             type="button"
@@ -379,7 +374,7 @@ export function Landing({ fontClass }: { fontClass: string }) {
                 </li>
               ))}
               <li>
-                <Link href="/account?mode=register" className="l-footer-card l-footer-card--cta">
+                <Link href="/account" className="l-footer-card l-footer-card--cta">
                   <h3>Get started</h3>
                   <Arrow diagonal />
                 </Link>
@@ -392,9 +387,6 @@ export function Landing({ fontClass }: { fontClass: string }) {
             <ul>
               {FOOTER_LINKS.map((link) => <li key={link.label}><Link href={link.href}>{link.label}</Link></li>)}
             </ul>
-          </div>
-          <div className="l-footer-disclosures">
-            {DISCLOSURES.map((text) => <small key={text}>{text}</small>)}
           </div>
         </div>
       </footer>
