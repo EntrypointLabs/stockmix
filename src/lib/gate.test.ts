@@ -72,7 +72,7 @@ describe("gated baskets", () => {
 
   it("redacts the sample indexes too, so the API never ships a sample basket to a visitor", () => {
     const samples = readDesk(null, stocks).indexes.filter((index) => index.sample);
-    expect(samples.length).toBe(3);
+    expect(samples.length).toBe(6);
     for (const index of samples) {
       expect(index.positions).toEqual([]);
       expect(index.prompt).toBe("");

@@ -1,6 +1,6 @@
 # Mandate: handoff
 
-Last updated 3 December 2026.
+Last updated 7 December 2026.
 
 Mandate lets someone build a stock index (by describing it in plain words or picking stocks), publish it
 with locked rules, and let other people buy it in one order. It is an entry for Base's Stocks Maxxing
@@ -16,13 +16,15 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Sign-in | Privy, live. Email code and Google confirmed working; Apple parked, untested. Demo password accounts hidden |
 | Stock list and prices | Live from Coinbase's public API, cached about a minute, snapshot fallback |
 | Chart history | Simulated |
-| Vault contracts | Deployed to Base Sepolia (3 December 2026). Addresses in `contracts/deployments/84532.json`; factory `0xf929ed69e2e24daaf6f91f2583d3233613a8d09c`, sample vault (Robots at Work) `0x25168f51a12a57d2479B72ca7e40aF0Da9B29Dca` |
+| Vault contracts | Redeployed to Base Sepolia on 7 December 2026 from a fresh key, with publish permits. Addresses in `contracts/deployments/84532.json`; factory `0x2d6a011769daef55fdff66704c9affee06aed5f9`, sample vault (Robots at Work) `0x3005B5bd41e73C54442132a1411dc4F6Cdc6C37f` |
+| On-chain prices | `/api/oracle` copies live Coinbase prices onto the test oracle when one has moved 0.25%. Called daily by Vercel Cron and whenever an on-chain panel opens |
+| Builder | Works signed out; sign-in is asked for at the publish step and the draft survives it |
 | Wallet and on-chain buy/redeem/trim | On the index page ("On-chain vault" panel), reading and writing the deployed contracts |
 | Terms and Privacy | `/terms`, `/privacy`, linked from sign-up and the footer |
 | Landing | Our own code (`src/components/landing.tsx`, `src/app/landing.css`) |
 | Creator fees | Any fee from 0% to 5% per purchase, editable in Creator Studio (cuts at once, rises after 7 days' notice) |
 | Gated baskets | Full holdings only for the creator, holders and past buyers; redacted on the server |
-| Tests | 87, Vitest: engine, fees, gating, wallet linking, Blob sync, vault, deploy |
+| Tests | 89, Vitest: engine, fees, gating, wallet linking, Blob sync, oracle sync, vault, deploy |
 
 ## To do by hand
 
@@ -35,9 +37,9 @@ These need an account or a key this repository can't hold.
    loads and survives a refresh). **Apple sign-in is parked** by the owner's decision and has not been tested;
    before relying on it, check it is enabled in dashboard.privy.io and try it once.
 3. **Contracts: deployed.** To redeploy: `pnpm contracts:build && PRIVATE_KEY=0x… node contracts/scripts/deploy.mjs`
-   and commit the `contracts/deployments/84532.json` it writes. The deployer (`0x791c…5f9A`) owns the mock
-   oracle. **Still to do:** run `PRIVATE_KEY=0x… node contracts/scripts/sync-prices.mjs` on a schedule to keep
-   mock prices live; they currently hold the values set at deploy.
+   and commit the `contracts/deployments/84532.json` it writes. The deployer (`0x05c6…dB00`) owns the mock oracle
+   and signs publish permits; its key is on Vercel as `MANDATE_PUBLISHER_KEY` (sensitive) and nowhere else, so a
+   redeploy from another key needs that variable replaced. It holds about 0.05 test ETH for oracle updates.
 4. **Read `/terms` and `/privacy`.** They promise that demo data is deleted after judging. Their contact,
    `NEXT_PUBLIC_MANDATE_CONTACT`, is set on Vercel to the team address (3 December 2026).
 
@@ -193,6 +195,7 @@ volume instead (single Node host). Environment variables, all optional:
 | `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY` | Privy sign-in |
 | `MANDATE_ALLOW_DEMO_ACCOUNTS=1` | Keep password accounts alongside Privy |
 | `NEXT_PUBLIC_MANDATE_CONTACT` | Contact on Terms and Privacy |
+| `MANDATE_PUBLISHER_KEY` | Testnet key: signs publish permits and updates the price oracle |
 | `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | RPC for on-chain reads (defaults to the public one) |
 | `MANDATE_PUBLISHER_KEY` | Signs publish permits for the vault factory; must be the key whose address is `publisher` in `84532.json` |
 

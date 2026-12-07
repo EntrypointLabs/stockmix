@@ -233,7 +233,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
               <Stat k="Cash reserve" v={m.cashFloor ? exactPct(m.cashFloor) : "None"} />
               <Stat k="Stocks" v={String(holdingCount)} />
               <Stat k="Simulated 3M" v={<Delta value={series[series.length - 1] / series[0] - 1} />} />
-              <Stat k="Published" v={ageDays ? `${ageDays} days ago` : "Today"} />
+              {!index.sample && <Stat k="Published" v={ageDays ? `${ageDays} days ago` : "Today"} />}
             </dl>
           </section>
 

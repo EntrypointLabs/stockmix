@@ -28,7 +28,7 @@ export function Nav() {
   return (
     <header className="mx-auto flex w-full max-w-[1180px] flex-wrap items-center justify-between px-5 py-4 sm:px-8">
       <div className="flex items-center gap-4">
-        <Link href="/" className="flex items-center gap-2 text-[20px] font-bold tracking-[-0.03em]">
+        <Link href={account ? "/explore" : "/"} className="flex items-center gap-2 text-[20px] font-bold tracking-[-0.03em]">
           <Mark />
           Mandate
         </Link>

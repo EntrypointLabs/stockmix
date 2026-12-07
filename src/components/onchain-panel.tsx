@@ -49,6 +49,18 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
     return () => { live = false; };
   }, [load, wallet?.address]);
 
+  // Ask the server to bring the testnet oracle up to live prices; re-read the vault if any price moved.
+  useEffect(() => {
+    if (!onchainReady) return;
+    let live = true;
+    fetch("/api/oracle").then((response) => response.json()).then(async (result: { status?: string }) => {
+      if (!live || result.status !== "updated") return;
+      const next = await load();
+      if (live) { setVault(next.found); setState((current) => next.state && current ? { ...next.state, shares: current.shares, usdc: current.usdc, allowance: current.allowance } : next.state); }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [load]);
+
   if (!onchainReady || vault === undefined) return null;
 
   async function run(label: string, action: (client: WalletClient) => Promise<void>) {

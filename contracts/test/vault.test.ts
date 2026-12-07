@@ -321,8 +321,10 @@ describe("locked rules", () => {
       const { keccak256, toHex } = await import("viem");
       const key = keccak256(toHex("publisher")); // publisherAccount's key, as derived in evm.ts
       const now = chain.time * 1000;
-      const permit = (await signPublishPermit("gated", creator, now, key))!;
+      const permit = (await signPublishPermit("gated", creator, now, key, publisherAccount.address))!;
       expect(await signPublishPermit("gated", creator, now, "")).toBeNull();
+      // A key that isn't the deployed factory's publisher signs nothing.
+      expect(await signPublishPermit("gated", creator, now, key)).toBeNull();
       // The helper signs for the deployed factory on Base Sepolia; check the signer, then the same key on this chain.
       const { factory: deployed } = (await import("../deployments/84532.json")).default as { factory: Address };
       expect(await recoverTypedDataAddress({
