@@ -10,6 +10,7 @@ import {
 } from "./engine";
 import type { FeeChange } from "./fees";
 import { exactPct, pct, slug } from "./format";
+import type { RemixSource } from "./remix";
 import type { Stock, Theme } from "./universe";
 
 export type LogEntry = {
@@ -63,6 +64,8 @@ export type Index = {
   publicBasket?: boolean;
   /** A fee increase announced in advance; see `planFeeChange`. */
   feeChange?: FeeChange | null;
+  /** Set when this index was started from another one. */
+  remixOf?: RemixSource;
   /** Present only on a redacted copy: the basket is hidden from this reader. */
   locked?: LockedView;
 };
@@ -183,7 +186,10 @@ export type Order = {
   amount: number; fee: number; units: number; price: number; at: number;
 };
 export type CreatorIndex = {
-  indexId: string; earnings: number; buyVolume: number; purchases: number;
+  indexId: string;
+  /** Creator fees from buys plus payments to unlock the basket for remixing. */
+  earnings: number;
+  buyVolume: number; purchases: number;
   holders: { handle: string; units: number }[];
   recentPurchases: { id: string; handle: string; amount: number; fee: number; at: number }[];
   /** Other accounts' buys per UTC day (days since the epoch) over the last 30 days. */
