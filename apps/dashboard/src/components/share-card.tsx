@@ -23,8 +23,8 @@ const STYLES: { id: Style; label: string; swatch: string }[] = [
 
 const THEME: Record<Style, { card: string; stub: string; text: string; muted: string; chip: string; dots: string; line: string; logoBg: string }> = {
   paper: {
-    card: "linear-gradient(160deg, #ffffff 0%, #f4f5f7 100%)",
-    stub: "#eef0f3",
+    card: "#ffffff",
+    stub: "#ffffff",
     text: "#0a0b0d", muted: "#5b616e", chip: "rgb(10 11 13 / 0.07)", dots: "rgb(10 11 13 / 0.07)", line: "rgb(10 11 13 / 0.16)", logoBg: "#0a0b0d",
   },
   signal: {
@@ -36,6 +36,8 @@ const THEME: Record<Style, { card: string; stub: string; text: string; muted: st
 
 /** Cut a semicircle out of both corners on one edge, so the body and stub of the card meet like a torn receipt. */
 const BITE = 11;
+/** Lifts the card off the preview in both palettes; outside the exported node, so saved images have no shadow. */
+const SHADOW = "drop-shadow(0 1px 1px rgb(0 0 0 / 0.08)) drop-shadow(0 10px 24px rgb(0 0 0 / 0.14))";
 function notches(edge: "top" | "bottom"): CSSProperties {
   const y = edge === "top" ? "0" : "100%";
   const cut = (x: string) => `radial-gradient(circle ${BITE}px at ${x} ${y}, #0000 98%, #000)`;
@@ -158,7 +160,8 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
       <div className="grid max-h-[calc(100svh-69px)] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden sm:max-h-[calc(92svh-69px)] md:grid-cols-[minmax(0,1fr)_350px]">
         {/* Preview */}
         <div className="grid min-w-0 place-items-center bg-tray px-4 py-6 sm:px-8 sm:py-12">
-          <div ref={card} className="w-full min-w-0 max-w-[416px]" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
+          <div className="w-full min-w-0 max-w-[416px]" style={{ filter: SHADOW }}>
+          <div ref={card} className="w-full" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
           <div className="relative overflow-hidden rounded-t-2xl" style={{ background: t.card, ...notches("bottom") }}>
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3/5"
               style={{ backgroundImage: `radial-gradient(${t.dots} 1px, transparent 1.2px)`, backgroundSize: "14px 14px", maskImage: "linear-gradient(to left, black, transparent)", WebkitMaskImage: "linear-gradient(to left, black, transparent)" }} />
@@ -220,6 +223,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
                   <span className="block truncate text-[13px] font-semibold">{shortLink}</span>
                 </span>
               </div>
+          </div>
           </div>
           </div>
         </div>

@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useMarket } from "@/lib/market";
+import { squarePhoto } from "@/lib/photo";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -25,6 +26,26 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoNote, setPhotoNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  /** Saves a new photo (cropped square, 160px) or removes it with null. */
+  async function savePhoto(avatar: string | null | Promise<string>) {
+    setPhotoBusy(true); setPhotoNote(null);
+    try {
+      await transact({ action: "profile", avatar: await avatar });
+      setPhotoNote({ ok: true, text: avatar === null ? "Photo removed." : "Photo updated." });
+    } catch {
+      setPhotoNote({ ok: false, text: "Couldn’t use that photo. Try a JPG or PNG." });
+    } finally { setPhotoBusy(false); }
+  }
+  const pickPhoto = (event: ChangeEvent<HTMLInputElement>) => {
+    const chosen = event.target.files?.[0];
+    event.target.value = "";
+    if (chosen) void savePhoto(squarePhoto(chosen));
+  };
+  const choosePhoto = () => photoInput.current?.click();
 
   if (!ready) return <ProfileSkeleton />;
   if (!account) return <EmptyState icon={EmptyIcons.lock} title="Sign in to see your profile" body="Pick a username, manage your wallet and sign out from here."
@@ -77,10 +98,16 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
 
       <section className="rounded-2xl border border-line bg-panel">
         <div className="flex items-center gap-4 p-6">
-          <span aria-hidden className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-[26px] font-bold uppercase text-white" style={{ background: account.avatar ? undefined : avatarColor(account.handle) }}>
+          <button type="button" onClick={choosePhoto} disabled={photoBusy} aria-label={account.avatar ? "Change profile photo" : "Add profile photo"}
+            className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full text-[26px] font-bold uppercase text-white disabled:opacity-60"
+            style={{ background: account.avatar ? undefined : avatarColor(account.handle) }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the user's own small data URL */}
-            {account.avatar ? <img src={account.avatar} alt="" className="h-full w-full object-cover" /> : account.handle.replace(/^member_/, "").slice(0, 1)}
-          </span>
+            {account.avatar ? <img src={account.avatar} alt="" className="h-full w-full rounded-full object-cover" /> : account.handle.replace(/^member_/, "").slice(0, 1)}
+            <span aria-hidden className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-panel bg-ink text-panel">
+              <CameraIcon />
+            </span>
+          </button>
+          <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={pickPhoto} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[20px] font-bold tracking-[-0.02em] sm:text-[24px]">@{account.handle}</h1>
             <p className="truncate text-[14px] text-ink-3">{account.email || "Signed in with Google, Apple or email code"}</p>
@@ -112,6 +139,16 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
             </form>
           )}
           {saved && !editing && <p role="status" className="mt-1 text-[13px] font-medium text-up">Username saved.</p>}
+        </Row>
+        <Row label="Profile photo" value={account.avatar ? undefined : "Shown on your profile and share cards."} action={
+          <button type="button" onClick={choosePhoto} disabled={photoBusy}
+            className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">
+            {photoBusy ? "Saving…" : account.avatar ? "Change" : "Add photo"}
+          </button>
+        }>
+          {account.avatar && <button type="button" onClick={() => void savePhoto(null)} disabled={photoBusy}
+            className="text-[14px] font-medium text-ink-3 underline underline-offset-2 hover:text-ink disabled:no-underline">Remove photo</button>}
+          {photoNote && <p role={photoNote.ok ? "status" : "alert"} className={`mt-1 text-[13px] font-medium ${photoNote.ok ? "text-up" : "text-down"}`}>{photoNote.text}</p>}
         </Row>
         <Row label="Email" value={account.email || "Managed by your sign-in"} />
         <Row label="Stockmix wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"} />
@@ -160,5 +197,13 @@ function Stat({ label, value }: { label: string; value: number }) {
       <dt className="text-[12px] text-ink-3">{label}</dt>
       <dd className="num text-[20px] font-semibold">{value}</dd>
     </div>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
+    </svg>
   );
 }
