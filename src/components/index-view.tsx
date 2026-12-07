@@ -1,11 +1,12 @@
 "use client";
 
 import { useMode } from "./mode";
+import { indexSubject, ShareButton, ShareDialog } from "./share-card";
 import { DashboardSkeleton } from "./skeletons";
 import { OnchainPanel } from "./onchain-panel";
 import { LockIcon, RemixCard, remixHref } from "./remix-card";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { applyProposal, checkMandate, valueOf } from "@/lib/engine";
 import { REMIX_UNLOCK_CENTS } from "@/lib/remix";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent } from "@/lib/fees";
@@ -43,9 +44,10 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const market = useMarket(stocks);
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
-  const [shareLink, setShareLink] = useState("");
-  const [shareStatus, setShareStatus] = useState("");
-  const [now] = useState(() => Date.now());
+  const [sharing, setSharing] = useState(false);
+  const holding = useStore((s) => s.held[id]);
+  // Read the clock on the client only (prerendering cannot use the current time); steady within the minute.
+  const now = useSyncExternalStore(noopSubscribe, currentMinute, () => 0);
   const [tab, setTab] = useState<DetailTab>("overview");
 
   const creatorMode = useMode() === "creator";
@@ -81,23 +83,6 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const after = proposal ? applyProposal(index.positions, index.cash, prices, proposal) : null;
   const projected = after ? valueOf(after.positions, after.cash, prices) : null;
 
-  const share = async () => {
-    try {
-      const url = new URL(location.href);
-      url.hash = "";
-      if (!index.snapshotPrices) url.search = "";
-      setShareLink(url.href);
-      try {
-        await navigator.clipboard.writeText(url.href);
-        setShareStatus("Link copied");
-      } catch {
-        setShareStatus("Copy the link below");
-      }
-    } catch {
-      setShareLink("");
-      setShareStatus("Couldn’t create a share link.");
-    }
-  };
   const shownRange = series.slice(-Math.min(range + 1, series.length));
   const shown = shownRange[hover ?? shownRange.length - 1];
   const delta = shown / shownRange[0] - 1;
@@ -161,27 +146,14 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
             {live && index.holders > 0 && <Figure k="Assets" v={compactUsd(assets)} />}
             <Figure k="Fee" v={m.feeBps ? feePercent(m.feeBps) : "None"} info={`Creator fee ${fee}. It is shown in your order review and credited to the creator.`} />
           </dl>
-          <button type="button" onClick={() => void share()}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] font-semibold transition-colors hover:bg-tray">
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Share
-          </button>
+          <ShareButton onClick={() => setSharing(true)} />
         </div>
-        {shareStatus && (
-          <div className="border-t border-line px-5 py-3 text-sm">
-            <p role="status" className="font-medium">{shareStatus}</p>
-            {shareLink && (
-              <>
-                <p className="mt-1 text-ink-2">{index.snapshotPrices ? "Anyone with this link can view the saved snapshot."
-                  : index.publicBasket ? "Anyone with this link can view this index, including its full basket, and sign in to trade."
-                  : "Anyone with this link can see the rules, fee and performance. The full basket unlocks after they buy."}</p>
-                <input aria-label="Share link" readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()}
-                  className="mt-2 w-full rounded-lg border border-line bg-paper px-2 py-1 outline-none focus:border-brand" />
-              </>
-            )}
-          </div>
-        )}
       </section>
+      {sharing && (
+        <ShareDialog onClose={() => setSharing(false)}
+          subject={indexSubject(index, weights, account?.handle ?? index.creator, nav, holding ?? null,
+            { change: d30, from: series[Math.max(0, series.length - 31)] ?? nav })} />
+      )}
       {index.snapshotPrices && <p className="mt-3 text-sm font-medium text-ink-2">Shared snapshot · allocations and quotes captured at sharing</p>}
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[250px_minmax(0,1fr)_340px]">
@@ -913,3 +885,6 @@ function MarketCard({ index, working, simulate }: {
     </div>
   );
 }
+
+const noopSubscribe = () => () => {};
+const currentMinute = () => Math.floor(Date.now() / 60_000) * 60_000;
