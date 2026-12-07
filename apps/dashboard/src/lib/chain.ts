@@ -5,8 +5,8 @@ import {
   type Address, type EIP1193Provider, type WalletClient,
 } from "viem";
 import { baseSepolia } from "viem/chains";
-import { mandateFactoryAbi, mandateVaultAbi, mockUSDCAbi } from "../../contracts/abi";
-import deployment from "../../contracts/deployments/84532.json";
+import { mandateFactoryAbi, mandateVaultAbi, mockUSDCAbi } from "@mandate/contracts/abi";
+import deployment from "@mandate/contracts/deployments/84532.json";
 import type { Index } from "./index-model";
 
 /*

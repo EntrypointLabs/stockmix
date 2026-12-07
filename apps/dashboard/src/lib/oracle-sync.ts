@@ -1,8 +1,8 @@
 import { createPublicClient, createWalletClient, http, parseUnits, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
-import { mockOracleAbi } from "../../contracts/abi";
-import deployment from "../../contracts/deployments/84532.json";
+import { mockOracleAbi } from "@mandate/contracts/abi";
+import deployment from "@mandate/contracts/deployments/84532.json";
 import { getStocks } from "./stocks";
 
 /*

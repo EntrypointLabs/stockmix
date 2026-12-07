@@ -1,7 +1,7 @@
 import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
-import deployment from "../../contracts/deployments/84532.json";
+import deployment from "@mandate/contracts/deployments/84532.json";
 
 /*
  * Permits for MandateFactory.create. The factory only deploys a vault for an index ID when Mandate's publisher

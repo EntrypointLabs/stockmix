@@ -1,8 +1,8 @@
 import { createPublicClient, getAddress, http, keccak256, toHex, verifyMessage, type Address, type Hex } from "viem";
 import { baseSepolia } from "viem/chains";
 import { createSiweMessage, generateSiweNonce } from "viem/siwe";
-import { mandateFactoryAbi, mandateVaultAbi } from "../../contracts/abi";
-import deployment from "../../contracts/deployments/84532.json";
+import { mandateFactoryAbi, mandateVaultAbi } from "@mandate/contracts/abi";
+import deployment from "@mandate/contracts/deployments/84532.json";
 
 /*
  * Server-side reads that let an on-chain buyer unlock a gated basket. Nothing here trusts the browser: the
