@@ -27,15 +27,16 @@ export function publishTypedData(input: { factory: Address; chainId: number; ind
 }
 
 /** The publisher's account, from MANDATE_PUBLISHER_KEY. Null when it isn't set or doesn't match the deployment. */
-function publisherAccount(key = process.env.MANDATE_PUBLISHER_KEY) {
+function publisherAccount(key = process.env.MANDATE_PUBLISHER_KEY, expected = config.publisher) {
   if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) return null;
   const account = privateKeyToAccount(key as Hex);
-  if (config.publisher && account.address.toLowerCase() !== config.publisher.toLowerCase()) return null;
+  if (expected && account.address.toLowerCase() !== expected.toLowerCase()) return null;
   return account;
 }
 
-export async function signPublishPermit(indexId: string, creator: Address, now = Date.now(), key?: string) {
-  const account = publisherAccount(key);
+/** `expected` is the publisher the factory trusts; a key for any other address signs nothing. */
+export async function signPublishPermit(indexId: string, creator: Address, now = Date.now(), key?: string, expected?: Address | null) {
+  const account = publisherAccount(key, expected === undefined ? config.publisher : expected);
   if (!account || !config.factory) return null;
   const deadline = BigInt(Math.floor(now / 1000) + PERMIT_SECONDS);
   const signature = await account.signTypedData(publishTypedData({

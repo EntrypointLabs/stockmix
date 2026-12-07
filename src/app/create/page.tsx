@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: PageProps<"/create">) {
       </nav>
 
       <div className="lg:min-h-[600px]">
-        <CreateAccess next={query ? `/create?q=${encodeURIComponent(query)}` : describe ? "/create?mode=prompt" : "/create"}>
+        <CreateAccess>
         {!stocks ? <DescribeEntry /> : describe ? (
           <Composer key={query} stocks={stocks} query={query} />
         ) : <ManualBuilder stocks={stocks} />}

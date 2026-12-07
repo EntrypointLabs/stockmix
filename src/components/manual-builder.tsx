@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readDraft, writeDraft } from "@/lib/draft";
 import { exactPct, usd } from "@/lib/format";
 import type { Stock } from "@/lib/universe";
 import { Composer } from "./composer";
@@ -11,6 +12,7 @@ const MAX_HOLDINGS = 20;
 const inputStyle = "h-10 rounded-xl border border-line bg-white px-3 text-sm";
 
 type Allocation = { stock: Stock; weight: string };
+type Draft = { rows: { symbol: string; weight: string }[]; cash: string; cap: string; strategy: string; review: boolean };
 
 function basisPoints(value: string) {
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(value.trim())) return null;
@@ -24,11 +26,19 @@ function hasQuote(stock: Stock) {
 
 export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
   const [search, setSearch] = useState("");
-  const [allocations, setAllocations] = useState<Allocation[]>([]);
-  const [cash, setCash] = useState("0");
-  const [cap, setCap] = useState("100");
-  const [strategy, setStrategy] = useState("");
-  const [review, setReview] = useState(false);
+  const [draft] = useState(() => readDraft<Draft>("manual"));
+  const [allocations, setAllocations] = useState<Allocation[]>(() => (draft.rows ?? []).flatMap(({ symbol, weight }) => {
+    const stock = stocks.find((item) => item.symbol === symbol);
+    return stock ? [{ stock, weight: String(weight) }] : [];
+  }));
+  const [cash, setCash] = useState(draft.cash ?? "0");
+  const [cap, setCap] = useState(draft.cap ?? "100");
+  const [strategy, setStrategy] = useState(draft.strategy ?? "");
+  const [review, setReview] = useState(draft.review ?? false);
+
+  useEffect(() => {
+    writeDraft("manual", { rows: allocations.map(({ stock, weight }) => ({ symbol: stock.symbol, weight })), cash, cap, strategy, review } satisfies Draft);
+  }, [allocations, cash, cap, strategy, review]);
 
   const query = search.trim().toLowerCase();
   const matching = stocks.filter((stock) => query

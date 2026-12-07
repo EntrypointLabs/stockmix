@@ -11,6 +11,9 @@ const SEEDS = [
   { name: "Robots at Work", hue: 152, prompt: "Robotics, no crypto, max 25% per company, keep 5% in cash" },
   { name: "Compute Stack", hue: 262, prompt: "AI and chips, max 20% per company" },
   { name: "Quiet Giants", hue: 212, prompt: "Big tech, no social media, max 20% per company, 10% cash" },
+  { name: "Chip Makers", hue: 28, prompt: "Chips, max 35% per company, 5% cash" },
+  { name: "Launch and Automation", hue: 330, prompt: "Space and robotics, max 20% per company, keep 10% in cash" },
+  { name: "Broad Tech", hue: 190, prompt: "Big tech and robotics, max 15% per company" },
 ];
 
 export function seedIndexes(): Index[] {

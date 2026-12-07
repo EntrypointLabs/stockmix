@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { clearDrafts, readDraft, writeDraft } from "@/lib/draft";
 import { buildBasket, parsePrefs, type Basket, type Mandate } from "@/lib/engine";
 import { change, indexSeries } from "@/lib/history";
 import { feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
@@ -9,12 +10,15 @@ import { exactPct, pct, slug, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
 import { LAUNCH_PRICE, useStore } from "@/lib/store";
 import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
+import { SignInLink } from "./account-form";
 import { PriceChart } from "./chart";
 import { PromptBox } from "./prompt-box";
 import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
 
 const AUTO_LIMITS = [0.05, 0.1, 0.2];
 const HUE = 152;
+
+type RulesDraft = { name: string; autoTrim: boolean; maxAutoTrade: number; feeText: string; publicBasket: boolean; description: string; reviewing: boolean };
 
 type ComposerProps = { stocks: Stock[] } & (
   | { query: string; manual?: never }
@@ -38,17 +42,23 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   const priceIssues = problems.filter((f) => f.kind === "no-price");
   const applied = (basket?.flags ?? []).filter((f) => f.kind === "excluded");
 
-  const [name, setName] = useState("");
-  const [autoTrim, setAutoTrim] = useState(false);
-  const [maxAutoTrade, setMaxAutoTrade] = useState(0.1);
-  const [feeText, setFeeText] = useState("0.5");
-  const [publicBasket, setPublicBasket] = useState(false);
-  const [description, setDescription] = useState("");
-  const [reviewing, setReviewing] = useState(false);
+  const draftKey = manual ? "rules:manual" : `rules:${query}`;
+  const [draft] = useState(() => readDraft<RulesDraft>(draftKey));
+  const [name, setName] = useState(draft.name ?? "");
+  const [autoTrim, setAutoTrim] = useState(draft.autoTrim ?? false);
+  const [maxAutoTrade, setMaxAutoTrade] = useState(draft.maxAutoTrade ?? 0.1);
+  const [feeText, setFeeText] = useState(draft.feeText ?? "0.5");
+  const [publicBasket, setPublicBasket] = useState(draft.publicBasket ?? false);
+  const [description, setDescription] = useState(draft.description ?? "");
+  const [reviewing, setReviewing] = useState(draft.reviewing ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<"basket" | "performance">("basket");
   const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    writeDraft(draftKey, { name, autoTrim, maxAutoTrade, feeText, publicBasket, description, reviewing } satisfies RulesDraft);
+  }, [draftKey, name, autoTrim, maxAutoTrade, feeText, publicBasket, description, reviewing]);
 
   if (!basket) return null;
 
@@ -57,7 +67,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   const empty = basket.holdings.length === 0;
   const parsedFee = parseFeePercent(feeText);
   const feeBps = parsedFee ?? 0;
-  const canReview = ready && !!account && !empty && !!id && !nameError && parsedFee !== null;
+  const canReview = ready && !empty && !!id && !nameError && parsedFee !== null;
 
   const positions = basket.holdings.map((h) => ({
     symbol: h.symbol,
@@ -77,7 +87,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   };
 
   const confirm = async () => {
-    if (!canReview || saving) return;
+    if (!canReview || !account || saving) return;
     setSaving(true);
     setError("");
     try {
@@ -86,6 +96,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
         basket, mandate, publicBasket, ...(description.trim() ? { description: description.trim() } : {}),
       } });
       if (!index) throw new Error("Couldn’t confirm publication.");
+      clearDrafts();
       router.push(`/i/${index.id}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Try again.");
@@ -263,9 +274,17 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
                   original prompt unlock for anyone who buys.
                 </p>
               )}
-              <button type="button" onClick={confirm} disabled={saving} className={`${BUY_BUTTON} mt-5`}>
-                {saving ? "Publishing…" : "Publish index"}
-              </button>
+              {account ? (
+                <button type="button" onClick={confirm} disabled={saving} className={`${BUY_BUTTON} mt-5`}>
+                  {saving ? "Publishing…" : "Publish index"}
+                </button>
+              ) : (
+                <>
+                  <SignInLink register next={manual ? "/create" : `/create?q=${encodeURIComponent(query ?? "")}`}
+                    className={`${BUY_BUTTON} mt-5 grid place-items-center`}>Sign in to publish</SignInLink>
+                  <p className="mt-2 text-center text-[13px] text-ink-3">Your index is saved in this tab and will be here when you come back.</p>
+                </>
+              )}
               <button type="button" onClick={() => setReviewing(false)} className={`${QUIET_BUTTON} mt-1`}>
                 Edit
               </button>

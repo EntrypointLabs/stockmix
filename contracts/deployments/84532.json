@@ -1,27 +1,28 @@
 {
   "chainId": 84532,
-  "deployedAt": "2026-12-03T21:50:01.564Z",
-  "deployer": "0x791c073EFb0A16a0fCCFfDDe6FCf208B877D5f9A",
-  "usdc": "0x0ff268b1331279b31a75d481c6f547f404d0ff19",
-  "oracle": "0x50ee9006358cd0fa30fa4e1a0be4e87c0460f960",
-  "swap": "0xe6d339c497b6f155a373ed5e991261f7db0a087b",
-  "factory": "0xf929ed69e2e24daaf6f91f2583d3233613a8d09c",
+  "deployedAt": "2026-12-07T00:03:32.260Z",
+  "deployer": "0x05c6e3Dd7be74a804c2E3Ad5e64180e3dEF7dB00",
+  "usdc": "0x4b9399d9c51ae9454981f44a1f4dbb738b8ca075",
+  "oracle": "0xcc0d721fcaba3e149e730e4c6b74d9fac1bf2cbe",
+  "swap": "0x951933e8278ce844d23f4e7451e899c59d95b9fb",
+  "factory": "0x2d6a011769daef55fdff66704c9affee06aed5f9",
+  "publisher": "0x05c6e3Dd7be74a804c2E3Ad5e64180e3dEF7dB00",
   "stocks": {
-    "AAPL": "0x4b90d089ff8932569b86443460b869ce13930c83",
-    "AMZN": "0x647427b2aa76eec932cecc6a35633bf6d1596441",
-    "ANT": "0x596f0be3cce3e1b6715cf2a69fc27df77cf4afe2",
-    "CRCL": "0xae4fb15bd2a865bd214ed908e10bc9118a3a4efd",
-    "GOOGL": "0x33eb9fe715fc72d46362a0130de8d4998d614660",
-    "INTC": "0x878fd506a38cfada220541db920d0249c8b67c32",
-    "META": "0xf105f4251b0047c135fb1569a75dc5f40c954b39",
-    "MSFT": "0x2ed2778074001ff00fefb30eb2192a5a4321cc92",
-    "MSTR": "0x1fd9c2d09908738df3419516cbfcc9f5ee58a5e0",
-    "NVDA": "0x5a95896fc5859aa27bd894ebec667abff30985cf",
-    "SNDK": "0xfc97b1104663faf9349b130deb46488eeb1d6a42",
-    "SPCX": "0x6bdb2211236ef2f340754b475c70dd9ca2fa3ff2",
-    "TSLA": "0xe07e67593e75ed53f8d5ecb11c9cb11a5f501d96"
+    "AAPL": "0x4e367d0f65c78aee3c78dcc06754d122046688e7",
+    "AMZN": "0x54b75f9d42e056bceb3d297e5c75d24d12ad9156",
+    "ANT": "0x1a4efb66d73838634de827fb4c7d021c7c2ce641",
+    "CRCL": "0xf4c4e3d0102bd4810ef4e6e33a204f3653d1653a",
+    "GOOGL": "0x20d188d12b4aedc7e571f0b12014cace96ef64f6",
+    "INTC": "0x2e9e091ba7370a189520a85fa794ee19ebeffac5",
+    "META": "0x27f532450c624f97513ed7e80c42ae0deadc93d8",
+    "MSFT": "0x8fae04e4a79e0174240d7937a676e789e5e3a2fd",
+    "MSTR": "0x71d0cf6be72f942f9d16f7466e53391b5656f73c",
+    "NVDA": "0xc062205c855e8453c3e449dc27560556a21c2b77",
+    "SNDK": "0x1b2346b5fbf23c8c0d9eb26c9d3a5c979469159e",
+    "SPCX": "0xb34b3906353c12bf9a1b4fd8072db3d709cf4098",
+    "TSLA": "0x2a56be70f52b42c353047ea0260e1bb92bcc1e4c"
   },
   "vaults": {
-    "robots-at-work": "0x25168f51a12a57d2479B72ca7e40aF0Da9B29Dca"
+    "robots-at-work": "0x3005B5bd41e73C54442132a1411dc4F6Cdc6C37f"
   }
 }
