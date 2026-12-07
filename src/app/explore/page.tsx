@@ -9,7 +9,7 @@ export const instant = false;
 
 export const metadata: Metadata = {
   title: "Explore indexes on Base | Mandate",
-  description: "Browse published and sample stock indexes on Mandate. See prices, rules, and simulated performance.",
+  description: "Browse published and sample stock indexes on Mandate. See prices, rules, and performance.",
 };
 
 export default async function Page() {

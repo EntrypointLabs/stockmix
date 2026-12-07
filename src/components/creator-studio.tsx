@@ -8,7 +8,7 @@ import type { Index } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
-import { SignInLink } from "./account-form";
+import { SignInLink } from "./auth-shell";
 import { BUY_BUTTON, IndexMark, Toggle, Tray } from "./ui";
 
 export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
@@ -24,7 +24,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Creator studio</h1>
-          <p className="mt-2 max-w-xl text-sm text-ink-2">Track who holds your indexes, what they’ve bought, and the demo fees you’ve earned.</p>
+          <p className="mt-2 max-w-xl text-sm text-ink-2">Track who holds your indexes, what they’ve bought, and the fees you’ve earned.</p>
         </div>
         {account && <Link href="/create" className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Create index</Link>}
       </div>
@@ -41,13 +41,13 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
             <Metric label="Other buyers’ orders" value={String(purchases)} />
             <Metric label="Buy volume" value={usd(volume)} />
           </dl>
-          <p className="mt-2 text-xs text-ink-3">Creator fees are credited to your demo buying power as purchases fill.</p>
+          <p className="mt-2 text-xs text-ink-3">Creator fees are credited to your buying power as purchases fill.</p>
           <div className="mt-8 space-y-4">
             {creator.length === 0 && (
               <Tray label="Your published indexes">
                 <div className="p-5">
                   <h2 className="font-semibold">Publish your first index</h2>
-                  <p className="my-3 text-sm text-ink-2">Set an optional purchase fee, from 0% to 5%. Share your index link so other demo accounts can find and buy it.</p>
+                  <p className="my-3 text-sm text-ink-2">Set an optional purchase fee, from 0% to 5%. Share your index link so others can find and buy it.</p>
                   <Link href="/create" className={`${BUY_BUTTON} grid max-w-52 place-items-center`}>Build an index</Link>
                 </div>
               </Tray>
@@ -69,7 +69,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                   <dl className="mt-4 grid grid-cols-3 gap-2 border-y border-line py-3 sm:gap-6">
                     <Metric label="Fees earned" value={usd(item.earnings)} />
                     <Metric label="External holders" value={String(item.holders.length)} />
-                    <Metric label="Demo assets" value={usd(assets)} />
+                    <Metric label="Assets" value={usd(assets)} />
                   </dl>
                   <IndexSettings index={index} />
                   <details className="mt-4 text-sm">

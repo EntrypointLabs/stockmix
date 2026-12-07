@@ -5,19 +5,25 @@ import { LinkedWallets } from "./linked-wallets";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Mark } from "./nav";
 
+export function SignInLink({ next, children = "Sign in to continue", className = "" }: {
+  next: string; children?: ReactNode; className?: string;
+}) {
+  return <Link href={`/account?next=${encodeURIComponent(next)}`} className={className}>{children}</Link>;
+}
+
 /** Where Close goes: back to the index that asked for sign-in, otherwise Explore. */
 export const exitFor = (next: string) => (next.startsWith("/i/") ? next.replace(/#.*$/, "") : "/explore");
 
-export function AuthShell({ next, onBack, busy = false, step, children }: {
+export function AuthShell({ next, onBack, busy = false, children }: {
   next: string;
   onBack: () => void;
   busy?: boolean;
-  /** Shows the two-step indicator when set. */
-  step?: 1 | 2;
   children: ReactNode;
 }) {
   return (
     <section className="auth-surface">
+      <AuthArt />
+      <div className="auth-main">
       <header className="auth-bar">
         <button type="button" className="auth-icon" disabled={busy} aria-label="Back" onClick={onBack}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
@@ -31,14 +37,51 @@ export function AuthShell({ next, onBack, busy = false, step, children }: {
           </svg>
         </Link>
       </header>
-      {step && (
-        <div className="auth-progress" role="progressbar" aria-label="Sign-up progress" aria-valuemin={1} aria-valuemax={2}
-          aria-valuenow={step} aria-valuetext={`Step ${step} of 2`}>
-          <i /><i data-reached={step === 2} />
-        </div>
-      )}
       <div className="auth-focus">{children}</div>
+      </div>
     </section>
+  );
+}
+
+/** Full-height brand panel beside the form on wide screens; hidden on phones. */
+function AuthArt() {
+  return (
+    <aside className="auth-art" aria-hidden>
+      <Link href="/" className="auth-art-brand" tabIndex={-1}>
+        <svg width="22" height="22" viewBox="0 0 20 20">
+          <circle cx="5.2" cy="5.2" r="4.2" fill="currentColor" />
+          <circle cx="14.8" cy="5.2" r="4.2" fill="currentColor" />
+          <circle cx="5.2" cy="14.8" r="4.2" fill="currentColor" />
+          <circle cx="14.8" cy="14.8" r="4.2" fill="currentColor" opacity="0.45" />
+        </svg>
+        Mandate
+      </Link>
+      <div className="auth-art-visual">
+        <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="auth-art-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[60, 120, 180, 240].map((y) => <line key={y} x1="0" x2="480" y1={y} y2={y} stroke="#fff" strokeOpacity="0.12" />)}
+          <path d="M0 236 L40 222 L80 230 L120 198 L160 206 L200 170 L240 178 L280 140 L320 150 L360 104 L400 116 L440 70 L480 52 L480 300 L0 300 Z"
+            fill="url(#auth-art-fill)" />
+          <path d="M0 236 L40 222 L80 230 L120 198 L160 206 L200 170 L240 178 L280 140 L320 150 L360 104 L400 116 L440 70 L480 52"
+            fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx="480" cy="52" r="6" fill="#fff" />
+        </svg>
+        <div className="auth-art-chips">
+          <span>AI Infrastructure <b>+18.4%</b></span>
+          <span>Clean Energy <b>+9.2%</b></span>
+          <span>Space Economy <b>+12.7%</b></span>
+        </div>
+      </div>
+      <div className="auth-art-copy">
+        <h2>Invest in the ideas you believe in.</h2>
+        <p>Build, share and back thematic indexes, all in one place.</p>
+      </div>
+    </aside>
   );
 }
 

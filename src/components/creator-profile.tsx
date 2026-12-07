@@ -53,7 +53,6 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
       ) : (
         <p className="mt-6 text-[15px] text-ink-2">@{handle} hasn’t published an index. <Link href="/explore" className="font-medium text-ink underline underline-offset-4">Explore indexes</Link></p>
       )}
-      <p className="mt-4 text-xs text-ink-3">Holders and assets reflect demo trades.</p>
     </section>
   );
 }

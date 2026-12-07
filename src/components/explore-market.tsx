@@ -129,7 +129,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
             )}
           </ul>
         </div>
-        <p className="mt-4 text-xs text-ink-3">{hasRealHistory() ? "Charts are a backtest: each index’s current holdings over the underlying stocks’ real daily closes. Tokens of companies that aren’t publicly traded are held flat." : "Charts show simulated performance."} Holders and assets reflect demo trades.</p>
+        <p className="mt-4 text-xs text-ink-3">{hasRealHistory() ? "Charts are a backtest: each index’s current holdings over the underlying stocks’ real daily closes. Tokens of companies that aren’t publicly traded are held flat." : "Charts show simulated performance."}</p>
       </section>
 
       {creators.length > 0 && (

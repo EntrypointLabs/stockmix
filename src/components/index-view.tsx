@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { applyProposal, checkMandate, valueOf } from "@/lib/engine";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent } from "@/lib/fees";
 import { creatorFeeCents, type Order } from "@/lib/index-model";
-import { SignInLink } from "./account-form";
+import { SignInLink } from "./auth-shell";
 import { hasRealHistory, HISTORY_DAYS, historyLabel } from "@/lib/history";
 import { compactUsd, exactPct, pct, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
@@ -230,8 +230,8 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
           <section>
             <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Stats</h2>
             <dl className="mt-3 grid grid-cols-2 border-t border-line sm:grid-cols-4">
-              {!index.snapshotPrices && index.holders > 0 && <Stat k="Demo assets" v={compactUsd(assets)} />}
-              {!index.snapshotPrices && index.holders > 0 && <Stat k="Demo holders" v={index.holders.toLocaleString()} />}
+              {!index.snapshotPrices && index.holders > 0 && <Stat k="Assets" v={compactUsd(assets)} />}
+              {!index.snapshotPrices && index.holders > 0 && <Stat k="Holders" v={index.holders.toLocaleString()} />}
               <Stat k="Cash reserve" v={m.cashFloor ? exactPct(m.cashFloor) : "None"} />
               <Stat k="Stocks" v={String(holdingCount)} />
               <Stat k={`${historyLabel()} 3M`} v={<Delta value={series[series.length - 1] / series[0] - 1} />} />
@@ -519,7 +519,7 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
     <Tray>
       <div className="p-5">
         <h2 className="text-lg font-semibold">Trade {index.name}</h2>
-        <p className="mt-2 text-sm text-ink-2">{index.snapshotPrices ? "This saved snapshot shows the basket at the time it was shared." : "Sign in to buy this index or sell units you own. Demo accounts start with $10,000."}</p>
+        <p className="mt-2 text-sm text-ink-2">{index.snapshotPrices ? "This saved snapshot shows the basket at the time it was shared." : "Sign in to buy this index or sell units you own."}</p>
         {!index.snapshotPrices && <SignInLink next={`/i/${index.id}#trade`} className={`${BUY_BUTTON} mt-4 grid place-items-center`}>Sign in to trade</SignInLink>}
       </div>
     </Tray>
@@ -528,7 +528,7 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
   if (receipt) return (
     <Tray>
       <div className="p-5">
-        <p className="text-sm font-semibold text-up">Demo order filled</p>
+        <p className="text-sm font-semibold text-up">Order filled</p>
         <h2 className="mt-1 text-lg font-semibold">{receipt.side === "buy" ? "Bought" : "Sold"} {index.name}</h2>
         <dl className="mt-3 divide-y divide-line text-sm">
           <Row k="Units" v={receipt.units.toFixed(4)} />
@@ -550,7 +550,7 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
           {!review && <Pills options={[{ value: "buy", label: "Buy" }, { value: "sell", label: "Sell" }]}
             value={side} onChange={(next) => { setSide(next); setAmount(""); setSellAll(false); setError(""); }} />}
         </div>
-        <p className="mt-2 text-xs text-ink-2">Simulated market order · USD</p>
+        <p className="mt-2 text-xs text-ink-2">Market order · USD</p>
         {error && <p role="alert" className="mt-3 text-sm text-down">{error}</p>}
         {review ? (
           <>
@@ -657,7 +657,7 @@ function MarketCard({ index, working, simulate }: {
   return (
     <div className="rounded-2xl border border-dashed border-ink/20 p-4">
       <div className="flex items-center justify-between text-[13px] font-medium text-ink-3">
-        <span>Demo control: move a stock price</span>
+        <span>Move a stock price</span>
         {moved && (
           <button type="button" disabled={working} onClick={() => void simulate("reset")} className="font-semibold text-ink underline underline-offset-4">
             Reset

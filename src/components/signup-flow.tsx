@@ -4,29 +4,27 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useStore } from "@/lib/store";
-import { AccountForm } from "./account-form";
+import { PrivyBadge } from "./privy-badge";
 import { AuthError, AuthField, AuthLegal, AuthShell, SignedIn, exitFor } from "./auth-shell";
 
 const PrivySignup = dynamic(() => import("./signup-privy").then((module) => module.PrivySignup), {
   loading: () => <section className="auth-surface"><p className="auth-loading" role="status">Loading secure sign-in…</p></section>,
 });
 
-export type SignupProps = { next: string; startRegister: boolean; onUseDemo?: () => void };
+export type SignupProps = { next: string };
 export type AuthAdapter = {
   ready: boolean;
   finishing: boolean;
   error?: string;
-  send: (email: string, mode: "login" | "register") => Promise<void>;
+  send: (email: string) => Promise<void>;
   verify: (code: string) => Promise<void>;
-  oauth: (provider: "google" | "apple", mode: "login" | "register") => Promise<void>;
+  oauth: (provider: "google" | "apple") => Promise<void>;
   logout: () => Promise<void>;
   retry: () => void;
 };
 
-export function Signup({ appId, allowDemo, ...props }: SignupProps & { appId: string; allowDemo: boolean }) {
-  const [demo, setDemo] = useState(false);
-  if (appId && !demo) return <PrivySignup {...props} appId={appId} onUseDemo={allowDemo ? () => setDemo(true) : undefined} />;
-  if (allowDemo) return <AccountForm {...props} />;
+export function Signup({ appId, ...props }: SignupProps & { appId: string }) {
+  if (appId) return <PrivySignup {...props} appId={appId} />;
   return <Unavailable next={props.next} />;
 }
 
@@ -40,12 +38,12 @@ function Unavailable({ next }: { next: string }) {
   );
 }
 
-export function SignupFlow({ next, startRegister, onUseDemo, auth }: SignupProps & { auth: AuthAdapter }) {
+/** One flow for new and returning people: Privy creates the account the first time an email or social login is used. */
+export function SignupFlow({ next, auth }: SignupProps & { auth: AuthAdapter }) {
   const router = useRouter();
   const account = useStore((state) => state.account);
   const deskReady = useStore((state) => state.ready);
   const transact = useStore((state) => state.transact);
-  const [mode, setMode] = useState<"login" | "register">(startRegister ? "register" : "login");
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -53,7 +51,6 @@ export function SignupFlow({ next, startRegister, onUseDemo, auth }: SignupProps
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const disabled = !auth.ready || !deskReady || busy;
-  const register = mode === "register";
 
   const changeStep = (value: typeof step) => { setError(""); setNotice(""); setStep(value); };
 
@@ -72,23 +69,21 @@ export function SignupFlow({ next, startRegister, onUseDemo, auth }: SignupProps
     if (disabled) return;
     if (step === "email") {
       void run(async () => {
-        await auth.send(email.trim(), mode);
+        await auth.send(email.trim());
         setCode("");
         changeStep("code");
-      }, register
-        ? "We couldn’t send a code. Check the address and try again."
-        : "We couldn’t send a code. Check the address, or create an account if you’re new.");
+      }, "We couldn’t send a code. Check the address and try again.");
     } else {
       void run(() => auth.verify(code), "That code didn’t work. It may have expired. Check it or request a new one.");
     }
   }
 
   const social = (provider: "google" | "apple", label: string) =>
-    void run(() => auth.oauth(provider, mode), `${label} sign-in couldn’t start. Try again.`);
+    void run(() => auth.oauth(provider), `${label} sign-in couldn’t start. Try again.`);
   const signedOut = !account && !auth.finishing;
 
   return (
-    <AuthShell next={next} busy={busy} step={signedOut && (register || step === "code") ? (step === "code" ? 2 : 1) : undefined}
+    <AuthShell next={next} busy={busy}
       onBack={() => (step === "code" && signedOut ? changeStep("email") : router.replace(exitFor(next)))}>
       {auth.finishing ? (
         <>
@@ -128,7 +123,7 @@ export function SignupFlow({ next, startRegister, onUseDemo, auth }: SignupProps
           </form>
           <div className="auth-links">
             <button type="button" disabled={disabled} className="auth-secondary" onClick={() => void run(async () => {
-              await auth.send(email.trim(), mode);
+              await auth.send(email.trim());
               setNotice("We sent a new code.");
             }, "Couldn’t resend the code. Wait a moment and try again.")}>Resend code</button>
             <button type="button" disabled={busy} className="auth-secondary" onClick={() => changeStep("email")}>Use a different email</button>
@@ -137,38 +132,27 @@ export function SignupFlow({ next, startRegister, onUseDemo, auth }: SignupProps
         </>
       ) : (
         <>
-          <h1>{register ? "What’s your email?" : "Welcome back."}</h1>
-          <p className="auth-subtitle">
-            {register ? "We’ll send a code to confirm it. No password needed." : "Log in to pick up where you left off."}
-          </p>
-          {!register && (
-            <>
-              <div className="auth-methods">
-                <button type="button" className="auth-social" disabled={disabled} onClick={() => social("google", "Google")}>
-                  <GoogleMark />Continue with Google
-                </button>
-                <button type="button" className="auth-social" disabled={disabled} onClick={() => social("apple", "Apple")}>
-                  <AppleMark />Continue with Apple
-                </button>
-              </div>
-              <div className="auth-divider">or</div>
-            </>
-          )}
+          <h1>Welcome to Mandate.</h1>
+          <p className="auth-subtitle">Log in or sign up. New here? We’ll set up your account automatically.</p>
+          <div className="auth-methods">
+            <button type="button" className="auth-social" disabled={disabled} onClick={() => social("google", "Google")}>
+              <GoogleMark />Continue with Google
+            </button>
+            <button type="button" className="auth-social" disabled={disabled} onClick={() => social("apple", "Apple")}>
+              <AppleMark />Continue with Apple
+            </button>
+          </div>
+          <div className="auth-divider">or</div>
           <form onSubmit={submit} className="auth-form">
             <AuthField label="Email" autoFocus type="email" autoComplete="email" maxLength={254} required value={email}
               onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
             <AuthError>{error || auth.error}</AuthError>
             <button type="submit" className="auth-primary" disabled={disabled || !email.trim()}>
-              {busy ? "One moment…" : register ? "Continue" : "Log in"}
+              {busy ? "One moment…" : "Continue with email"}
             </button>
           </form>
-          <button type="button" className="auth-secondary auth-switch" disabled={busy}
-            onClick={() => { setError(""); setMode(register ? "login" : "register"); }}>
-            {register ? "Already have an account? Log in" : "No account? Create one"}
-          </button>
           <AuthLegal />
-          {onUseDemo && <button type="button" className="auth-secondary" disabled={busy} onClick={onUseDemo}>Use a demo account instead</button>}
-          <p className="auth-footnote">Secured by Privy</p>
+          <PrivyBadge />
         </>
       )}
     </AuthShell>

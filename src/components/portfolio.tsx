@@ -9,7 +9,7 @@ import { historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
-import { SignInLink } from "./account-form";
+import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { PriceChart, Spark } from "./chart";
 import { Delta, IndexMark, Pills, Tray } from "./ui";
