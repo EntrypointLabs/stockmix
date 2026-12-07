@@ -98,7 +98,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
             aria-label="Search stocks" placeholder="Search by name or ticker" className={`${inputStyle} w-full`} />
         </div>
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="max-h-[44dvh] divide-y divide-line overflow-y-auto overscroll-contain border-t border-line lg:max-h-[calc(100dvh-280px)]">
           {visibleStocks.map((stock) => {
             const selected = allocations.some((row) => row.stock.symbol === stock.symbol);
             const available = hasQuote(stock);
