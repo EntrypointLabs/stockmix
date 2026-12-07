@@ -38,6 +38,12 @@ export function ExploreMarket({ stocks, initialIndexes }: {
   // Indexes people hold come first; among the rest, Mandate's samples lead so a throwaway listing can't top the page.
   const rows = indexes.map((index) => ({ index, ...stats(index) })).sort((a, b) =>
     b.assets - a.assets || b.index.holders - a.index.holders || Number(Boolean(b.index.sample)) - Number(Boolean(a.index.sample)));
+  const creators = [...rows.filter(({ index }) => !index.sample).reduce((byCreator, { index, assets }) => {
+    const entry = byCreator.get(index.creator) ?? { handle: index.creator, indexes: 0, holders: 0, assets: 0 };
+    byCreator.set(index.creator, { ...entry, indexes: entry.indexes + 1, holders: entry.holders + index.holders, assets: entry.assets + assets });
+    return byCreator;
+  }, new Map<string, { handle: string; indexes: number; holders: number; assets: number }>()).values()]
+    .sort((a, b) => b.holders - a.holders || b.assets - a.assets || b.indexes - a.indexes).slice(0, 5);
   const terms = query.toLowerCase().trim().split(/\s+/);
   const shown = rows.filter(({ index }) => {
     if (source !== "all" && Boolean(index.sample) !== (source === "sample")) return false;
@@ -124,6 +130,26 @@ export function ExploreMarket({ stocks, initialIndexes }: {
         </div>
         <p className="mt-4 text-xs text-ink-3">Charts show simulated performance. Holders and assets reflect demo trades.</p>
       </section>
+
+      {creators.length > 0 && (
+        <section className="mt-12" aria-labelledby="creators-title">
+          <h2 id="creators-title" className="text-[20px] font-semibold tracking-[-0.01em]">Top creators</h2>
+          <ol className="mt-3 border-t border-line">
+            {creators.map((creator, place) => (
+              <li key={creator.handle} className="border-b border-line">
+                <Link href={`/u/${encodeURIComponent(creator.handle)}`}
+                  className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-xl px-1 py-3.5 text-[15px] transition-colors hover:bg-tray/70 sm:grid-cols-[28px_minmax(0,1fr)_110px_110px_96px]">
+                  <span className="num text-ink-3">{place + 1}</span>
+                  <span className="truncate font-medium">@{creator.handle}</span>
+                  <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{creator.indexes} {creator.indexes === 1 ? "index" : "indexes"}</span>
+                  <span className="num text-right text-[14px] text-ink-2">{creator.holders.toLocaleString()} {creator.holders === 1 ? "holder" : "holders"}</span>
+                  <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{compactUsd(creator.assets)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </>
   );
 }
