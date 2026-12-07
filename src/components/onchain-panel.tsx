@@ -26,6 +26,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   const [error, setError] = useState("");
   const account = useStore((s) => s.account);
   const linked = useStore((s) => s.wallets);
+  const restricted = useStore((s) => s.restricted);
   const transact = useStore((s) => s.transact);
 
   const load = useCallback(async (address?: Address) => {
@@ -156,7 +157,9 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
                 <dt className="text-ink-3">Test USDC</dt><dd className="text-right font-medium">{usd(state.usdc)}</dd>
               </>}
             </dl>
-            {!wallet ? (
+            {restricted && !wallet ? (
+              <p className="text-ink-3">Buying isn’t available in the United States.</p>
+            ) : !wallet ? (
               <button type="button" className="auth-primary" disabled={!!busy || !hasWallet()}
                 onClick={() => void run("connect", async () => {})}>
                 {hasWallet() ? (busy ? "Connecting…" : "Connect wallet") : "Install a browser wallet"}
@@ -171,7 +174,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
                 <label className="auth-field">Buy with test USDC
                   <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ""))} />
                 </label>
-                <button type="button" className="auth-primary" disabled={!!busy || !(value > 0) || value > state.usdc}
+                <button type="button" className="auth-primary" disabled={!!busy || !!restricted || !(value > 0) || value > state.usdc}
                   onClick={() => void run("buy", (client) => buy(client, state, value))}>
                   {busy === "buy" ? "Buying…" : `Buy ${value > 0 ? usd(value) : ""}`}
                 </button>

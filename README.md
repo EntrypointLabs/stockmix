@@ -92,5 +92,5 @@ A code map, the demo script and known gaps are in [`HANDOFF.md`](HANDOFF.md).
 2. Real price history in place of simulated charts.
 3. Mainnet: real tokenized stocks, a production price feed and a trading venue, after an audit.
 
-Mandate is a testnet demo and nothing here is investment advice. A mainnet release would have to block US users,
-which the competition rules also require.
+Mandate is a testnet demo and nothing here is investment advice. Buying and publishing are blocked for visitors
+in the United States (by the country Vercel reports for the request), which the competition rules also require.

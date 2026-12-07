@@ -37,7 +37,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/i/[
   const m = index.mandate;
   const description = `${publicDescription(index)} Creator fee: ${feeLabel(m.feeBps).toLowerCase()}. ` +
     `Cap ${exactPct(m.maxWeight)} per company.${index.locked ? " Buy to see the full basket." : ""}`;
-  return { title, description, openGraph: { title, description, type: "website" }, twitter: { card: "summary", title, description } };
+  return { title, description, openGraph: { title, description, type: "website" }, twitter: { card: "summary_large_image", title, description } };
 }
 
 export default async function Page({ params, searchParams }: PageProps<"/i/[id]">) {

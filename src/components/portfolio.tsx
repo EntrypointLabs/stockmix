@@ -40,7 +40,10 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   if (!account) return <section className="pt-10">
     <h1 className="text-3xl font-semibold">Portfolio</h1>
     <p className="my-3 text-sm text-ink-2">Sign in to see your positions, buying power, and order history.</p>
-    <SignInLink next="/portfolio" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Sign in to view portfolio</SignInLink>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <SignInLink next="/portfolio" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Sign in to view portfolio</SignInLink>
+      <Link href="/explore" className="text-sm font-semibold underline underline-offset-4">Browse indexes first</Link>
+    </div>
   </section>;
 
   return (
