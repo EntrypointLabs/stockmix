@@ -13,19 +13,14 @@ import { IndexMark, Toggle } from "./ui";
  * preview on the left, and on the right the card style, what to show, a caption, the profile photo, then Save image
  * with Copy text and Post beneath it.
  */
-type Style = "midnight" | "paper" | "signal";
+type Style = "signal" | "paper";
 
 const STYLES: { id: Style; label: string; swatch: string }[] = [
-  { id: "midnight", label: "Midnight", swatch: "linear-gradient(135deg,#0b0f1e,#1d2546)" },
+  { id: "signal", label: "Mandate", swatch: "linear-gradient(135deg,#e5484d,#a3232b)" },
   { id: "paper", label: "Paper", swatch: "#ffffff" },
-  { id: "signal", label: "Red", swatch: "linear-gradient(135deg,#e5484d,#a3232b)" },
 ];
 
 const THEME: Record<Style, { card: string; text: string; muted: string; chip: string; dots: string; line: string; logoBg: string }> = {
-  midnight: {
-    card: "radial-gradient(120% 90% at 100% 0%, #26305a 0%, transparent 55%), linear-gradient(160deg, #0b0f1e 0%, #121833 100%)",
-    text: "#ffffff", muted: "rgb(255 255 255 / 0.62)", chip: "rgb(255 255 255 / 0.12)", dots: "rgb(255 255 255 / 0.09)", line: "rgb(255 255 255 / 0.18)", logoBg: "#ffffff",
-  },
   paper: {
     card: "linear-gradient(160deg, #ffffff 0%, #f4f5f7 100%)",
     text: "#0a0b0d", muted: "#5b616e", chip: "rgb(10 11 13 / 0.07)", dots: "rgb(10 11 13 / 0.07)", line: "rgb(10 11 13 / 0.16)", logoBg: "#0a0b0d",
@@ -72,7 +67,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
-  const [style, setStyle] = useState<Style>("midnight");
+  const [style, setStyle] = useState<Style>("signal");
   const [dollars, setDollars] = useState(true);
   const [caption, setCaption] = useState("");
   const [busy, setBusy] = useState("");
@@ -221,7 +216,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
         <div className="grid content-start gap-6 border-t border-line p-5 sm:p-6 md:border-l md:border-t-0">
           <fieldset>
             <legend className="mb-2.5 text-[13px] font-medium text-ink-2">Card style</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {STYLES.map((s) => (
                 <button key={s.id} type="button" aria-pressed={style === s.id} onClick={() => setStyle(s.id)}
                   className={`grid justify-items-center gap-2 rounded-xl border px-2 py-3 text-[13px] font-semibold transition-colors ${style === s.id ? "border-ink bg-tray" : "border-line hover:bg-tray/60"}`}>
