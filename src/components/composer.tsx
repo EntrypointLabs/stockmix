@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearDrafts, readDraft, writeDraft } from "@/lib/draft";
-import { buildBasket, parsePrefs, type Basket, type Mandate } from "@/lib/engine";
+import { buildBasket, parsePrefs, type Basket, type Mandate, type Prefs } from "@/lib/engine";
 import { change, indexSeries } from "@/lib/history";
 import { feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
 import { exactPct, pct, slug, usd } from "@/lib/format";
@@ -33,7 +33,25 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   const indexes = useStore((s) => s.indexes);
   const { prices, bySymbol, stock } = useMarket(stocks);
 
-  const prefs = query !== undefined ? parsePrefs(query, stocks) : null;
+  // A language model reads the description on the server; the keyword parser is the fallback when it can't.
+  const [read, setRead] = useState<{ query: string; prefs: Prefs | null } | null>(() => {
+    const saved = query !== undefined ? readDraft<{ prefs?: Prefs | null }>(`read:${query}`) : {};
+    return query !== undefined && saved.prefs !== undefined ? { query, prefs: saved.prefs } : null;
+  });
+  useEffect(() => {
+    if (query === undefined || read?.query === query) return;
+    let live = true;
+    const done = (prefs: Prefs | null) => {
+      if (!live) return;
+      if (prefs) writeDraft(`read:${query}`, { prefs });
+      setRead({ query, prefs });
+    };
+    fetch("/api/interpret", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: query }), signal: AbortSignal.timeout(9000) })
+      .then((response) => response.json()).then((result: { prefs?: Prefs | null }) => done(result.prefs ?? null), () => done(null));
+    return () => { live = false; };
+  }, [query, read?.query]);
+  const reading = query !== undefined && read?.query !== query;
+  const prefs = query !== undefined ? (read?.query === query && read.prefs) || parsePrefs(query, stocks) : null;
   const basket = manual?.basket ?? (prefs && buildBasket(prefs, stocks));
   const cap = manual?.cap ?? prefs?.maxWeight ?? 1;
   const cashFloor = manual ? manual.basket.cash : prefs?.cash ?? 0;
@@ -103,6 +121,13 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
       setSaving(false);
     }
   };
+
+  if (reading) return (
+    <div>
+      <PromptBox initial={query} />
+      <p role="status" className="mt-8 text-[15px] text-ink-2">Reading your description and picking stocks…</p>
+    </div>
+  );
 
   return (
     <div>
