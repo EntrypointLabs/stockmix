@@ -2,17 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
+import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { LinkedWallets } from "./linked-wallets";
 import { avatarColor } from "./nav";
+import { profileSubject, ShareButton, ShareDialog } from "./share-card";
 import { ProfileSkeleton } from "./skeletons";
 import { EmptyIcons, EmptyState, PRIMARY_PILL } from "./ui";
 
 /** Account details after Coinbase's Profile page: an avatar header, then label and value rows that each edit in place. */
-export function Profile() {
-  const { ready, account, transact, orders, creator, wallets } = useStore();
+export function Profile({ stocks }: { stocks: Stock[] }) {
+  const { ready, account, transact, orders, creator, wallets, indexes, held } = useStore();
+  const { stats } = useMarket(stocks);
+  const [sharing, setSharing] = useState(false);
   const wallet = useEmbeddedWallet();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -51,10 +56,18 @@ export function Profile() {
   }
 
   const published = creator.length;
+  // Return on everything held, at today's prices.
+  const holdings = indexes.filter((index) => held[index.id]?.tokens).map((index) => ({ value: held[index.id].tokens * stats(index).nav, cost: held[index.id].cost }));
+  const value = holdings.reduce((total, h) => total + h.value, 0);
+  const cost = holdings.reduce((total, h) => total + h.cost, 0);
+  const holderCount = creator.reduce((total, item) => total + item.holders.length, 0);
   const trades = orders.length;
 
   return (
     <div className="grid max-w-[720px] gap-5">
+      {sharing && <ShareDialog onClose={() => setSharing(false)} subject={profileSubject(account.handle,
+        cost > 0 ? { change: value / cost - 1, pnl: value - cost } : null,
+        [["Indexes", String(published)], ["Holders", holderCount.toLocaleString()], ["Trades", String(orders.length)]])} />}
       {generated && !editing && (
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-brand-wash px-5 py-4">
           <p className="text-[14px] font-medium text-ink">Pick a username. Right now people see <b>@{account.handle}</b>.</p>
@@ -64,13 +77,15 @@ export function Profile() {
 
       <section className="rounded-2xl border border-line bg-panel">
         <div className="flex items-center gap-4 p-6">
-          <span aria-hidden className="grid h-16 w-16 place-items-center rounded-full text-[26px] font-bold uppercase text-white" style={{ background: avatarColor(account.handle) }}>
-            {account.handle.replace(/^member_/, "").slice(0, 1)}
+          <span aria-hidden className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-[26px] font-bold uppercase text-white" style={{ background: account.avatar ? undefined : avatarColor(account.handle) }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the user's own small data URL */}
+            {account.avatar ? <img src={account.avatar} alt="" className="h-full w-full object-cover" /> : account.handle.replace(/^member_/, "").slice(0, 1)}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="truncate text-[24px] font-bold tracking-[-0.02em]">@{account.handle}</h1>
-            <p className="text-[14px] text-ink-3">{account.email || "Signed in with Google, Apple or email code"}</p>
+            <p className="truncate text-[14px] text-ink-3">{account.email || "Signed in with Google, Apple or email code"}</p>
           </div>
+          <ShareButton onClick={() => setSharing(true)} />
         </div>
         <dl className="grid grid-cols-3 border-t border-line text-center">
           <Stat label="Trades" value={trades} />

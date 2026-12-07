@@ -13,6 +13,7 @@ import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { PriceChart, trendColor } from "./chart";
+import { indexSubject, ShareDialog } from "./share-card";
 import { PortfolioSkeleton } from "./skeletons";
 import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL } from "./ui";
 
@@ -28,6 +29,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
   const [tab, setTab] = useState<"overview" | "transactions">("overview");
+  const [sharing, setSharing] = useState<string | null>(null);
   const [open, setOpen] = useState({ list: true, cash: true, indexes: true, movers: true });
 
   // Vault shares on Base Sepolia, held by the wallets linked to this account or by its Mandate wallet.
@@ -203,8 +205,8 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
               note={returns !== 0 ? <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span> : undefined}
               action={<Link href="/explore" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Trade</Link>}>
               {positions.length ? (
-                <Table head={["Name", "Units", "Value", "30D", "Allocation"]} hideOnPhone={[1, 3]}>
-                  {positions.map(({ index, value, d30, weights }) => (
+                <Table head={["Name", "Units", "Value", "Return", "Allocation", ""]} hideOnPhone={[1, 3]}>
+                  {positions.map(({ index, value, cost, nav, weights }) => (
                     <tr key={index.id} className="hover:bg-tray/50">
                       <Cell>
                         <Link href={`/i/${index.id}`} className="flex items-center gap-2.5">
@@ -214,8 +216,14 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
                       </Cell>
                       <Cell right muted phoneHidden>{held[index.id].tokens.toFixed(4)}</Cell>
                       <Cell right>{usd(value)}</Cell>
-                      <Cell right phoneHidden><Delta value={d30} /></Cell>
+                      <Cell right phoneHidden>{cost > 0 ? <Delta value={value / cost - 1} /> : "—"}</Cell>
                       <Cell right>{pct(pctOf(value))}</Cell>
+                      <td className="w-12 py-2 pr-4 text-right">
+                        <button type="button" aria-label={`Share your ${index.name} position`} onClick={() => setSharing(index.id)}
+                          className="grid h-8 w-8 place-items-center rounded-lg text-ink-2 hover:bg-tray hover:text-ink">
+                          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden><path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </Table>
@@ -245,6 +253,12 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
         ) : (
           <Transactions orders={orders} />
         )}
+        {(() => {
+          const p = positions.find((x) => x.index.id === sharing);
+          if (!p) return null;
+          return <ShareDialog onClose={() => setSharing(null)}
+            subject={indexSubject(p.index, p.weights, account.handle, p.nav, held[p.index.id], { change: p.d30, from: p.nav })} />;
+        })()}
       </div>
     </div>
   );
