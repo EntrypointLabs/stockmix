@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usd } from "@/lib/format";
+import { historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
@@ -63,7 +64,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
       {chart.length > 1 && (
         <section className="mt-6 max-w-3xl" aria-label="Position performance">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <p className="font-medium">Current holdings · simulated history</p>
+            <p className="font-medium">Current holdings · {historyLabel().toLowerCase()} history</p>
             <span className="num text-ink-2">{hover === null ? "Latest" : `${chart.length - 1 - hover} days ago`} · {usd(chartValue)}</span>
           </div>
           <PriceChart values={chart} hover={hover} onHover={setHover} height={190} />

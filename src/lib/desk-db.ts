@@ -6,6 +6,7 @@ import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { z } from "zod";
 import { applyProposal, checkMandate, valueOf } from "./engine";
 import { currentFee, feeBpsSchema, planFeeChange } from "./fees";
+import { loadHistory } from "./history";
 import { canSeeBasket, redactIndex, withCurrentFee, type Reader } from "./gate";
 import { creatorFeeCents, draftIndex, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type Order } from "./index-model";
 import { seedIndexes } from "./seeds";
@@ -212,6 +213,7 @@ function readerOf(user: UserRow | null): Reader {
 
 /** The index as `reader` may see it: the current fee applied, and the basket redacted unless they're entitled. */
 export function viewIndex(index: Index, reader: Reader, stocks: Stock[], now = Date.now()): Index {
+  loadHistory(stocks);
   const current = withCurrentFee(index, now);
   if (canSeeBasket(current, reader)) return current;
   return redactIndex(current, pricesFrom(stocks, index.priceFactors ?? {}), pricesFrom(stocks, {}));

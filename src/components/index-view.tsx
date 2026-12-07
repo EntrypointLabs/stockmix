@@ -7,7 +7,7 @@ import { applyProposal, checkMandate, valueOf } from "@/lib/engine";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent } from "@/lib/fees";
 import { creatorFeeCents, type Order } from "@/lib/index-model";
 import { SignInLink } from "./account-form";
-import { HISTORY_DAYS } from "@/lib/history";
+import { hasRealHistory, HISTORY_DAYS, historyLabel } from "@/lib/history";
 import { compactUsd, exactPct, pct, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
 import { useStore, type Index } from "@/lib/store";
@@ -218,7 +218,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
               <Stat k="Creator fee" v={fee} />
             </dl>
 
-            <p className="mt-4 text-xs font-medium text-ink-3">Simulated performance · USD per unit</p>
+            <p className="mt-4 text-xs font-medium text-ink-3">{hasRealHistory() ? "Backtest of today’s holdings on real daily closes" : "Simulated performance"} · USD per unit</p>
             <div className="mt-2">
               <PriceChart key={range} values={shownRange} hover={hover} onHover={setHover} height={240} />
             </div>
@@ -234,7 +234,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
               {!index.snapshotPrices && index.holders > 0 && <Stat k="Demo holders" v={index.holders.toLocaleString()} />}
               <Stat k="Cash reserve" v={m.cashFloor ? exactPct(m.cashFloor) : "None"} />
               <Stat k="Stocks" v={String(holdingCount)} />
-              <Stat k="Simulated 3M" v={<Delta value={series[series.length - 1] / series[0] - 1} />} />
+              <Stat k={`${historyLabel()} 3M`} v={<Delta value={series[series.length - 1] / series[0] - 1} />} />
               {!index.sample && <Stat k="Published" v={ageDays ? `${ageDays} days ago` : "Today"} />}
             </dl>
           </section>

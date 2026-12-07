@@ -15,7 +15,7 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Shared storage on Vercel | Blob store connected (3 December 2026); the SQLite file is synced through it |
 | Sign-in | Privy, live. Email code and Google confirmed working; Apple parked, untested. Demo password accounts hidden |
 | Stock list and prices | Live from Coinbase's public API, cached about a minute, snapshot fallback |
-| Chart history | Simulated |
+| Chart history | Backtest on real daily closes (`src/lib/price-history.ts`, Yahoo Finance chart data, cached for hours); simulated fallback in `src/lib/history.ts` |
 | Vault contracts | Redeployed to Base Sepolia on 7 December 2026 from a fresh key, with publish permits and a per-purchase creator fee. Addresses in `contracts/deployments/84532.json`; factory `0x3258c5d37e24a1e015fc8c29ad4b9998b3552b2f`, sample vault (Robots at Work) `0x793B2508110FFF10813CaEA3f86AA7fd801F29c9` |
 | On-chain prices | `/api/oracle` copies live Coinbase prices onto the test oracle when one has moved 0.25%. Called daily by Vercel Cron and whenever an on-chain panel opens |
 | Builder | Works signed out; sign-in is asked for at the publish step and the draft survives it |

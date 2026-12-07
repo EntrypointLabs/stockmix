@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { compactUsd, usd } from "@/lib/format";
+import { hasRealHistory, historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
 import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
@@ -88,8 +89,8 @@ export function ExploreMarket({ stocks, initialIndexes }: {
           <div className="grid grid-cols-[minmax(0,1fr)_68px_56px] items-center gap-x-3 border-b border-line px-1 pb-2.5 text-[13px] font-medium text-ink-3 lg:grid-cols-[minmax(0,1.6fr)_96px_84px_150px_90px_96px]">
             <span>Index</span>
             <span className="text-right">Price</span>
-            <span className="text-right">1D <span className="sr-only">(simulated)</span></span>
-            <span className="hidden text-center lg:block">Simulated · 30D</span>
+            <span className="text-right">1D</span>
+            <span className="hidden text-center lg:block">{historyLabel()} · 30D</span>
             <span className="hidden text-right lg:block">Holders</span>
             <span className="hidden text-right lg:block">Assets</span>
           </div>
@@ -128,7 +129,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
             )}
           </ul>
         </div>
-        <p className="mt-4 text-xs text-ink-3">Charts show simulated performance. Holders and assets reflect demo trades.</p>
+        <p className="mt-4 text-xs text-ink-3">{hasRealHistory() ? "Charts are a backtest: each index’s current holdings over the underlying stocks’ real daily closes. Tokens of companies that aren’t publicly traded are held flat." : "Charts show simulated performance."} Holders and assets reflect demo trades.</p>
       </section>
 
       {creators.length > 0 && (
