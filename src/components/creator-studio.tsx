@@ -76,7 +76,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Fees earned" value={usd(earnings)} info="Creator fees from other accounts’ buys, credited to your buying power as orders fill." trend={cumulative("fees")} accent />
+        <Kpi label="Fees earned" value={usd(earnings)} info="Creator fees from other accounts’ buys, plus payments to unlock your baskets for remixing. Credited to your buying power." trend={cumulative("fees")} accent />
         <Kpi label="Buy volume" value={usd(volume)} info="Total dollars other accounts have put into your indexes." trend={cumulative("volume")} />
         <Kpi label="Buyers’ orders" value={purchases.toLocaleString()} info="Buy orders from accounts other than yours." trend={cumulative("buys")} />
         <Kpi label="Holders" value={holders.toLocaleString()} info="Other accounts holding units of your indexes right now." sub={`${compactUsd(assets)} in your indexes`} />

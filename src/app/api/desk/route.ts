@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings } from "@/lib/desk-db";
+import { DeskError, gasDripAllowed, recordGasDrip, endSession, getAccount, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, unlockBasket, updateIndexSettings } from "@/lib/desk-db";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, privySettings, verifyPrivyToken } from "@/lib/privy-server";
 import { getStocks } from "@/lib/stocks";
@@ -22,6 +22,7 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("privy-login"), token: z.string().min(1).max(12000) }),
   z.object({ action: z.literal("publish"), index: publication }),
   z.object({ action: z.literal("trade"), order: tradeOrder }),
+  z.object({ action: z.literal("unlock"), indexId: indexes, cents: z.number().int().min(0).max(1_000_000) }),
   z.object({ action: z.literal("move"), indexId: indexes, symbol: z.string().max(15), factor: z.union([z.literal(1.15), z.literal(1.6), z.literal(0.8)]) }),
   z.object({ action: z.literal("reset"), indexId: indexes }),
   z.object({ action: z.literal("approve"), indexId: indexes }),
@@ -123,6 +124,9 @@ export async function POST(request: NextRequest) {
           const order = placeOrder(user, command.order, stocks);
           return { desk: readDesk(user, stocks), order };
         }
+        case "unlock":
+          unlockBasket(user, command.indexId, command.cents);
+          break;
         case "move":
           simulateIndex(user, command.indexId, { kind: "move", symbol: command.symbol, factor: command.factor }, stocks);
           break;
