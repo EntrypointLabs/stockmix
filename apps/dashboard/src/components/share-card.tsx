@@ -150,7 +150,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
   return (
     <dialog ref={dialog} onClose={onClose} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}
       aria-labelledby="share-title"
-      className="m-auto max-h-[100svh] w-full max-w-[1040px] overflow-hidden rounded-none border border-line bg-[#141519] p-0 text-ink backdrop:bg-black/70 sm:max-h-[92svh] sm:w-[calc(100%-32px)] sm:rounded-2xl">
+      className="m-auto max-h-[100svh] w-full max-w-[1040px] overflow-hidden rounded-none border border-line bg-panel p-0 text-ink backdrop:bg-black/70 sm:max-h-[92svh] sm:w-[calc(100%-32px)] sm:rounded-2xl">
       <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
         <h2 id="share-title" className="text-[18px] font-semibold">{subject.kind === "position" ? "Share position" : subject.kind === "profile" ? "Share profile" : "Share index"}</h2>
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close"
@@ -159,10 +159,10 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
         </button>
       </div>
 
-      <div className="grid max-h-[calc(100svh-69px)] overflow-y-auto sm:max-h-[calc(92svh-69px)] md:grid-cols-[minmax(0,1fr)_350px]">
+      <div className="grid max-h-[calc(100svh-69px)] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden sm:max-h-[calc(92svh-69px)] md:grid-cols-[minmax(0,1fr)_350px]">
         {/* Preview */}
-        <div className="grid place-items-center bg-paper px-4 py-8 sm:px-8 sm:py-12">
-          <div ref={card} className="w-full max-w-[416px]" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
+        <div className="grid min-w-0 place-items-center bg-tray px-4 py-6 sm:px-8 sm:py-12">
+          <div ref={card} className="w-full min-w-0 max-w-[416px]" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
           <div className="relative overflow-hidden rounded-t-2xl" style={{ background: t.card, ...notches("bottom") }}>
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3/5"
               style={{ backgroundImage: `radial-gradient(${t.dots} 1px, transparent 1.2px)`, backgroundSize: "14px 14px", maskImage: "linear-gradient(to left, black, transparent)", WebkitMaskImage: "linear-gradient(to left, black, transparent)" }} />
@@ -236,7 +236,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
               {STYLES.map((s) => (
                 <button key={s.id} type="button" aria-pressed={style === s.id} onClick={() => setStyle(s.id)}
                   className={`grid justify-items-center gap-2 rounded-xl border px-2 py-3 text-[13px] font-semibold transition-colors ${style === s.id ? "border-ink bg-tray" : "border-line hover:bg-tray/60"}`}>
-                  <span className="h-6 w-10 rounded-md ring-1 ring-white/10" style={{ background: s.swatch }} />
+                  <span className="h-6 w-10 rounded-md ring-1 ring-line" style={{ background: s.swatch }} />
                   {s.label}
                 </button>
               ))}

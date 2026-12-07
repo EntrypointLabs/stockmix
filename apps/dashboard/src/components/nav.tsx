@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 import { useStore } from "@/lib/store";
 import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, switchSection, useMode } from "./mode";
 import { Skeleton } from "./ui";
@@ -126,7 +126,7 @@ export function Nav() {
             const on = i < items.length && active(item.href);
             return (
               <Link key={`${item.href}-${i}`} href={item.href} aria-current={on ? "page" : undefined}
-                onClick={i < items.length ? undefined : (event) => {
+                onClick={i < items.length ? undefined : (event: MouseEvent<HTMLAnchorElement>) => {
                   // The section switch plays the same circular reveal as the rail toggle.
                   event.preventDefault();
                   const box = event.currentTarget.getBoundingClientRect();

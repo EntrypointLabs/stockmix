@@ -96,7 +96,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
 
       {/* Overview panels: who's up, who's down, who's held. A search hides them so results sit under the field. */}
       {!searching && <>
-      <section className={`-mx-5 flex snap-x gap-3 overflow-x-auto px-5 md:mx-0 md:grid md:overflow-visible md:px-0 ${hasHolders ? "md:grid-cols-3" : "md:grid-cols-2"}`} aria-label="Market overview">
+      <section className={`-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 md:mx-0 md:grid md:overflow-visible md:px-0 ${hasHolders ? "md:grid-cols-3" : "md:grid-cols-2"}`} aria-label="Market overview">
         <MoverPanel title="Top gainers" tag="1D" rows={gainers} metric={(r) => <Delta value={r.d1} />} empty="No index is up today." />
         <MoverPanel title="Top losers" tag="1D" rows={losers} metric={(r) => <Delta value={r.d1} />} empty="No index is down today." />
         {hasHolders && <MoverPanel title="Most held" tag="Holders" rows={mostHeld} metric={(r) => <span className="num font-semibold">{r.index.holders.toLocaleString()}</span>} empty="No holders yet." />}
