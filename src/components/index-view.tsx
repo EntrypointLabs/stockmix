@@ -2,7 +2,7 @@
 
 import { OnchainPanel } from "./onchain-panel";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { applyProposal, checkMandate, valueOf } from "@/lib/engine";
 import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent } from "@/lib/fees";
 import { creatorFeeCents, type Order } from "@/lib/index-model";
@@ -228,8 +228,8 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
           <section>
             <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Stats</h2>
             <dl className="mt-3 grid grid-cols-2 border-t border-line sm:grid-cols-4">
-              {!index.snapshotPrices && <Stat k="Demo assets" v={compactUsd(assets)} />}
-              {!index.snapshotPrices && <Stat k="Demo holders" v={index.holders.toLocaleString()} />}
+              {!index.snapshotPrices && index.holders > 0 && <Stat k="Demo assets" v={compactUsd(assets)} />}
+              {!index.snapshotPrices && index.holders > 0 && <Stat k="Demo holders" v={index.holders.toLocaleString()} />}
               <Stat k="Cash reserve" v={m.cashFloor ? exactPct(m.cashFloor) : "None"} />
               <Stat k="Stocks" v={String(holdingCount)} />
               <Stat k="Simulated 3M" v={<Delta value={series[series.length - 1] / series[0] - 1} />} />
@@ -335,6 +335,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
           </section>}
         </div>
 
+        {!index.snapshotPrices && <BuyBar price={usd(nav)} />}
         <div id="trade" className="scroll-mt-4 space-y-4 lg:sticky lg:top-6">
           <TradeCard index={index} nav={nav} weights={weights} cashWeight={cashWeight} ready={ready && !!saved} />
           <OnchainPanel index={index} mine={mine} />
@@ -439,6 +440,25 @@ type Review = {
   sellAll: boolean;
 };
 
+/** On phones the trade card sits below the page, so keep a way to reach it on screen until it scrolls into view. */
+function BuyBar({ price }: { price: string }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const trade = document.getElementById("trade");
+    if (!trade) return;
+    const observer = new IntersectionObserver(([entry]) => setShow(!entry.isIntersecting && entry.boundingClientRect.top > 0));
+    observer.observe(trade);
+    return () => observer.disconnect();
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-line bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+      <div><p className="text-xs text-ink-3">Price per unit</p><p className="num text-lg font-semibold">{price}</p></div>
+      <a href="#trade" className="rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white">Buy</a>
+    </div>
+  );
+}
+
 function TradeCard({ index, nav, weights, cashWeight, ready }: {
   index: Index; nav: number; weights: number[]; cashWeight: number; ready: boolean;
 }) {
@@ -446,6 +466,7 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
   const buyingPower = useStore((s) => s.usdc);
   const held = useStore((s) => s.held[index.id]);
   const transact = useStore((s) => s.transact);
+  const restricted = useStore((s) => s.restricted);
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amount, setAmount] = useState("");
   const [sellAll, setSellAll] = useState(false);
@@ -482,6 +503,15 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
       setBusy(false);
     }
   }
+
+  if (restricted && !index.snapshotPrices && !(held && held.tokens > 0)) return (
+    <Tray>
+      <div className="p-5">
+        <h2 className="text-lg font-semibold">Not available in your region</h2>
+        <p className="mt-2 text-sm text-ink-2">Buying indexes isn’t available in the United States. You can still explore every index, its rules and its performance.</p>
+      </div>
+    </Tray>
+  );
 
   if (!account || index.snapshotPrices) return (
     <Tray>

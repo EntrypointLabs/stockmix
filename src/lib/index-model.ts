@@ -186,5 +186,7 @@ export type Desk = {
   indexes: Index[]; orders: Order[]; creator: CreatorIndex[];
   /** Wallets the account has linked by signature, lower-case. */
   wallets: `0x${string}`[];
+  /** True when the reader's country may not trade (the United States). Set by the API from the request. */
+  restricted?: boolean;
 };
 export const creatorFeeCents = (amount: number, bps: number) => Math.round(amount * bps / 10_000);

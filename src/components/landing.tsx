@@ -30,7 +30,7 @@ const TRADE: Scene = {
   tone: "dark",
   art: "index-trade",
   title: "One order. The whole basket.",
-  copy: "See the rules, the number of stocks, the cash reserve and any creator fee before you place a demo order. Buy or sell the index as a single position.",
+  copy: "See the rules, the number of stocks, the cash reserve and any creator fee before you buy. Buy or sell the index as a single position.",
   action: "See an index trade",
   href: "/i/robots-at-work",
   card: true,
@@ -49,31 +49,23 @@ const LATER_SCENES: Scene[] = [
     tone: "light",
     art: "index-fees",
     title: "Earn when someone buys your index.",
-    copy: "Set any purchase fee from 0% to 5%. At 0.5%, a $1,000 demo purchase credits the creator $5. Change it later in Creator Studio, with notice before any rise.",
+    copy: "Set any purchase fee from 0% to 5%. At 0.5%, a $1,000 purchase credits the creator $5. Change it later in Creator Studio, with notice before any rise.",
     action: "Open Creator Studio",
     href: "/creator",
   },
   {
-    tone: "light",
-    art: "index-allocation",
-    title: "Follow the whole basket.",
-    copy: "See an index’s simulated performance, and every holding once you own it. Your portfolio keeps your positions and order history together.",
-    action: "View your portfolio",
-    href: "/portfolio",
-  },
-  {
     tone: "dark",
     art: "index-rebalance",
-    title: "Your rules decide what changes.",
-    copy: "Say a stock grows to 29% with a 25% cap. Mandate proposes a trim. Automatic rebalances stay within the permissions you set.",
-    action: "See an index’s rules",
+    title: "The contract keeps the rules, not the creator.",
+    copy: "Each index can live in a vault on Base. The basket and its rules can’t be changed after publishing, the only trade allowed is trimming a stock that has grown past its cap, and any holder can redeem for the underlying stocks at any time. It runs on the Base Sepolia testnet today.",
+    action: "See the vault on an index",
     href: "/i/robots-at-work",
   },
   {
     tone: "light",
     art: "index-basket",
     title: "Find a basket you’d buy.",
-    copy: "Explore sample indexes and community creations. Compare the rules, fees and performance, and try an order with demo buying power.",
+    copy: "Explore sample indexes and community creations. Compare the rules, fees and performance, and buy one in a single order.",
     action: "Explore indexes",
     href: "/explore",
   },
@@ -87,7 +79,7 @@ const BUILDER_TILES = [
 ];
 
 const FOOTER_CARDS = [
-  { title: "$10,000", copy: ["Demo buying power", "to try an order"] },
+  { title: "On-chain", copy: ["Rules enforced by", "a vault on Base"] },
   { title: "One order", copy: ["Buy or sell an", "entire index"] },
   { title: "One link", copy: ["Share the", "holdings and rules"] },
 ];
@@ -105,7 +97,7 @@ const FOOTER_LINKS = [
 ];
 
 const DISCLOSURES = [
-  "Mandate is a demo for stock indexes on Base. Orders, account balances, and creator fees are simulated.",
+  "Mandate runs on the Base Sepolia testnet. Vault tokens are test tokens with no value, and orders placed without a wallet use simulated balances.",
   "Sample index performance is illustrative. Demo results do not represent returns from live trading.",
 ];
 
@@ -342,7 +334,7 @@ export function Landing({ fontClass }: { fontClass: string }) {
             <Image src={art("index-basket")} alt="" width={1066} height={1066} sizes="(min-width: 1024px) 37vw, 81vw" preload />
           </div>
           <div className="l-hero-copy">
-            <p>Pick the stocks you believe in, set their weights, and share them as one index. Try it with demo buying power.</p>
+            <p>Pick the stocks you believe in, set their weights, and share them as one index. Nothing to install to try it.</p>
             <Link href="/create" className="l-btn l-btn--solid">Build your index <Arrow /></Link>
           </div>
         </div>

@@ -29,7 +29,11 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
         {account && <Link href="/create" className="rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Create index</Link>}
       </div>
       {!account ? (
-        <SignInLink next="/creator" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Sign in to view your studio</SignInLink>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link href="/create" className="inline-flex rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white">Build an index</Link>
+          <SignInLink next="/creator" className="text-sm font-semibold underline underline-offset-4">Sign in to view your studio</SignInLink>
+          <p className="basis-full text-sm text-ink-3">You can build and preview an index without an account. You sign in when you publish.</p>
+        </div>
       ) : (
         <>
           <dl className="grid grid-cols-3 gap-2 rounded-2xl border border-line p-4 sm:gap-6 sm:p-6">

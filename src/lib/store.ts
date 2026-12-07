@@ -17,7 +17,7 @@ type State = Desk & {
 let revision = 0;
 
 export const useStore = create<State>((set, get) => ({
-  account: null, usdc: 0, held: {}, orders: [], creator: [], indexes: [], wallets: [], ready: false, error: "",
+  account: null, usdc: 0, held: {}, orders: [], creator: [], indexes: [], wallets: [], restricted: false, ready: false, error: "",
   async refresh() {
     const requestRevision = ++revision;
     try {

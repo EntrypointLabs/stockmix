@@ -36,6 +36,9 @@ const json = (value: unknown, status = 200) => NextResponse.json(value, {
   status, headers: { "Cache-Control": "private, no-store" },
 });
 
+/** Vercel sets the visitor's country. The competition rules exclude products that let US users trade. */
+const restrictedRegion = (request: NextRequest) => request.headers.get("x-vercel-ip-country") === "US";
+
 function sessionAccount(token?: string) {
   const user = getAccount(token);
   return user?.password !== "privy" && !demoAccountsAllowed() ? null : user;
@@ -50,7 +53,8 @@ async function sessionResponse(request: NextRequest, token: string) {
 
 export async function GET(request: NextRequest) {
   const stocks = await getStocks();
-  return json(await syncedRead(() => readDesk(sessionAccount(request.cookies.get(SESSION)?.value), stocks)));
+  const desk = await syncedRead(() => readDesk(sessionAccount(request.cookies.get(SESSION)?.value), stocks));
+  return json({ ...desk, restricted: restrictedRegion(request) });
 }
 
 export async function POST(request: NextRequest) {
@@ -68,6 +72,9 @@ export async function POST(request: NextRequest) {
     const parsed = actionSchema.safeParse(JSON.parse(body));
     if (!parsed.success) return json({ error: "Check the form fields and try again." }, 400);
     const command = parsed.data;
+    if (restrictedRegion(request) && ((command.action === "trade" && command.order.side === "buy") || command.action === "vault-permit")) {
+      return json({ error: "Buying and publishing indexes isn’t available in the United States." }, 451);
+    }
     const oldToken = request.cookies.get(SESSION)?.value;
     const settings = privySettings();
     if (command.action === "privy-login") {
