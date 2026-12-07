@@ -70,6 +70,7 @@ are all optional:
 | `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY` | Privy sign-in instead of demo password accounts |
 | `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN` | On Vercel, share the database across instances through Vercel Blob |
 | `MANDATE_DEMO_DB` | Absolute SQLite path on a persistent volume (single Node host) |
+| `AI_GATEWAY_API_KEY` | Optional: a Vercel AI Gateway key. On Vercel the deployment's own token is used |
 | `MANDATE_PUBLISHER_KEY` | Testnet key that signs publish permits and updates the price oracle |
 | `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | RPC for on-chain reads (defaults to the public one) |
 | `NEXT_PUBLIC_MANDATE_CONTACT` | Contact shown on Terms and Privacy |
@@ -80,6 +81,9 @@ are all optional:
   handles sign-in, publishing and demo trades; `/api/oracle` keeps testnet prices current.
 - **Rules engine:** `src/lib/engine.ts`, pure functions for parsing a prompt, building a basket, and checking and
   applying a trim. The vault ports the same rules to Solidity.
+- **Reading a description:** `/api/interpret` asks a language model (Claude Haiku through Vercel AI Gateway) which
+  listed stocks fit and why. Percentages the person typed always win, and without a model the keyword parser in
+  the rules engine does the job.
 - **Contracts:** `contracts/src`, Solidity 0.8.28 with OpenZeppelin, compiled with the `solc` package and tested
   on an in-process EVM (no node needed).
 - **Storage:** SQLite, synced to one private Vercel Blob in production.

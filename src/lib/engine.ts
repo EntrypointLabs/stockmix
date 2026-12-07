@@ -18,6 +18,10 @@ export type Prefs = {
   cash: number;
   named: string[];
   unavailableNames: { name: string; why: string }[];
+  /** Stocks chosen by reading the request (see `interpret.ts`), each with a fit score and the reason. */
+  picks?: { symbol: string; score: 1 | 2 | 3; why: string }[];
+  /** Stocks the request rules out individually, with the reason. */
+  avoid?: { symbol: string; why: string }[];
 };
 
 export type Holding = {
@@ -111,6 +115,9 @@ export function buildBasket(prefs: Prefs, stocks: Stock[]): Basket {
         candidates.set(symbol, { symbol, score: fit[0], why: fit[1] });
     }
   }
+  for (const pick of prefs.picks ?? []) {
+    if (bySymbol.has(pick.symbol)) candidates.set(pick.symbol, pick);
+  }
   for (const symbol of prefs.named) {
     if (!candidates.has(symbol))
       candidates.set(symbol, { symbol, score: 2, why: "You asked for it by name" });
@@ -135,6 +142,10 @@ export function buildBasket(prefs: Prefs, stocks: Stock[]): Basket {
         title: `Left out ${removed.join(", ")}`,
         detail: `Your rule: no ${EXCLUSION_LABEL[x]}.`,
       });
+  }
+
+  for (const { symbol, why } of prefs.avoid ?? []) {
+    if (candidates.delete(symbol)) flags.push({ kind: "excluded", title: `Left out ${symbol}`, detail: why });
   }
 
   const unpriced = [...candidates.values()].filter((c) => bySymbol.get(c.symbol)!.price == null);

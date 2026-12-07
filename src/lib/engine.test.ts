@@ -237,3 +237,24 @@ describe("checkMandate", () => {
     expect(p.blockedBy).toBeNull();
   });
 });
+
+describe("a model's reading of a request", () => {
+  it("adds its picks with their reasons and drops what it rules out", async () => {
+    const { mergeReading } = await import("./interpret");
+    const [first, second, third] = stocks.filter((s) => s.price);
+    const prefs = mergeReading("companies building data centres, max 30% each", {
+      themes: [], exclusions: [], maxWeightPercent: 40, cashPercent: 10, unavailable: [{ name: "CoreWeave", why: "Not tokenized on Base" }],
+      picks: [{ symbol: first.symbol, fit: 3, why: "Builds the servers" }, { symbol: second.symbol, fit: 2, why: "Rents them out" },
+        { symbol: third.symbol, fit: 1, why: "Loosely related" }, { symbol: "NOPE", fit: 3, why: "Not listed" }],
+      avoid: [{ symbol: third.symbol, why: "Your rule: nothing loosely related." }],
+    }, stocks);
+    expect(prefs.maxWeight).toBe(0.3); // the typed percentage wins over the model's
+    expect(prefs.cash).toBe(0.1);
+    expect(prefs.picks?.map((p) => p.symbol)).toEqual([first.symbol, second.symbol]);
+    const basket = buildBasket(prefs, stocks);
+    expect(basket.holdings.map((h) => h.symbol).sort()).toEqual([first.symbol, second.symbol].sort());
+    expect(basket.holdings.find((h) => h.symbol === first.symbol)?.why).toBe("Builds the servers");
+    expect(basket.flags.some((f) => f.kind === "unavailable" && f.title.includes("CoreWeave"))).toBe(true);
+    expect(basket.cash).toBeGreaterThanOrEqual(0.1 - 1e-9);
+  });
+});
