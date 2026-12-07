@@ -8,6 +8,7 @@ import { change, hasRealHistory, indexSeries } from "@/lib/history";
 import { feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
 import { exactPct, pct, slug, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
+import type { RemixSource } from "@/lib/remix";
 import { LAUNCH_PRICE, useStore } from "@/lib/store";
 import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -22,7 +23,7 @@ type RulesDraft = { name: string; autoTrim: boolean; maxAutoTrade: number; feeTe
 
 type ComposerProps = { stocks: Stock[] } & (
   | { query: string; manual?: never }
-  | { query?: never; manual: { basket: Basket; cap: number; strategy: string; onEdit: () => void } }
+  | { query?: never; manual: { basket: Basket; cap: number; strategy: string; onEdit: () => void; remix?: RemixSource } }
 );
 
 export function Composer({ stocks, query, manual }: ComposerProps) {
@@ -60,7 +61,8 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   const priceIssues = problems.filter((f) => f.kind === "no-price");
   const applied = (basket?.flags ?? []).filter((f) => f.kind === "excluded");
 
-  const draftKey = manual ? "rules:manual" : `rules:${query}`;
+  const remix = manual?.remix;
+  const draftKey = manual ? (remix ? `rules:manual:${remix.id}` : "rules:manual") : `rules:${query}`;
   const [draft] = useState(() => readDraft<RulesDraft>(draftKey));
   const [name, setName] = useState(draft.name ?? "");
   const [autoTrim, setAutoTrim] = useState(draft.autoTrim ?? false);
@@ -112,6 +114,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
       const { index } = await transact({ action: "publish", index: {
         name: name.trim(), prompt: manual?.strategy ?? query ?? "", themes: prefs?.themes ?? [],
         basket, mandate, publicBasket, ...(description.trim() ? { description: description.trim() } : {}),
+        ...(remix ? { remixOf: remix.id } : {}),
       } });
       if (!index) throw new Error("Couldn’t confirm publication.");
       clearDrafts();
@@ -281,6 +284,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
               {error && <p role="alert" className="mb-2 text-sm text-down">{error}</p>}
               <dl className="divide-y divide-line text-[14px]">
                 <ReviewRow k="Name" v={name.trim()} />
+                {remix && <ReviewRow k="Remixed from" v={`${remix.name} by @${remix.creator}`} />}
                 <ReviewRow k="Holdings" v={basket.holdings.map((h) => `${h.symbol} ${exactPct(h.weight)}`).join(" · ")} />
                 <ReviewRow k="Max per company" v={exactPct(cap)} />
                 <ReviewRow k="Cash reserve" v={cashFloor > 0 ? exactPct(cashFloor) : "None"} />
@@ -305,7 +309,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
                 </button>
               ) : (
                 <>
-                  <SignInLink next={manual ? "/create" : `/create?q=${encodeURIComponent(query ?? "")}`}
+                  <SignInLink next={remix ? `/create?remix=${encodeURIComponent(remix.id)}` : manual ? "/create" : `/create?q=${encodeURIComponent(query ?? "")}`}
                     className={`${BUY_BUTTON} mt-5 grid place-items-center`}>Sign in to publish</SignInLink>
                   <p className="mt-2 text-center text-[13px] text-ink-3">Your index is saved in this tab and will be here when you come back.</p>
                 </>

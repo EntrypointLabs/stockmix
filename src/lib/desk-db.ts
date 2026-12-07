@@ -9,6 +9,7 @@ import { currentFee, feeBpsSchema, planFeeChange } from "./fees";
 import { loadHistory } from "./history";
 import { canSeeBasket, redactIndex, withCurrentFee, type Reader } from "./gate";
 import { creatorFeeCents, draftIndex, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type Order } from "./index-model";
+import { REMIX_UNLOCK_CENTS } from "./remix";
 import { seedIndexes } from "./seeds";
 import { snapshotSchema } from "./shared-index";
 import { exactPct, slug } from "./format";
@@ -90,6 +91,16 @@ function db() {
     CREATE TABLE IF NOT EXISTS vault_access (
       account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id), at INTEGER NOT NULL,
       PRIMARY KEY(account_id, index_id)
+    );
+    CREATE TABLE IF NOT EXISTS basket_unlocks (
+      account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
+      cents INTEGER NOT NULL, at INTEGER NOT NULL, tx TEXT NOT NULL UNIQUE, to_creator INTEGER NOT NULL,
+      PRIMARY KEY(account_id, index_id)
+    );
+    CREATE INDEX IF NOT EXISTS basket_unlocks_by_index ON basket_unlocks(index_id);
+    CREATE TABLE IF NOT EXISTS unlock_quotes (
+      account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
+      payee TEXT NOT NULL, to_creator INTEGER NOT NULL, PRIMARY KEY(account_id, index_id, payee)
     );
     CREATE INDEX IF NOT EXISTS wallets_by_account ON wallets(account_id);
     CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
@@ -234,6 +245,7 @@ function readerOf(user: UserRow | null): Reader {
     // Demo purchases, plus indexes unlocked by holding vault shares in a linked wallet.
     bought: ids(`SELECT DISTINCT index_id FROM orders WHERE account_id = ?1 AND side = 'buy'
       UNION SELECT index_id FROM vault_access WHERE account_id = ?1`),
+    unlocked: ids("SELECT index_id FROM basket_unlocks WHERE account_id = ?"),
   };
 }
 
@@ -286,8 +298,9 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
   `).all(user.id).map(asOrder);
   const creator: CreatorIndex[] = indexes.filter((index) => index.ownerId === user.id).map((index) => {
     const metrics = connection.prepare(`
-      SELECT COALESCE(SUM(fee), 0) AS earnings, COALESCE(SUM(cents), 0) AS volume, COUNT(*) AS purchases
-      FROM orders WHERE index_id = ? AND side = 'buy' AND account_id != ?
+      SELECT COALESCE(SUM(fee), 0) + (SELECT COALESCE(SUM(cents), 0) FROM basket_unlocks WHERE index_id = ?1 AND to_creator = 1) AS earnings,
+        COALESCE(SUM(cents), 0) AS volume, COUNT(*) AS purchases
+      FROM orders WHERE index_id = ?1 AND side = 'buy' AND account_id != ?2
     `).get(index.id, user.id);
     const holders = connection.prepare(`
       SELECT a.handle, p.units FROM positions p JOIN accounts a ON p.account_id = a.id
@@ -300,12 +313,13 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
     `).all(index.id, user.id).map((row) => ({
       id: String(row.id), handle: String(row.handle), amount: Number(row.cents) / 100, fee: Number(row.fee) / 100, at: Number(row.at),
     }));
-    // Daily totals for the studio charts: the last 30 days of other accounts' buys.
+    // Daily totals for the studio charts: the last 30 days of other accounts' buys and remix unlocks.
     const since = Date.now() - 30 * 86_400_000;
     const daily = connection.prepare(`
-      SELECT CAST(at / 86400000 AS INTEGER) AS day, SUM(fee) AS fee, SUM(cents) AS cents, COUNT(*) AS buys
-      FROM orders WHERE index_id = ? AND side = 'buy' AND account_id != ? AND at >= ?
-      GROUP BY day ORDER BY day
+      SELECT CAST(at / 86400000 AS INTEGER) AS day, SUM(fee) AS fee, SUM(cents) AS cents, SUM(buy) AS buys FROM (
+        SELECT at, fee, cents, 1 AS buy FROM orders WHERE index_id = ?1 AND side = 'buy' AND account_id != ?2 AND at >= ?3
+        UNION ALL SELECT at, cents, 0, 0 FROM basket_unlocks WHERE index_id = ?1 AND to_creator = 1 AND at >= ?3
+      ) GROUP BY day ORDER BY day
     `).all(index.id, user.id, since).map((row) => ({
       day: Number(row.day), fees: Number(row.fee) / 100, volume: Number(row.cents) / 100, buys: Number(row.buys),
     }));
@@ -339,6 +353,8 @@ export const publication = z.object({
   /** Show the full basket to everyone instead of only to buyers. */
   publicBasket: z.boolean().default(false),
   description: z.string().trim().max(200).optional(),
+  /** The index this one was remixed from. */
+  remixOf: z.string().min(1).max(120).optional(),
 });
 
 export function publishIndex(user: UserRow, input: z.infer<typeof publication>, stocks: Stock[]) {
@@ -351,16 +367,60 @@ export function publishIndex(user: UserRow, input: z.infer<typeof publication>, 
       mandate.cashFloor > basket.cash + 1e-9 || (mandate.autoTrim && mandate.maxAutoTrade <= 0)) {
     throw new DeskError("Review the allocation, stock availability and rebalance limits before publishing.");
   }
-  const { publicBasket, description, ...draft } = input;
+  const { publicBasket, description, remixOf, ...draft } = input;
+  // Attribution is taken from the stored source, and only for a basket this creator was able to see.
+  const source = remixOf ? storedIndex(remixOf) : null;
+  if (source && !canSeeBasket(source, readerOf(user))) throw new DeskError("Unlock that index’s basket before remixing it.", 403);
   const index = draftIndex({ ...draft, creator: user.handle, prices, mandate: { ...mandate, tolerance: 0.01 } });
   index.id = `${user.handle}-${slug(input.name)}`;
   index.ownerId = user.id;
   index.publicBasket = publicBasket;
   if (description) index.description = description;
+  if (source) index.remixOf = { id: source.id, name: source.name, creator: source.creator };
   const result = db().prepare("INSERT OR IGNORE INTO indexes VALUES (?, ?, ?)")
     .run(index.id, user.id, JSON.stringify(index));
   if (!result.changes) throw new DeskError("You already published an index with that name.", 409);
   return index;
+}
+
+type UnlockQuote = { payee: `0x${string}`; toCreator: boolean };
+
+/**
+ * Remembers who `user` was told to pay for this basket. A payment is checked against every recipient they were
+ * quoted, so neither a newer quote nor the creator changing their linked wallets can strand one already sent.
+ */
+export function saveUnlockQuote(user: UserRow, indexId: string, quote: UnlockQuote) {
+  db().prepare("INSERT OR REPLACE INTO unlock_quotes VALUES (?, ?, ?, ?)").run(user.id, indexId, quote.payee.toLowerCase(), quote.toCreator ? 1 : 0);
+}
+
+export function unlockQuotes(user: UserRow, indexId: string): UnlockQuote[] {
+  return db().prepare("SELECT payee, to_creator FROM unlock_quotes WHERE account_id = ? AND index_id = ?").all(user.id, indexId)
+    .map((row) => ({ payee: String(row.payee) as `0x${string}`, toCreator: Boolean(row.to_creator) }));
+}
+
+/** True once `user` has paid to unlock this basket. Unlike seeing it, this outlasts the creator's visibility setting. */
+export function hasUnlock(user: UserRow, indexId: string) {
+  return Boolean(db().prepare("SELECT 1 FROM basket_unlocks WHERE account_id = ? AND index_id = ?").get(user.id, indexId));
+}
+
+/**
+ * Keeps a gated basket open for `user` after their unlock payment was verified on-chain. `tx` is that payment's
+ * transaction, which can open one basket only; `toCreator` says whether it reached the creator's own wallet,
+ * and so whether it counts as their earnings. A no-op when they have already paid for this basket.
+ */
+export function recordUnlock(user: UserRow, indexId: string, payment: { tx: string; toCreator: boolean }, now = Date.now()) {
+  atomic(() => {
+    const connection = db();
+    const index = storedIndex(indexId);
+    if (hasUnlock(user, index.id)) return;
+    const tx = payment.tx.toLowerCase();
+    if (connection.prepare("SELECT 1 FROM basket_unlocks WHERE tx = ?").get(tx)) {
+      throw new DeskError("That payment already unlocked a basket.", 409);
+    }
+    connection.prepare("INSERT INTO basket_unlocks VALUES (?, ?, ?, ?, ?, ?)")
+      .run(user.id, index.id, REMIX_UNLOCK_CENTS, now, tx, payment.toCreator ? 1 : 0);
+    connection.prepare("DELETE FROM unlock_quotes WHERE account_id = ? AND index_id = ?").run(user.id, index.id);
+  });
 }
 
 export const tradeOrder = z.object({

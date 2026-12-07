@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { readDraft, writeDraft } from "@/lib/draft";
 import { exactPct, usd } from "@/lib/format";
+import type { RemixSource } from "@/lib/remix";
 import type { Stock } from "@/lib/universe";
 import { Composer } from "./composer";
 import { BUY_BUTTON, EmptyIcons, EmptyState, StockIcon, Tray } from "./ui";
@@ -13,6 +14,8 @@ const inputStyle = "h-10 rounded-xl border border-line bg-panel px-3 text-sm out
 
 type Allocation = { stock: Stock; weight: string };
 type Draft = { rows: { symbol: string; weight: string }[]; cash: string; cap: string; strategy: string; review: boolean };
+/** Holdings and limits to start from when there's no saved draft. */
+export type ManualSeed = Pick<Draft, "rows" | "cash" | "cap">;
 
 function basisPoints(value: string) {
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(value.trim())) return null;
@@ -24,9 +27,10 @@ function hasQuote(stock: Stock) {
   return stock.price !== null && Number.isFinite(stock.price) && stock.price > 0;
 }
 
-export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
+export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { source: RemixSource; seed: ManualSeed } }) {
   const [search, setSearch] = useState("");
-  const [draft] = useState(() => readDraft<Draft>("manual"));
+  const draftKey = remix ? `manual:${remix.source.id}` : "manual";
+  const [draft] = useState(() => ({ ...remix?.seed, ...readDraft<Draft>(draftKey) }));
   const [allocations, setAllocations] = useState<Allocation[]>(() => (draft.rows ?? []).flatMap(({ symbol, weight }) => {
     const stock = stocks.find((item) => item.symbol === symbol);
     return stock ? [{ stock, weight: String(weight) }] : [];
@@ -37,8 +41,8 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
   const [review, setReview] = useState(draft.review ?? false);
 
   useEffect(() => {
-    writeDraft("manual", { rows: allocations.map(({ stock, weight }) => ({ symbol: stock.symbol, weight })), cash, cap, strategy, review } satisfies Draft);
-  }, [allocations, cash, cap, strategy, review]);
+    writeDraft(draftKey, { rows: allocations.map(({ stock, weight }) => ({ symbol: stock.symbol, weight })), cash, cap, strategy, review } satisfies Draft);
+  }, [draftKey, allocations, cash, cap, strategy, review]);
 
   const query = search.trim().toLowerCase();
   const matching = stocks.filter((stock) => query
@@ -71,7 +75,8 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
   if (review && canReview) {
     return <Composer stocks={stocks} manual={{
       cap: (capPoints ?? TOTAL) / TOTAL,
-      strategy: strategy.trim() || "Manually selected stocks and target weights.",
+      strategy: strategy.trim() || (remix ? `A remix of ${remix.source.name} by @${remix.source.creator}.` : "Manually selected stocks and target weights."),
+      remix: remix?.source,
       onEdit: () => setReview(false),
       basket: {
         cash: (cashPoints ?? 0) / TOTAL,
@@ -173,7 +178,7 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
           <label className="block space-y-1 text-sm font-medium">
             <span>Strategy <span className="font-normal text-ink-3">(optional)</span></span>
             <textarea rows={2} maxLength={300} value={strategy} onChange={(event) => setStrategy(event.target.value)}
-              placeholder="What are you trying to capture with this basket?"
+              placeholder={remix ? "What does your remix change, and why?" : "What are you trying to capture with this basket?"}
               className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-normal outline-none focus:border-brand" />
           </label>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-3 text-sm" aria-live="polite">
