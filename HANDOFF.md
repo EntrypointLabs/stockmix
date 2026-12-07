@@ -25,7 +25,7 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Landing | Our own code (`apps/web/src/components/landing.tsx`, `apps/web/src/app/landing.css`) |
 | Creator fees | Any fee from 0% to 5% per purchase, editable in Creator Studio (cuts at once, rises after 7 days' notice) |
 | Gated baskets | Full holdings only for the creator, holders and past buyers; redacted on the server |
-| Tests | 89, Vitest: engine, fees, gating, wallet linking, Blob sync, oracle sync, vault, deploy |
+| Tests | 150, Vitest: engine, fees, gating, wallet linking, Blob sync, oracle sync, agent API, BaseStonk, vault, deploy |
 
 ## To do by hand
 
@@ -220,6 +220,54 @@ the read endpoints were run against the live API with a throwaway key. Tests moc
 4. `record` right after launch: BaseStonk may take a moment to index the coin, so the client retries.
 5. The "Creator fees earned" figure, read from `/creators/{address}/summary`, on a coin that has traded.
 6. Opening market cap bounds (none are documented), and coin image or metadata, which the form does not send.
+## Bankr agents (7 December 2026)
+
+Bankr (docs.bankr.bot) is a competition partner: an AI agent with its own wallet that people talk to in chat.
+Third parties reach its agents through "skills", folders of instructions contributed by pull request to
+https://github.com/BankrBot/skills. Stockmix now has both halves: a public API an agent can call, and the skill
+that teaches a Bankr agent to use it.
+
+**The API** (`apps/dashboard/src/app/api/agent/`, no key, described in plain text at `/llms.txt` and `/api/agent`):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/agent/v1/indexes` | Published indexes: id, name, creator, fee, share price, link. `?q=` and `?limit=` |
+| `GET /api/agent/v1/indexes/{id}` | One index with rules, basket and vault. Read as a signed-out visitor, so a gated basket shows only its teaser holdings |
+| `POST /api/agent/v1/build` | A description in plain words becomes a proposed basket (`interpret.ts`, falling back to the keyword parser). Nothing is published; the response links to `/create?q=…` for a person to sign in and publish |
+| `POST /api/agent/v1/buy/prepare` | The two unsigned transactions for a buy, in order: USDC `approve(vault, amount)`, then `deposit(usdcIn, minShares)`. `minShares` is the shares expected at the vault's current share price after its fee, less the stated slippage (default 1%) |
+
+Errors are `{"error": {"code", "message"}}`. Limits are 60 reads and 10 POSTs a minute per client IP, counted in
+each server instance's memory (`rate-limit.ts`), so on Vercel they slow a noisy client rather than enforce an exact
+quota. `buy/prepare` only prepares a vault whose on-chain creator is a wallet linked to the index's owner (the same
+rule as basket unlocking), and answers 451 for callers Vercel places in the United States.
+
+**The buy step can't be completed by a Bankr agent yet.** Bankr's wallet API (`POST https://api.bankr.bot/wallet/submit`,
+one transaction per call) sends on main networks only; Base Sepolia is not among them. `buy/prepare` takes the chain
+from `contracts/deployments/84532.json` and says so in its response: `network.testnet: true` and
+`execution.bankrCanExecute: false` with the reason. Listing, reading and building work for a Bankr agent today.
+For buying to work, the vaults must be on Base mainnet (see "Facts about tokenized stocks on Base"), and then
+`agent-chain.ts` must point at that deployment file; `BANKR_CHAIN_IDS` in `agent-api.ts` already lists 8453.
+Two more things to check then: Bankr's servers may call from the United States, which the 451 rule would block,
+and Bankr refuses raw transactions unless the wallet has "Enable arbitrary contract calls" on.
+
+**The skill** is `integrations/bankr/stockmix/`: `SKILL.md`, `catalog.json`, `logo.svg` (the red tile from
+`packages/brand`) and `references/api.md`. It hardcodes the production host, mandate-ecru.vercel.app; change it in
+all three text files if the domain changes. Bankr publishes no schema or validator for `catalog.json`; the file
+copies the shape in their contributing page and an existing skill (`agenticbets`).
+
+**To submit it** (needs the owner's GitHub account; nothing has been sent to Bankr):
+
+1. Merge this work and deploy, then check `https://mandate-ecru.vercel.app/llms.txt` and
+   `https://mandate-ecru.vercel.app/api/agent/v1/indexes` answer.
+2. Run the skill in one agent, as Bankr's guidelines ask. In Bankr: upload `integrations/bankr/stockmix/` as a
+   private skill and ask "what stock indexes are on Stockmix?" and "build me a robotics index, max 25% per company".
+3. Fork https://github.com/BankrBot/skills and create a branch.
+4. Copy `integrations/bankr/stockmix/` to the fork's root as `stockmix/` (the folder name must equal `slug` in
+   `catalog.json`).
+5. Open a pull request with the title and body in `integrations/bankr/PULL_REQUEST.md`, filling in its Testing section.
+6. Once it merges, the skill installs from its GitHub folder at once ("install the stockmix skill from
+   https://github.com/BankrBot/skills/tree/main/stockmix"). It reaches Bankr's catalog only after a holding period
+   whose length Bankr doesn't state, so it may not be listed by the deadline.
 
 ## The competition
 
@@ -307,6 +355,7 @@ apps/dashboard/src/
     terms/, privacy/        Legal pages
     api/desk/route.ts       The main API: sign-in, publish, trade, simulate; every write goes through desk-sync
     api/coin/route.ts       Index coin: prepare a BaseStonk launch, record the coin, read its stats
+    api/agent/              Public API for AI agents (see "Bankr agents"); llms.txt/ serves its description
   components/
     signup-flow.tsx, signup-privy.tsx, account-form.tsx, auth-shell.tsx   Sign-in
     index-view.tsx          Index page; onchain-panel.tsx is its vault panel
@@ -323,12 +372,15 @@ apps/dashboard/src/
     chain.ts                viem: wallet, vault reads, buy, redeem, trim, publish to the factory
     basestonk.ts            BaseStonk API: index-to-launch mapping, prepare, reads (tested); the host lives here
     base-chain.ts           Base mainnet in the browser: session signature, send and confirm a prepared launch
+    agent-api.ts            Agent API shapes and the prepared buy transactions (tested through the routes)
+    agent-chain.ts, agent-index.ts, agent-http.ts, agent-guide.ts, rate-limit.ts   Its chain read, lookup, responses, guide and limits
     index-model.ts          Index type, seed indexes, settle()
     privy-server.ts         Privy settings and token verification
     stocks.ts, universe.ts, market.ts, history.ts, store.ts, format.ts
 packages/ui/tokens.css      Palette, Tailwind theme mapping and base rules for both apps
 packages/config/            webUrl(), dashboardUrl() and the session cookie name
 contracts/                  See contracts/README.md
+integrations/bankr/         The Stockmix skill for Bankr agents and the pull request text
 ```
 
 ## What is real and what is not
