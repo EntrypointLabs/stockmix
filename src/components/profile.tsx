@@ -7,6 +7,8 @@ import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
 import { LinkedWallets } from "./linked-wallets";
 import { avatarColor } from "./nav";
+import { ProfileSkeleton } from "./skeletons";
+import { EmptyIcons, EmptyState, PRIMARY_PILL } from "./ui";
 
 /** Account details after Coinbase's Profile page: an avatar header, then label and value rows that each edit in place. */
 export function Profile() {
@@ -19,13 +21,9 @@ export function Profile() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  if (!ready) return <p role="status" className="pt-6 text-ink-3">Loading your profile…</p>;
-  if (!account) return (
-    <div className="max-w-md pt-6">
-      <p className="text-ink-2">Sign in to see and edit your profile.</p>
-      <SignInLink next="/profile" className="mt-4 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white">Sign in</SignInLink>
-    </div>
-  );
+  if (!ready) return <ProfileSkeleton />;
+  if (!account) return <EmptyState icon={EmptyIcons.lock} title="Sign in to see your profile" body="Pick a username, manage your wallet and sign out from here."
+    action={<SignInLink next="/profile" className={PRIMARY_PILL}>Sign in</SignInLink>} className="pt-20" />;
 
   const generated = account.handle.startsWith("member_");
   const startEdit = () => { setHandle(generated ? "" : account.handle); setError(""); setSaved(false); setEditing(true); };
@@ -85,7 +83,7 @@ export function Profile() {
         <Row label="Username" value={editing ? undefined : `@${account.handle}`} action={editing ? undefined : <EditButton onClick={startEdit} />}>
           {editing && (
             <form onSubmit={save} className="mt-2 grid gap-2">
-              <div className="flex items-center rounded-xl border border-line bg-paper focus-within:border-ink">
+              <div className="flex items-center rounded-xl border border-line bg-paper focus-within:border-brand">
                 <span className="pl-3 text-ink-3">@</span>
                 <input autoFocus aria-label="New username" value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.toLowerCase())}
                   placeholder="yourname" className="h-11 w-full bg-transparent px-1 text-[15px] outline-none" />

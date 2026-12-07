@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type MouseEvent } from "react";
 
 /**
  * One dark app with two sections, after Coinbase Advanced: Invest (portfolio, markets, orders) and Creator (studio,
@@ -54,14 +54,63 @@ export function applyMode(mode: Mode, path: string, remember = true) {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/** Resolves once the client router has committed `href` (or after a timeout), plus a frame for paint. */
+function arrived(href: string) {
+  return new Promise<void>((resolve) => {
+    const start = performance.now();
+    const check = () => {
+      if (location.pathname === href || performance.now() - start > 2000) requestAnimationFrame(() => resolve());
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
+}
+
+/**
+ * Moves between Invest and Creator with a circle that grows from (x, y) and reveals the other section's page.
+ * Uses the View Transitions API, so the old page stays on screen until the new one has rendered; elsewhere an
+ * expanding layer covers the swap.
+ */
+export function switchSection(next: Mode, href: string, navigate: (href: string) => void, x: number, y: number) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go = async () => { applyMode(next, href); navigate(href); await arrived(href); };
+  if (reduce) { void go(); return; }
+
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const frames = [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`];
+  const timing = { duration: 640, easing: "cubic-bezier(0.7, 0, 0.25, 1)" };
+
+  const doc = document as Document & { startViewTransition?: (update: () => Promise<void>) => { ready: Promise<void> } };
+  if (doc.startViewTransition) {
+    doc.startViewTransition(go).ready.then(() => {
+      document.documentElement.animate({ clipPath: frames }, { ...timing, pseudoElement: "::view-transition-new(root)" });
+    }).catch(() => {});
+    return;
+  }
+
+  const layer = document.createElement("div");
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.cssText = "position:fixed;inset:0;z-index:9999;pointer-events:none;background:#1e2025";
+  document.body.appendChild(layer);
+  layer.animate({ clipPath: frames }, timing).finished.then(async () => {
+    await go();
+    layer.animate({ opacity: [1, 0] }, { duration: 260 }).finished.then(() => layer.remove());
+  });
+}
+
 /** The Creator switch at the foot of the rail, like Coinbase's Advanced toggle. On goes to the studio, off to the portfolio. */
 export function ModeToggle({ className = "" }: { className?: string }) {
   const mode = useMode();
   const router = useRouter();
   const on = mode === "creator";
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const href = on ? "/portfolio" : "/creator";
+    router.prefetch(href);
+    switchSection(on ? "invest" : "creator", href, router.push, event.clientX || box.left + box.width / 2, event.clientY || box.top + box.height / 2);
+  };
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label="Creator mode"
-      onClick={() => router.push(on ? "/portfolio" : "/creator")}
+    <button type="button" role="switch" aria-checked={on} aria-label="Creator mode" onClick={toggle}
       className={`flex flex-col items-center gap-1.5 text-[11px] font-medium text-ink-3 hover:text-ink ${className}`}>
       <CreatorIcon />
       Creator

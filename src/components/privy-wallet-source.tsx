@@ -29,11 +29,12 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
   const fund = useRef(addFunds);
   useEffect(() => { fund.current = addFunds; }, [addFunds]);
 
-  const signedIn = ready && walletsReady && authenticated;
+  const loaded = ready && walletsReady;
+  const signedIn = loaded && authenticated;
   const address = (wallet?.address ?? null) as Address | null;
   useEffect(() => {
     report({
-      signedIn, address,
+      ready: loaded, signedIn, address,
       logout: () => end.current(),
       async addFunds(chain, asset) {
         if (!latest.current) await create.current();
@@ -56,6 +57,6 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
         return { provider: await current.getEthereumProvider() as EIP1193Provider, address: current.address as Address };
       },
     });
-  }, [report, signedIn, address]);
+  }, [report, loaded, signedIn, address]);
   return null;
 }

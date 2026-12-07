@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardSkeleton } from "./skeletons";
 import { OnchainPanel } from "./onchain-panel";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -13,7 +14,7 @@ import { shortName, useMarket } from "@/lib/market";
 import { useStore, type Index } from "@/lib/store";
 import { THEME_LABEL, type Stock } from "@/lib/universe";
 import { PriceChart, Spark } from "./chart";
-import { BUY_BUTTON, Chip, Delta, IndexMark, Info, Pills, QUIET_BUTTON, StockIcon, Tabs, Tray, WeightBar, sliceColor } from "./ui";
+import { BUY_BUTTON, Chip, Delta, EmptyIcons, EmptyState, PRIMARY_PILL, IndexMark, Info, Pills, QUIET_BUTTON, StockIcon, Tabs, Tray, WeightBar, sliceColor } from "./ui";
 
 const RANGES = [
   { value: 7, label: "1W" },
@@ -57,13 +58,9 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
 
   if (!index)
     return ready ? (
-      <div className="pt-24 text-center">
-        <h1 className="text-2xl font-medium">{deskError || "No index here"}</h1>
-        <Link href="/explore" className="mt-3 inline-block text-ink-2 underline underline-offset-4">
-          Explore indexes
-        </Link>
-      </div>
-    ) : <p role="status" className="pt-10 text-sm text-ink-2">Loading index…</p>;
+      <EmptyState icon={EmptyIcons.search} title={deskError || "This index doesn’t exist"} body="It may have been removed, or the link is mistyped."
+        action={<Link href="/explore" className={PRIMARY_PILL}>Browse markets</Link>} className="pt-20" />
+    ) : <DashboardSkeleton label="Loading index" />;
 
   const { bySymbol } = market;
   const prices = market.pricesFor(index);
@@ -168,7 +165,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
                   : index.publicBasket ? "Anyone with this link can view this index, including its full basket, and sign in to trade."
                   : "Anyone with this link can see the rules, fee and performance. The full basket unlocks after they buy."}</p>
                 <input aria-label="Share link" readOnly value={shareLink} onFocus={(event) => event.currentTarget.select()}
-                  className="mt-2 w-full rounded-lg border border-line bg-paper px-2 py-1" />
+                  className="mt-2 w-full rounded-lg border border-line bg-paper px-2 py-1 outline-none focus:border-brand" />
               </>
             )}
           </div>
@@ -806,12 +803,12 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
           <p className="mt-4 text-sm text-ink-2">You have no units of this index to sell.</p>
         ) : (
           <>
-            <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
+            <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2 focus-within:border-brand">
               <span className="text-sm font-medium">Amount in dollars</span>
               <input inputMode="decimal" aria-label="Amount in dollars" maxLength={12}
                 value={sellAll ? (holdingCents / 100).toFixed(2) : amount}
                 onChange={(event) => { setAmount(event.target.value.replace(/[^\d.]/g, "")); setSellAll(false); }}
-                placeholder="0.00" className="num w-24 py-1 text-right text-lg font-semibold" />
+                placeholder="0.00" className="num w-24 bg-transparent py-1 text-right text-lg font-semibold outline-none" />
             </label>
             <div className="mt-2 flex flex-wrap gap-2">
               {side === "buy" ? [25, 100, 500, 1000].map((preset) =>
@@ -877,7 +874,7 @@ function MarketCard({ index, working, simulate }: {
           value={symbol}
           onChange={(e) => setSymbol(e.target.value)}
           aria-label="Stock to move"
-          className="h-9 min-w-0 flex-1 rounded-full bg-tray px-3 text-[14px] font-medium outline-none"
+          className="h-9 min-w-0 flex-1 rounded-full border border-transparent bg-tray px-3 text-[14px] font-medium outline-none focus:border-brand"
         >
           {index.positions.map((p) => (
             <option key={p.symbol}>{p.symbol}</option>
