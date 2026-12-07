@@ -17,13 +17,7 @@ export default async function Page({ searchParams }: PageProps<"/create">) {
 
   return (
     <div className="pt-4">
-      <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-[13px] font-medium text-ink-3">
-        <Link href="/explore" className="hover:text-ink">Explore</Link>
-        <span aria-hidden>›</span>
-        <span className="text-ink">New index</span>
-      </nav>
-
-      <h1 className="sr-only">Create an index</h1>
+      <h1 className="sr-only">New index</h1>
       <nav aria-label="Creation method" className="mb-6 flex flex-wrap gap-1">
         <ModeLink href="/create" selected={!describe}>Build manually</ModeLink>
         <ModeLink href="/create?mode=prompt" selected={describe}>Describe an index</ModeLink>
@@ -70,7 +64,7 @@ function DescribeEntry() {
 
 function ModeLink({ href, selected, children }: { href: string; selected: boolean; children: string }) {
   return <Link href={href} scroll={false} aria-current={selected ? "page" : undefined}
-    className={`rounded-full px-3 py-2 text-sm font-semibold ${selected ? "bg-ink text-paper" : "text-ink-2 hover:bg-tray hover:text-ink"}`}>
+    className={`grid min-h-10 place-items-center rounded-full px-4 text-sm font-semibold ${selected ? "bg-ink text-paper" : "text-ink-2 hover:bg-tray hover:text-ink"}`}>
     {children}
   </Link>;
 }

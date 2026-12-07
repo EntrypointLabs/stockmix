@@ -16,7 +16,8 @@ export const exitFor = (next: string) => (next.startsWith("/i/") ? next.replace(
 
 export function AuthShell({ next, onBack, busy = false, children }: {
   next: string;
-  onBack: () => void;
+  /** Omit on the first step, where Back would only repeat Close. */
+  onBack?: () => void;
   busy?: boolean;
   children: ReactNode;
 }) {
@@ -25,7 +26,7 @@ export function AuthShell({ next, onBack, busy = false, children }: {
       <AuthArt />
       <div className="auth-main">
       <header className="auth-bar">
-        <button type="button" className="auth-icon" disabled={busy} aria-label="Back" onClick={onBack}>
+        <button type="button" className="auth-icon" disabled={busy} aria-label="Back" onClick={onBack} style={onBack ? undefined : { visibility: "hidden" }} tabIndex={onBack ? undefined : -1} aria-hidden={onBack ? undefined : true}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
             <path d="M16 10H4.5m0 0L9.5 5m-5 5 5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -72,9 +73,9 @@ function AuthArt() {
           <circle cx="480" cy="52" r="6" fill="#fff" />
         </svg>
         <div className="auth-art-chips">
-          <span>AI Infrastructure <b>+18.4%</b></span>
-          <span>Clean Energy <b>+9.2%</b></span>
-          <span>Space Economy <b>+12.7%</b></span>
+          <span>Robots at Work</span>
+          <span>Chip Makers</span>
+          <span>Compute Stack</span>
         </div>
       </div>
       <div className="auth-art-copy">

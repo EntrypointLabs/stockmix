@@ -30,8 +30,8 @@
   --panel: #0a0b0d;
   --tray: #1e2025;
   --line: #22252b;
-  --brand: #e5484d;
-  --brand-deep: #c93a3f;
+  --brand: #d93a40;
+  --brand-deep: #c2333a;
   --brand-wash: rgb(229 72 77 / 0.14);
   --up: #27ad75;
   --up-line: #27ad75;
@@ -232,7 +232,7 @@ h2 {
 .auth-primary { margin-top: 4px; background: var(--color-brand); color: #fff; }
 .auth-primary:hover:not(:disabled) { background: var(--color-brand-deep); }
 .auth-primary:active:not(:disabled), .auth-social:active:not(:disabled) { transform: scale(0.985); }
-.auth-primary:disabled { background: #ecdcd6; color: #6a5553; cursor: not-allowed; }
+.auth-primary:disabled { background: rgb(11 6 7 / 0.07); color: rgb(11 6 7 / 0.45); cursor: not-allowed; }
 .auth-secondary { min-height: 44px; color: var(--color-ink); }
 .auth-secondary:hover:not(:disabled) { background: var(--color-tray); }
 .auth-switch { margin-top: 10px; }
@@ -301,7 +301,7 @@ h2 {
 .legal-body ul {
   margin-top: 10px;
   max-width: 68ch;
-  color: rgb(11 6 7 / 0.78);
+  color: var(--color-ink-2);
   font-size: 16px;
   line-height: 1.65;
 }

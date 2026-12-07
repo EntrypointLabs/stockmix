@@ -170,7 +170,7 @@ export function Pills<T extends string | number>({
             className={
               size === "lg"
                 ? `whitespace-nowrap rounded-full px-3.5 py-1.5 text-[19px] font-medium tracking-[-0.01em] transition-colors sm:text-[21px] ${on ? "bg-tray text-ink" : "text-ink-3 hover:text-ink"}`
-                : `num whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "bg-brand-wash text-brand" : "text-ink-2 hover:bg-tray hover:text-ink"}`
+                : `num whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors ${on ? "bg-ink text-paper" : "text-ink-2 hover:bg-tray hover:text-ink"}`
             }
           >
             {o.label}
@@ -205,24 +205,12 @@ export function Toggle({
 }
 
 export const BUY_BUTTON =
-  "h-12 w-full rounded-full bg-brand text-[15px] font-semibold text-white transition-[transform,opacity,background-color] hover:bg-brand-deep active:scale-[0.98] disabled:opacity-35";
+  "h-12 w-full rounded-full bg-brand text-[15px] font-semibold text-white transition-[transform,opacity,background-color] hover:bg-brand-deep active:scale-[0.98] disabled:bg-tray disabled:text-ink-3 disabled:active:scale-100";
 
 export const QUIET_BUTTON =
   "h-11 w-full rounded-full text-[14px] font-semibold text-ink transition-colors hover:bg-tray";
 
-/** A small ⓘ that shows a short explanation on hover or focus, so labels can stay short (Coinbase-style). */
-export function Info({ text, label }: { text: string; label: string }) {
-  return (
-    <span className="group relative inline-flex align-middle">
-      <button type="button" aria-label={`About ${label}`} className="grid h-4 w-4 place-items-center rounded-full text-ink-3 transition-colors hover:text-ink focus-visible:text-ink">
-        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M8 7.2v4M8 4.8v.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-      </button>
-      <span role="tooltip" className="pointer-events-none invisible absolute bottom-[calc(100%+6px)] left-1/2 z-30 w-56 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-[12px] font-normal leading-snug text-paper opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
-        {text}
-      </span>
-    </span>
-  );
-}
+export { Info } from "./info";
 
 /** Underlined tab row; the active tab is marked in brand red. */
 export function Tabs<T extends string>({ tabs, value, onChange, label, className = "" }: {

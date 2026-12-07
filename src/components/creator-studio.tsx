@@ -30,9 +30,8 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
       <h1 className="text-3xl font-semibold tracking-tight">Studio</h1>
       <p className="mt-2 max-w-xl text-sm text-ink-2">Track who holds your indexes, what they’ve bought, and the fees you’ve earned.</p>
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Link href="/create" className="inline-flex rounded-full bg-brand px-4 py-2.5 text-sm font-semibold text-white">Build an index</Link>
-        <SignInLink next="/creator" className="text-sm font-semibold underline underline-offset-4">Sign in to view your studio</SignInLink>
-        <p className="basis-full text-sm text-ink-3">You can build and preview an index without an account. You sign in when you publish.</p>
+        <SignInLink next="/creator" className="inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep">Sign in</SignInLink>
+        <p className="basis-full text-sm text-ink-3">You can <Link href="/create" className="text-ink underline underline-offset-4">build and preview an index</Link> without an account. You sign in when you publish.</p>
       </div>
     </section>
   );
@@ -74,13 +73,13 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
 
   return (
     <section>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[20px] font-semibold tracking-[-0.01em]">@{account.handle}</h1>
-        {myRank >= 0 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {ranked.length}</span>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[15px] font-medium text-ink-2">@{account.handle}</h1>
+        {myRank >= 0 && ranked.length > 1 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {ranked.length}</span>}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Fees earned" value={usd(earnings)} info="Creator fees from other accounts’ buys, credited to your buying power as orders fill." trend={cumulative("fees")} accent />
+        <Kpi label="Fees earned" value={usd(earnings)} info="Creator fees from other accounts’ buys, credited to your buying power as orders fill." trend={cumulative("fees")} />
         <Kpi label="Buy volume" value={usd(volume)} info="Total dollars other accounts have put into your indexes." trend={cumulative("volume")} />
         <Kpi label="Buyers’ orders" value={purchases.toLocaleString()} info="Buy orders from accounts other than yours." trend={cumulative("buys")} />
         <Kpi label="Holders" value={holders.toLocaleString()} info="Other accounts holding units of your indexes right now." sub={`${compactUsd(assets)} in your indexes`} />
@@ -94,7 +93,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
               <div className="flex rounded-full bg-tray p-0.5 text-[12.5px] font-semibold" role="group" aria-label="Chart metric">
                 {(["fees", "volume"] as const).map((m) => (
                   <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)}
-                    className={`rounded-full px-3 py-1 transition-colors ${metric === m ? "bg-brand text-white" : "text-ink-2 hover:text-ink"}`}>{m === "fees" ? "Fees" : "Volume"}</button>
+                    className={`min-h-9 rounded-full px-3.5 py-1 transition-colors ${metric === m ? "bg-ink text-paper" : "text-ink-2 hover:text-ink"}`}>{m === "fees" ? "Fees" : "Volume"}</button>
                 ))}
               </div>
             </div>
@@ -125,7 +124,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                             <Link href={`/i/${index.id}`} className="block truncate text-[14px] font-semibold hover:underline">{index.name}</Link>
                             <span className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-ink-3">
                               {feeLabel(index.mandate.feeBps)} fee · {index.publicBasket ? "public" : "buyers only"}
-                              {index.pending && <span className="rounded bg-brand-wash px-1.5 py-0.5 font-semibold text-brand">Trim needs approval</span>}
+                              {index.pending && <span className="rounded bg-tray px-1.5 py-0.5 font-semibold text-ink">Trim needs approval</span>}
                             </span>
                           </div>
                         </div>
@@ -176,7 +175,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
               <ul className="space-y-1 px-2 py-2">
                 {topHolders.map((h, i) => (
                   <li key={`${h.handle}-${h.index}`} className="relative flex items-center justify-between rounded-md px-2 py-1.5 text-[13px]">
-                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-md bg-brand-wash" style={{ width: `${(h.value / topHolders[0].value) * 100}%` }} />
+                    <span aria-hidden className="absolute inset-y-0.5 left-0 rounded-md bg-tray" style={{ width: `${(h.value / topHolders[0].value) * 100}%` }} />
                     <span className="relative flex min-w-0 items-center gap-2"><span className="num w-3 text-[11px] text-ink-3">{i + 1}</span><span className="truncate font-semibold">@{h.handle}</span></span>
                     <span className="num relative font-semibold">{usd(h.value)}</span>
                   </li>
@@ -189,9 +188,9 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
             {ranked.length ? <ol className="divide-y divide-line">
               {ranked.slice(0, 6).map((c, i) => (
                 <li key={c.handle}>
-                  <Link href={`/u/${encodeURIComponent(c.handle)}`} className={`grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-tray ${c.handle === account.handle ? "bg-brand-wash" : ""}`}>
-                    <span className={`num text-[12px] font-bold ${i < 3 ? "text-brand" : "text-ink-3"}`}>{i + 1}</span>
-                    <span className="truncate font-semibold">@{c.handle}{c.handle === account.handle && <span className="ml-1.5 text-[11px] font-medium text-brand">You</span>}</span>
+                  <Link href={`/u/${encodeURIComponent(c.handle)}`} className={`grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-tray ${c.handle === account.handle ? "bg-tray" : ""}`}>
+                    <span className={`num text-[12px] font-semibold ${i < 3 ? "text-ink" : "text-ink-3"}`}>{i + 1}</span>
+                    <span className="truncate font-semibold">@{c.handle}{c.handle === account.handle && <span className="ml-1.5 text-[12px] font-medium text-ink-3">You</span>}</span>
                     <span className="num text-right"><span className="font-semibold">{compactUsd(c.assets)}</span><span className="ml-2 text-[11.5px] text-ink-3">{c.holders} holders</span></span>
                   </Link>
                 </li>
@@ -216,10 +215,10 @@ function Panel({ title, aside, children }: { title: string; aside?: string; chil
   );
 }
 
-function Kpi({ label, value, info, trend, sub, accent }: { label: string; value: string; info: string; trend?: number[]; sub?: string; accent?: boolean }) {
+function Kpi({ label, value, info, trend, sub }: { label: string; value: string; info: string; trend?: number[]; sub?: string }) {
   const flat = !trend || trend.every((v) => v === trend[0]);
   return (
-    <div className={`rounded-2xl border p-4 ${accent ? "border-brand/40 bg-brand-wash" : "border-line bg-panel"}`}>
+    <div className="rounded-2xl border border-line bg-panel p-4">
       <dt className="flex items-center gap-1 text-[12.5px] text-ink-3">{label}<Info text={info} label={label} /></dt>
       <dd className="num mt-1.5 text-[22px] font-semibold tracking-[-0.01em]">{value}</dd>
       {trend && !flat ? <Spark values={trend} fill className="mt-2 h-8 w-full" />
@@ -294,7 +293,7 @@ function IndexSettings({ index }: { index: Index }) {
           </span>
         </label>
         <button type="submit" disabled={busy || next === null || (next === current && !pending)}
-          className="h-9 rounded-full bg-brand px-4 font-semibold text-white disabled:opacity-40">
+          className="h-10 rounded-full bg-brand px-4 font-semibold text-white hover:bg-brand-deep disabled:bg-paper disabled:text-ink-3">
           {next !== null && next > current ? "Schedule rise" : next === current && pending ? "Cancel rise" : "Update fee"}
         </button>
       </form>

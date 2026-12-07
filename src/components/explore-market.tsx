@@ -9,7 +9,7 @@ import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
 import { THEME_LABEL, type Stock, type Theme } from "@/lib/universe";
 import { Spark } from "./chart";
-import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL, Pills } from "./ui";
+import { Delta, EmptyIcons, EmptyState, IndexMark, PRIMARY_PILL, Pills, Tabs } from "./ui";
 
 type Filter = "all" | Theme;
 
@@ -61,11 +61,14 @@ export function ExploreMarket({ stocks, initialIndexes }: {
   const gainers = byD1.filter((r) => r.d1 > 0).slice(0, 3);
   const losers = [...byD1].reverse().filter((r) => r.d1 < 0).slice(0, 3);
   const mostHeld = [...rows].sort((a, b) => b.index.holders - a.index.holders || b.assets - a.assets).slice(0, 3);
+  const hasHolders = rows.some((r) => r.index.holders > 0);
+  const searching = query.trim().length > 0;
+  const columns = hasHolders ? "lg:grid-cols-[minmax(0,1.6fr)_96px_80px_80px_150px_84px_96px]" : "lg:grid-cols-[minmax(0,1.6fr)_96px_80px_80px_150px]";
   const maxMove = Math.max(0.005, ...rows.map((r) => Math.abs(r.d1)));
 
-  const header = (key: SortKey, label: string, className = "") => (
+  const header = (key: SortKey, label: string, show = "inline-flex") => (
     <button type="button" onClick={() => toggleSort(key)} aria-label={`Sort by ${label}`}
-      className={`inline-flex items-center justify-end gap-1 transition-colors hover:text-ink ${sort?.key === key ? "text-brand" : ""} ${className}`}>
+      className={`${show} min-h-9 items-center justify-end gap-1 transition-colors hover:text-ink ${sort?.key === key ? "text-ink" : ""}`}>
       {label}
       <svg width="8" height="10" viewBox="0 0 8 10" aria-hidden>
         <path d="M4 0 7.5 4h-7z" style={{ fill: "currentColor", opacity: sort?.key === key && sort.dir === 1 ? 1 : 0.3 }} />
@@ -77,7 +80,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
   return (
     <>
       <section className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3 pb-5" aria-labelledby="explore-title">
-        <h1 id="explore-title" className="sr-only">Explore</h1>
+        <h1 id="explore-title" className="sr-only">Markets</h1>
         <p className="text-[15px] text-ink-2">Every index, its price and how it moved.</p>
         <div className="relative w-full sm:w-[340px]">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-3">
@@ -89,21 +92,22 @@ export function ExploreMarket({ stocks, initialIndexes }: {
         </div>
       </section>
 
-      {/* Overview panels, Binance-markets style: who's up, who's down, who's held. */}
-      <section className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3" aria-label="Market overview">
+      {/* Overview panels: who's up, who's down, who's held. A search hides them so results sit under the field. */}
+      {!searching && <>
+      <section className={`-mx-5 flex snap-x gap-3 overflow-x-auto px-5 md:mx-0 md:grid md:overflow-visible md:px-0 ${hasHolders ? "md:grid-cols-3" : "md:grid-cols-2"}`} aria-label="Market overview">
         <MoverPanel title="Top gainers" tag="1D" rows={gainers} metric={(r) => <Delta value={r.d1} />} empty="No index is up today." />
         <MoverPanel title="Top losers" tag="1D" rows={losers} metric={(r) => <Delta value={r.d1} />} empty="No index is down today." />
-        <MoverPanel title="Most held" tag="Holders" rows={mostHeld} metric={(r) => <span className="num font-semibold">{r.index.holders.toLocaleString()}</span>} empty="No holders yet." />
+        {hasHolders && <MoverPanel title="Most held" tag="Holders" rows={mostHeld} metric={(r) => <span className="num font-semibold">{r.index.holders.toLocaleString()}</span>} empty="No holders yet." />}
       </section>
 
-      <section className="mt-3 rounded-2xl border border-line bg-panel p-4" aria-labelledby="heatmap-title">
+      <section className="mt-3 hidden rounded-2xl border border-line bg-panel p-4 md:block" aria-labelledby="heatmap-title">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="heatmap-title" className="text-[14px] font-semibold">Heatmap · 1D</h2>
           <span className="flex items-center gap-2 text-[11.5px] text-ink-3">
             <span className="num">−{(maxMove * 100).toFixed(1)}%</span>
             <span className="h-2 w-28 rounded-full" style={{ background: "linear-gradient(90deg, var(--down-line), var(--tray), var(--up-line))" }} />
             <span className="num">+{(maxMove * 100).toFixed(1)}%</span>
-            <span className="ml-2">Size: assets</span>
+            {hasHolders && <span className="ml-2">Size: assets</span>}
           </span>
         </div>
         <ul className="flex flex-wrap gap-1.5">
@@ -112,7 +116,7 @@ export function ExploreMarket({ stocks, initialIndexes }: {
             return (
               <li key={index.id} style={{ flex: `${Math.max(1, Math.sqrt(assets / 1000))} 1 150px` }}>
                 <Link href={`/i/${index.id}`} className="flex h-[84px] flex-col justify-between rounded-lg p-2.5 transition-[filter] hover:brightness-110"
-                  style={{ background: `color-mix(in oklch, ${d1 >= 0 ? "var(--up-line)" : "var(--down-line)"} ${Math.round(18 + strength * 72)}%, var(--panel))`, color: strength > 0.45 ? "#fff" : "var(--ink)" }}>
+                  style={{ background: `color-mix(in oklch, ${d1 >= 0 ? "var(--up-line)" : "var(--down-line)"} ${Math.round(18 + strength * 42)}%, var(--panel))` }}>
                   <span className="truncate text-[13px] font-semibold">{index.name}</span>
                   <span className="num text-[15px] font-bold">{d1 >= 0 ? "+" : "−"}{Math.abs(d1 * 100).toFixed(2)}%</span>
                 </Link>
@@ -121,54 +125,51 @@ export function ExploreMarket({ stocks, initialIndexes }: {
           })}
         </ul>
       </section>
+      </>}
 
-      <section className="mt-8" aria-label="Index market">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Pills options={[
-            { value: "all", label: "All indexes" },
-            { value: "community", label: "Community" },
-            { value: "sample", label: "Samples" },
-          ]} value={source} onChange={setSource} />
-          <span className="text-xs tabular-nums text-ink-3" aria-live="polite">
+      <section className={searching ? "" : "mt-6 md:mt-8"} aria-label="Index market">
+        <Tabs label="Index source" tabs={[
+          { value: "all", label: "All indexes" },
+          { value: "community", label: "Community" },
+          { value: "sample", label: "Samples" },
+        ]} value={source} onChange={setSource} />
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <Pills options={FILTERS} value={filter} onChange={setFilter} />
+          <span className="hidden shrink-0 text-[13px] tabular-nums text-ink-3 sm:block" aria-live="polite">
             {shown.length} {shown.length === 1 ? "index" : "indexes"}
           </span>
         </div>
-        <div className="mb-3">
-          <Pills options={FILTERS} value={filter} onChange={setFilter} />
-        </div>
 
-        <div className="mt-5">
-          <div className="grid grid-cols-[minmax(0,1fr)_68px_64px] items-center gap-x-3 border-b border-line px-1 pb-2.5 text-[12.5px] font-medium text-ink-3 lg:grid-cols-[minmax(0,1.6fr)_96px_80px_80px_150px_84px_96px]">
+        <div className="mt-4">
+          <div className={`grid grid-cols-[minmax(0,1fr)_76px_64px] items-center gap-x-3 border-b border-line px-1 pb-1 text-[13px] font-medium text-ink-3 ${columns}`}>
             <span>Index</span>
             {header("price", "Price")}
             {header("d1", "1D")}
             {header("d30", "30D", "hidden lg:inline-flex")}
             <span className="hidden text-center lg:block">{historyLabel()} · 30D</span>
-            {header("holders", "Holders", "hidden lg:inline-flex")}
-            {header("assets", "Assets", "hidden lg:inline-flex")}
+            {hasHolders && header("holders", "Holders", "hidden lg:inline-flex")}
+            {hasHolders && header("assets", "Assets", "hidden lg:inline-flex")}
           </div>
           <ul>
             {shown.map(({ index, nav, d1, d30, series, assets, weights }) => (
               <li key={index.id} className="border-b border-line last:border-0">
                 <Link
                   href={`/i/${index.id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_68px_64px] items-center gap-x-3 rounded-xl px-1 py-3.5 transition-colors hover:bg-tray/70 lg:grid-cols-[minmax(0,1.6fr)_96px_80px_80px_150px_84px_96px]"
+                  className={`grid grid-cols-[minmax(0,1fr)_76px_64px] items-center gap-x-3 rounded-xl px-1 py-3.5 transition-colors hover:bg-tray/70 ${columns}`}
                 >
                   <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <IndexMark weights={weights} hue={index.hue} size={30} />
                     <div className="min-w-0">
                       <span className="block break-words text-[14px] font-semibold leading-snug sm:text-[15px]">{index.name}</span>
-                      <span className="block truncate text-[12.5px] text-ink-3">{index.sample ? "Mandate sample" : `@${index.creator}`} · {basketLine(index)}</span>
+                      <span className="block truncate text-[13px] text-ink-3">{index.sample ? "" : `@${index.creator} · `}{basketLine(index)}</span>
                     </div>
                   </div>
                   <span className="num text-right text-[15px] font-semibold">{usd(nav)}</span>
                   <Delta value={d1} className="justify-end text-[14px]" />
-                  <Delta value={d30} className="hidden justify-end text-[14px] lg:flex" />
+                  <span className="hidden justify-end lg:flex"><Delta value={d30} className="text-[14px]" /></span>
                   <Spark values={series.slice(-30)} className="mx-auto hidden h-9 w-[120px] lg:block" />
-                  <span className="num hidden text-right text-[14px] text-ink-2 lg:block">
-                    {index.holders.toLocaleString()}
-                  </span>
-                  <span className="num hidden text-right text-[14px] text-ink-2 lg:block">{compactUsd(assets)}</span>
+                  {hasHolders && <span className="num hidden text-right text-[14px] text-ink-2 lg:block">{index.holders.toLocaleString()}</span>}
+                  {hasHolders && <span className="num hidden text-right text-[14px] text-ink-2 lg:block">{compactUsd(assets)}</span>}
                 </Link>
               </li>
             ))}
@@ -217,7 +218,7 @@ function MoverPanel({ title, tag, rows, metric, empty }: {
   title: string; tag: string; rows: Row[]; metric: (row: Row) => React.ReactNode; empty: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-panel p-4">
+    <div className="min-w-[84%] snap-start rounded-2xl border border-line bg-panel p-4 md:min-w-0">
       <h2 className="flex items-center justify-between text-[14px] font-semibold">{title}<span className="rounded-md bg-tray px-1.5 py-0.5 text-[11px] font-medium text-ink-3">{tag}</span></h2>
       {rows.length ? (
         <ol className="mt-2">

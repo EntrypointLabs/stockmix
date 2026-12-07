@@ -26,7 +26,7 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
   return (
     <section className="pt-8 sm:pt-12">
       <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-[13px] text-ink-3">
-        <Link href="/explore" className="hover:text-ink">Explore</Link><span aria-hidden>›</span><span className="text-ink">@{name}</span>
+        <Link href="/explore" className="hover:text-ink">Markets</Link><span aria-hidden>›</span><span className="text-ink">@{name}</span>
       </nav>
       <div className="flex items-start justify-between gap-4">
         <h1 className="min-w-0 break-words text-[40px] font-bold leading-[1.05] tracking-[-0.035em]">@{name}</h1>
@@ -48,12 +48,12 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
                   <IndexMark weights={weights} hue={index.hue} size={30} />
                   <div className="min-w-0">
                     <span className="block break-words text-[15px] font-medium leading-snug">{index.name}</span>
-                    <span className="block text-[12px] text-ink-3">{index.locked?.holdings ?? index.positions.length} stocks</span>
+                    <span className="block text-[13px] text-ink-3">{index.locked?.holdings ?? index.positions.length} stocks</span>
                   </div>
                 </div>
                 <span className="num text-right text-[15px] font-medium">{usd(nav)}</span>
                 <Delta value={d1} className="justify-end text-[14px]" />
-                <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{index.holders.toLocaleString()} holders</span>
+                <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{index.holders > 0 ? `${index.holders.toLocaleString()} ${index.holders === 1 ? "holder" : "holders"}` : ""}</span>
               </Link>
             </li>
           ))}

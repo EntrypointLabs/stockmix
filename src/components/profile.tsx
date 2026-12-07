@@ -64,12 +64,12 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
   const trades = orders.length;
 
   return (
-    <div className="grid max-w-[720px] gap-5">
+    <div className="mx-auto grid w-full max-w-[720px] grid-cols-[minmax(0,1fr)] gap-5">
       {sharing && <ShareDialog onClose={() => setSharing(false)} subject={profileSubject(account.handle,
         cost > 0 ? { change: value / cost - 1, pnl: value - cost } : null,
         [["Indexes", String(published)], ["Holders", holderCount.toLocaleString()], ["Trades", String(orders.length)]])} />}
       {generated && !editing && (
-        <div className="flex items-center justify-between gap-4 rounded-2xl bg-brand-wash px-5 py-4">
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-tray px-5 py-4">
           <p className="text-[14px] font-medium text-ink">Pick a username. Right now people see <b>@{account.handle}</b>.</p>
           <button type="button" onClick={startEdit} className="shrink-0 rounded-full bg-brand px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep">Choose username</button>
         </div>
@@ -82,7 +82,7 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
             {account.avatar ? <img src={account.avatar} alt="" className="h-full w-full object-cover" /> : account.handle.replace(/^member_/, "").slice(0, 1)}
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[24px] font-bold tracking-[-0.02em]">@{account.handle}</h1>
+            <h1 className="truncate text-[20px] font-bold tracking-[-0.02em] sm:text-[24px]">@{account.handle}</h1>
             <p className="truncate text-[14px] text-ink-3">{account.email || "Signed in with Google, Apple or email code"}</p>
           </div>
           <ShareButton onClick={() => setSharing(true)} />
@@ -103,25 +103,25 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
                 <input autoFocus aria-label="New username" value={handle} maxLength={20} onChange={(e) => setHandle(e.target.value.toLowerCase())}
                   placeholder="yourname" className="h-11 w-full bg-transparent px-1 text-[15px] outline-none" />
               </div>
-              <p className="text-[12.5px] text-ink-3">3 to 20 lowercase letters, numbers or underscores. Your published indexes show the new name.</p>
+              <p className="text-[13px] text-ink-3">3 to 20 lowercase letters, numbers or underscores. Your published indexes show the new name.</p>
               {error && <p role="alert" className="text-[13px] font-medium text-down">{error}</p>}
               <div className="flex gap-2">
-                <button type="submit" disabled={busy} className="rounded-full bg-brand px-5 py-2 text-[13px] font-semibold text-white hover:bg-brand-deep disabled:opacity-60">{busy ? "Saving…" : "Save"}</button>
-                <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 py-2 text-[13px] font-semibold text-ink-2 hover:bg-tray">Cancel</button>
+                <button type="submit" disabled={busy} className="h-10 rounded-full bg-brand px-5 text-[13px] font-semibold text-white hover:bg-brand-deep disabled:bg-tray disabled:text-ink-3">{busy ? "Saving…" : "Save"}</button>
+                <button type="button" onClick={() => setEditing(false)} className="h-10 rounded-full px-4 text-[13px] font-semibold text-ink-2 hover:bg-tray">Cancel</button>
               </div>
             </form>
           )}
           {saved && !editing && <p role="status" className="mt-1 text-[13px] font-medium text-up">Username saved.</p>}
         </Row>
         <Row label="Email" value={account.email || "Managed by your sign-in"} />
-        <Row label="Mandate wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first buy on-chain"} />
+        <Row label="Mandate wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"} />
       </Section>
 
       <LinkedWallets />
 
       <Section title="Session">
-        <Row label="Sign out" value="Sign out of Mandate on this browser." action={
-          <button type="button" onClick={() => void signOut()} disabled={busy} className="text-[14px] font-semibold text-down hover:underline disabled:opacity-60">Sign out</button>
+        <Row label="This browser" value="Sign out of Mandate on this browser." action={
+          <button type="button" onClick={() => void signOut()} disabled={busy} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-[#2b2e35] disabled:text-ink-3">Sign out</button>
         } />
       </Section>
     </div>
@@ -139,7 +139,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Row({ label, value, action, children }: { label: string; value?: string; action?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-6 py-4">
+    <div className="flex items-center justify-between gap-4 px-6 py-4">
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-semibold">{label}</p>
         {value && <p className="truncate text-[14px] text-ink-3">{value}</p>}
@@ -151,7 +151,7 @@ function Row({ label, value, action, children }: { label: string; value?: string
 }
 
 function EditButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="text-[14px] font-semibold text-brand hover:underline">Edit</button>;
+  return <button type="button" onClick={onClick} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-[#2b2e35]">Edit</button>;
 }
 
 function Stat({ label, value }: { label: string; value: number }) {

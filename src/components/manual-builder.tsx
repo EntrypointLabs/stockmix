@@ -48,7 +48,7 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
     const exact = Number(b.symbol.toLowerCase() === query) - Number(a.symbol.toLowerCase() === query);
     return exact || Number(hasQuote(b)) - Number(hasQuote(a)) || a.symbol.localeCompare(b.symbol);
   });
-  const visibleStocks = matching.slice(0, 12);
+  const visibleStocks = matching;
   const cashPoints = basisPoints(cash);
   const capPoints = basisPoints(cap);
   const weights = allocations.map(({ weight }) => basisPoints(weight));
@@ -93,7 +93,7 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
             aria-label="Search stocks" placeholder="Search by name or ticker" className={`${inputStyle} w-full`} />
         </div>
-        <ul className="max-h-64 divide-y divide-line overflow-y-auto border-t border-line lg:max-h-[430px]">
+        <ul className="divide-y divide-line border-t border-line">
           {visibleStocks.map((stock) => {
             const selected = allocations.some((row) => row.stock.symbol === stock.symbol);
             const available = hasQuote(stock);
@@ -102,12 +102,12 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
                 <StockIcon stock={stock} size={28} />
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-medium">{stock.name}</p>
-                  <p className="text-xs text-ink-3">{stock.symbol} · {available ? usd(stock.price ?? 0) : "No price available"}</p>
+                  <p className="text-[13px] text-ink-3">{stock.symbol} · {available ? usd(stock.price ?? 0) : "No price available"}</p>
                 </div>
                 <button type="button" aria-label={`${selected ? "Added" : "Add"} ${stock.symbol}`}
                   disabled={selected || !available || allocations.length >= MAX_HOLDINGS}
                   onClick={() => setAllocations((current) => [...current, { stock, weight: "" }])}
-                  className="rounded-full border border-line px-3 py-1.5 text-sm font-semibold hover:bg-tray disabled:opacity-50">
+                  className="min-h-10 min-w-[68px] rounded-full bg-tray px-3.5 text-sm font-semibold hover:bg-[#2b2e35] disabled:bg-transparent disabled:text-ink-3">
                   {selected ? "Added" : "Add"}
                 </button>
               </li>
@@ -115,9 +115,6 @@ export function ManualBuilder({ stocks }: { stocks: Stock[] }) {
           })}
         </ul>
         {!visibleStocks.length && <EmptyState icon={EmptyIcons.search} title="No stocks match" body="Try a ticker like AAPL or part of a company name." className="py-8" />}
-        {matching.length > visibleStocks.length && (
-          <p className="border-t border-line px-4 py-3 text-xs text-ink-3">Showing {visibleStocks.length} of {matching.length}. Search by ticker to narrow results.</p>
-        )}
       </Tray>
 
       <Tray label="Set allocations" aside={`${allocations.length} / ${MAX_HOLDINGS} stocks`}>

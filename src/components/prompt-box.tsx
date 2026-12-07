@@ -31,7 +31,7 @@ export function PromptBox({ initial = "", autoFocus = false }: { initial?: strin
       <button
         type="submit"
         disabled={!text.trim()}
-        className="h-10 shrink-0 rounded-full bg-brand px-4 text-[13px] font-semibold text-white transition-[transform,opacity] active:scale-[0.97] disabled:opacity-30"
+        className="h-10 shrink-0 rounded-full bg-brand px-4 text-[13px] font-semibold text-white transition-[transform,background-color] hover:bg-brand-deep active:scale-[0.97] disabled:bg-tray disabled:text-ink-3"
       >
         Build
       </button>

@@ -145,8 +145,8 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   const value = Number(amount);
 
   return (
-    <div className={vault ? "order-first" : undefined}>
-    <Tray label={vault ? "Buy on-chain" : "On-chain vault"} aside="Base Sepolia testnet">
+    <div>
+    <Tray label={vault ? "Buy on-chain" : "On-chain vault"} aside="Base Sepolia">
       <div className="space-y-3 px-4 py-4 text-[14px] sm:px-5">
         {!vault ? (
           mine ? (
@@ -158,7 +158,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
                   {busy === "publish" ? "Publishing…" : "Publish on Base Sepolia"}
                 </button>
               )}
-              {!canConnect && <p className="text-ink-3">Sign in again to publish from your Mandate wallet, or install a browser wallet.</p>}
+              {!canConnect && <p className="text-ink-3">Sign in again to publish from your Mandate wallet.</p>}
             </>
           ) : <p className="text-ink-3">This index isn’t on-chain yet.</p>
         ) : state && (
@@ -182,11 +182,11 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
                 </button>
               ) : (
                 embedded === undefined ? (
-                  <button type="button" className="auth-primary" disabled>Install a browser wallet</button>
+                  <p className="text-ink-3">On-chain buying opens here once your Mandate wallet is ready. You can buy from the Trade card now.</p>
                 ) : account && (embedded === null || !embedded.ready) ? <Skeleton className="h-[50px] rounded-full" /> : (
                   <>
                     <SignInLink next={`/i/${index.id}`} className="auth-primary block text-center">{account ? "Sign in again to use your Mandate wallet" : "Sign in to buy"}</SignInLink>
-                    <p className="text-[13px] text-ink-3">Signing in gives you a wallet. Nothing to install, and gas on the testnet is on us.</p>
+                    <p className="text-[13px] text-ink-3">Signing in gives you a wallet. Nothing to install, and gas is on us.</p>
                   </>
                 )
               )
@@ -242,7 +242,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
               </>
             )}
             {state.trim.needed && (
-              <div className="rounded-xl bg-note p-3">
+              <div className="rounded-xl bg-tray p-3">
                 <p>A holding is over its cap. Trimming sells {(state.trim.turnover * 100).toFixed(1)}% of the vault back to cash.</p>
                 {(state.trim.allowed || isCreator || !wallet) && (
                   <button type="button" className="auth-secondary" disabled={!!busy || (!state.trim.allowed && !isCreator && !!wallet)}

@@ -13,7 +13,7 @@ import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { PriceChart } from "./chart";
 import { PromptBox } from "./prompt-box";
-import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
+import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, Skeleton, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
 
 const AUTO_LIMITS = [0.05, 0.1, 0.2];
 const HUE = 152;
@@ -125,7 +125,10 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   if (reading) return (
     <div>
       <PromptBox initial={query} />
-      <p role="status" className="mt-8 text-[15px] text-ink-2">Reading your description and picking stocks…</p>
+      <div role="status" aria-label="Reading your description and picking stocks" className="mt-8 grid gap-4">
+        <p className="text-[15px] text-ink-2">Reading your description and picking stocks…</p>
+        {[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-14 w-full rounded-xl" />)}
+      </div>
     </div>
   );
 
@@ -147,7 +150,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
             {prefs.exclusions.map((x) => (
               <Chip key={x}>No {EXCLUSION_LABEL[x]}</Chip>
             ))}
-            <Chip>Max {exactPct(cap)} per company</Chip>
+            {cap < 1 && <Chip>Max {exactPct(cap)} per company</Chip>}
             <Chip>{prefs.cash > 0 ? `${exactPct(cashFloor)} cash` : "No cash reserve"}</Chip>
           </div>
 
@@ -190,10 +193,10 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
           {preview === "basket" && (
             <div className="space-y-4">
               {requestedIssues.length > 0 && (
-                <ul aria-label="Basket exceptions" className="space-y-2 rounded-[18px] bg-note px-4 py-3">
+                <ul aria-label="Basket exceptions" className="space-y-2 rounded-2xl bg-tray px-4 py-3">
                   {requestedIssues.map((f) => (
                     <li key={f.title} className="text-sm">
-                      <p className="font-semibold text-down">{f.title}</p>
+                      <p className="font-semibold">{f.title}</p>
                       <p className="mt-0.5 text-ink-2">{f.detail}</p>
                     </li>
                   ))}
@@ -282,7 +285,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
               <dl className="divide-y divide-line text-[14px]">
                 <ReviewRow k="Name" v={name.trim()} />
                 <ReviewRow k="Holdings" v={basket.holdings.map((h) => `${h.symbol} ${exactPct(h.weight)}`).join(" · ")} />
-                <ReviewRow k="Max per company" v={exactPct(cap)} />
+                <ReviewRow k="Max per company" v={cap < 1 ? exactPct(cap) : "No limit"} />
                 <ReviewRow k="Cash reserve" v={cashFloor > 0 ? exactPct(cashFloor) : "None"} />
                 <ReviewRow k="Trims on its own" v={autoTrim ? `Yes, up to ${pct(maxAutoTrade, 0)} at a time` : "No, asks you first"} />
                 <ReviewRow k="Your fee" v={feeLabel(feeBps)} />
@@ -321,7 +324,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="GiftED 2027"
+                  placeholder="AI Leaders"
                   maxLength={32}
                   className="mt-1.5 w-full rounded-xl border border-line px-3.5 py-2.5 text-[15px] outline-none placeholder:text-ink-3 focus:border-brand"
                 />
@@ -330,7 +333,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
 
               <div>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-[14px] font-medium">Trim back to {exactPct(cap)} without asking</span>
+                  <span className="text-[14px] font-medium">{cap < 1 ? `Trim back to ${exactPct(cap)} without asking` : "Rebalance without asking"}</span>
                   <Toggle on={autoTrim} onChange={setAutoTrim} label="Trim automatically" />
                 </div>
                 {autoTrim ? (

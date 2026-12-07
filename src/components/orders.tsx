@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { SignInLink } from "./auth-shell";
 import { Transactions } from "./portfolio";
@@ -15,9 +14,8 @@ export function Orders() {
     action={<SignInLink next="/orders" className={PRIMARY_PILL}>Sign in</SignInLink>} className="pt-20" />;
   return (
     <section aria-labelledby="orders-title">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+      <div className="border-b border-line px-5 py-4">
         <h1 id="orders-title" className="text-[16px] font-semibold">All orders <span className="ml-1 font-medium text-ink-3">{orders.length}</span></h1>
-        <Link href="/explore" className="rounded-full bg-tray px-4 py-1.5 text-[13px] font-semibold hover:bg-[#2b2e35]">Trade</Link>
       </div>
       <Transactions orders={orders} />
     </section>
