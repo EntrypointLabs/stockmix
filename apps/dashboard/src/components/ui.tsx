@@ -217,12 +217,12 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, className
   tabs: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; className?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className={`flex gap-1 overflow-x-auto border-b border-line ${className}`}>
+    <div role="tablist" aria-label={label} className={`flex overflow-x-auto border-b border-line [scrollbar-width:none] sm:gap-1 ${className}`}>
       {tabs.map((t) => {
         const on = t.value === value;
         return (
           <button key={t.value} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.value)}
-            className={`-mb-px whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-[14px] font-semibold transition-colors ${on ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
+            className={`-mb-px flex-auto whitespace-nowrap border-b-2 px-1 pb-2.5 pt-1 text-[14px] font-semibold transition-colors sm:flex-none sm:px-3 ${on ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
             {t.label}
           </button>
         );

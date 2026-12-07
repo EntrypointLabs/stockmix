@@ -176,20 +176,24 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
             <Section id="indexes" title="Indexes" value={usd(invested)} open={open.indexes} onToggle={() => setOpen((o) => ({ ...o, indexes: !o.indexes }))}
               note={returns !== 0 ? <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))}</span> : undefined}>
               {positions.length ? (
-                <Table head={["Name", "Units", "Value", "Return", "Allocation", ""]} hideOnPhone={[1, 3]}>
+                <Table head={["Name", "Units", "Value", "Return", "Allocation", ""]} hideOnPhone={[1, 3, 4]}>
                   {positions.map(({ index, value, cost, nav, weights }) => (
                     <tr key={index.id} className="hover:bg-tray/50">
                       <Cell>
-                        <Link href={`/i/${index.id}`} className="flex items-center gap-2.5">
+                        <Link href={`/i/${index.id}`} className="flex min-w-0 items-center gap-2.5">
                           <IndexMark weights={weights} hue={index.hue} size={22} />
-                          <span className="truncate font-semibold">{index.name}</span>
+                          <span className="block max-w-[26vw] truncate font-semibold sm:max-w-none">{index.name}</span>
                         </Link>
                       </Cell>
                       <Cell right muted phoneHidden>{held[index.id].tokens.toFixed(4)}</Cell>
-                      <Cell right>{usd(value)}</Cell>
+                      <Cell right>
+                        {usd(value)}
+                        {/* Phones fold the allocation under the value instead of a column of its own. */}
+                        <span className="block whitespace-nowrap text-[12px] text-ink-3 sm:hidden">{pct(pctOf(value))} of balance</span>
+                      </Cell>
                       <Cell right phoneHidden>{cost > 0 ? <Delta value={value / cost - 1} /> : "—"}</Cell>
-                      <Cell right>{pct(pctOf(value))}</Cell>
-                      <td className="w-12 py-2 pr-4 text-right">
+                      <Cell right phoneHidden>{pct(pctOf(value))}</Cell>
+                      <td className="w-10 py-2 pr-2 text-right sm:w-12 sm:pr-4">
                         <button type="button" aria-label={`Share your ${index.name} position`} onClick={() => setSharing(index.id)}
                           className="grid h-10 w-10 place-items-center rounded-lg text-ink-2 hover:bg-tray hover:text-ink">
                           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden><path d="M8 10V2.5M5 5.5l3-3 3 3M3 9v4h10V9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -276,7 +280,7 @@ function Table({ head, hideOnPhone = [], left = [0], children }: { head: string[
         <thead>
           <tr className="text-[12px] text-ink-3">
             {head.map((h, i) => (
-              <th key={h} className={`px-5 py-2 font-medium ${left.includes(i) ? "text-left" : "text-right"} ${hideOnPhone.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>
+              <th key={h} className={`px-2.5 py-2 font-medium first:pl-5 sm:px-5 ${left.includes(i) ? "text-left" : "text-right"} ${hideOnPhone.includes(i) ? "hidden sm:table-cell" : ""}`}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -287,7 +291,7 @@ function Table({ head, hideOnPhone = [], left = [0], children }: { head: string[
 }
 
 function Cell({ children, right, muted, phoneHidden }: { children: React.ReactNode; right?: boolean; muted?: boolean; phoneHidden?: boolean }) {
-  return <td className={`px-5 py-2.5 ${right ? "text-right" : ""} ${muted ? "text-ink-3" : ""} ${phoneHidden ? "hidden sm:table-cell" : ""}`}>{children}</td>;
+  return <td className={`px-2.5 py-2.5 first:pl-5 sm:px-5 ${right ? "text-right" : ""} ${muted ? "text-ink-3" : ""} ${phoneHidden ? "hidden sm:table-cell" : ""}`}>{children}</td>;
 }
 
 function Chevron({ up }: { up: boolean }) {
