@@ -17,7 +17,7 @@ export function SiteMain({ children }: { children: React.ReactNode }) {
   );
   return (
     <div className={`${SIDEBAR} overflow-x-clip`}>
-      <main className="mx-auto min-h-[calc(100dvh-184px)] w-full max-w-[1280px] px-5 pb-10 pt-6 sm:px-8 lg:min-h-[calc(100dvh-120px)]">{children}</main>
+      <main className="mx-auto min-h-[calc(100dvh-184px)] w-full max-w-[1920px] px-5 pb-10 pt-6 sm:px-8 lg:min-h-[calc(100dvh-120px)]">{children}</main>
     </div>
   );
 }
