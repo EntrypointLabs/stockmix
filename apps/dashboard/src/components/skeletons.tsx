@@ -95,3 +95,21 @@ export function DashboardSkeleton({ label }: { label: string }) {
     </div>
   );
 }
+
+export const BASKET_GRID = "grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+
+export function BasketGridSkeleton() {
+  return (
+    <div className={BASKET_GRID} role="status" aria-label="Loading baskets">
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="rounded-2xl border border-line bg-panel p-4">
+          <Skeleton className="h-7 w-24 rounded-full" />
+          <Skeleton className="mt-4 h-5 w-32" />
+          <Skeleton className="mt-2 h-3 w-24" />
+          <Skeleton className="mt-5 h-24 w-full" />
+          <Skeleton className="mt-3 h-8 w-full rounded-xl" />
+        </div>
+      ))}
+    </div>
+  );
+}
