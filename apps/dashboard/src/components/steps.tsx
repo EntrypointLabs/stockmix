@@ -39,7 +39,7 @@ export function Steps({ labels, current, reachable, onSelect }: {
                 done ? "border-brand bg-brand text-white" : on ? "border-brand bg-brand/10 text-brand" : "border-transparent bg-tray text-ink-3"}`}>
                 {done ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5 9-10" /></svg> : i + 1}
               </span>
-              <span className={on || labels.length < 4 ? "" : "hidden sm:inline"}>{label}</span>
+              <span className={on ? "whitespace-nowrap" : "hidden whitespace-nowrap sm:inline"}>{label}</span>
             </button>
             {i < labels.length - 1 && <span aria-hidden className={`h-0.5 w-4 rounded sm:w-10 ${done ? "bg-brand" : "bg-line"}`} />}
           </li>
