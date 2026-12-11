@@ -4,7 +4,7 @@ import { Composer } from "@/components/composer";
 import { ManualBuilder } from "@/components/manual-builder";
 import { PromptBox } from "@/components/prompt-box";
 import { RemixBuilder } from "@/components/remix-builder";
-import { WIZARD_GRID } from "@/components/steps";
+import { WIZARD_COLUMN } from "@/components/steps";
 import { Tray } from "@/components/ui";
 import { EXAMPLE_PROMPTS } from "@/lib/examples";
 import { getStocks } from "@/lib/stocks";
@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: PageProps<"/create">) {
 
 function DescribeEntry() {
   return (
-    <div className={WIZARD_GRID}>
+    <div className={`${WIZARD_COLUMN} space-y-6`}>
       <Tray label="Your strategy">
         <div className="space-y-3 p-4 sm:p-5">
           <p className="text-sm text-ink-2">

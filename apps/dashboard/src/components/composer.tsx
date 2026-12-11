@@ -14,7 +14,7 @@ import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { PriceChart } from "./chart";
 import { PromptBox } from "./prompt-box";
-import { WIZARD_GRID } from "./steps";
+import { WIZARD_COLUMN } from "./steps";
 import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, Skeleton, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
 
 const AUTO_LIMITS = [0.05, 0.1, 0.2];
@@ -127,7 +127,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   };
 
   if (reading) return (
-    <div>
+    <div className={WIZARD_COLUMN}>
       <PromptBox initial={query} />
       <div role="status" aria-label="Reading your description and picking stocks" className="mt-8 grid gap-4">
         <p className="text-[15px] text-ink-2">Reading your description and picking stocks…</p>
@@ -137,7 +137,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   );
 
   return (
-    <div>
+    <div className={WIZARD_COLUMN}>
       {prefs && (
         <>
           <PromptBox initial={query} />
@@ -170,7 +170,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
         )}
       </div>
 
-      <div className={`mt-5 ${WIZARD_GRID}`}>
+      <div className="mt-5 space-y-6">
         <div className="space-y-8">
           {!empty && preview === "performance" && (
             <section aria-label="Performance preview">
@@ -277,7 +277,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
           )}
         </div>
 
-        <Tray label={reviewing ? "Review and publish" : "Set the rules"} className="lg:sticky lg:top-24">
+        <Tray label={reviewing ? "Review and publish" : "Set the rules"} >
           {reviewing ? (
             <div className="p-5">
               {error && <p role="alert" className="mb-2 text-sm text-down">{error}</p>}

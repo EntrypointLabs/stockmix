@@ -1,7 +1,18 @@
 "use client";
 
-/** Same two-column frame on every step of a wizard, so moving between steps never shifts the layout. */
-export const WIZARD_GRID = "grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]";
+/** One centred column for every step of a wizard, so moving between steps never shifts the layout. */
+export const WIZARD_COLUMN = "mx-auto w-full max-w-[720px]";
+
+/** Bottom bar shared by every step: Back on the left, the step's one primary action on the right. */
+export function StepBar({ onBack, note, children }: { onBack?: () => void; note?: string; children: React.ReactNode }) {
+  return (
+    <div className="sticky bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 -mx-4 mt-6 flex items-center gap-3 border-t border-line bg-paper px-4 py-3 sm:-mx-5 sm:px-5 lg:bottom-0 lg:mx-0 lg:px-0">
+      {onBack ? <button type="button" onClick={onBack} className="h-11 shrink-0 rounded-full bg-tray px-5 text-sm font-semibold hover:bg-tray-hover">Back</button> : <span className="w-0" />}
+      {note && <p className="min-w-0 flex-1 truncate text-center text-sm text-ink-2">{note}</p>}
+      <div className={note ? "shrink-0" : "ml-auto"}>{children}</div>
+    </div>
+  );
+}
 
 /**
  * Where you are in a multi-step flow. Done steps are filled red with a check, the current one is outlined in red,
@@ -14,7 +25,7 @@ export function Steps({ labels, current, reachable, onSelect }: {
   onSelect: (index: number) => void;
 }) {
   return (
-    <ol aria-label="Progress" className="flex items-center gap-1 sm:gap-2">
+    <ol aria-label="Progress" className="flex items-center justify-center gap-1 sm:gap-2">
       {labels.map((label, i) => {
         const done = i < current;
         const on = i === current;
