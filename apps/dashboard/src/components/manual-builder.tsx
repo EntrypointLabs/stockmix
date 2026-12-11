@@ -82,7 +82,10 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
     setStep(index === 0 ? "pick" : "weights");
   };
   const selected = (symbol: string) => allocations.some((row) => row.stock.symbol === symbol);
-  const remove = (symbol: string) => setAllocations((current) => current.filter((row) => row.stock.symbol !== symbol));
+  const remove = (symbol: string) => {
+    if (allocations.length === 1 && selected(symbol)) setStep("pick");
+    setAllocations((current) => current.filter((row) => row.stock.symbol !== symbol));
+  };
 
   return (
     <div className={WIZARD_COLUMN}>

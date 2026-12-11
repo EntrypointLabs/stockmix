@@ -104,10 +104,8 @@ export function Nav() {
       <header className={`sticky top-0 z-20 border-b border-line bg-paper pt-[env(safe-area-inset-top)] ${SIDEBAR}`}>
         <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            {account
-              ? <ModeSwitch variant="bar" className="lg:hidden" />
-              : <Link href={home} aria-label="Stockmix home" className="lg:hidden"><Logo /></Link>}
-            <p className={`truncate text-[20px] font-semibold tracking-[-0.01em] ${account ? "hidden sm:block" : ""}`}>{title(path, indexName)}</p>
+            <Link href={home} aria-label="Stockmix home" className="lg:hidden"><Logo /></Link>
+            <p className="truncate text-[20px] font-semibold tracking-[-0.01em]">{title(path, indexName)}</p>
           </div>
           <div className="flex items-center gap-2.5">
             {!ready ? (
@@ -125,6 +123,11 @@ export function Nav() {
             )}
           </div>
         </div>
+        {account && (
+          <div className="px-4 pb-2.5 sm:px-5 lg:hidden">
+            <ModeSwitch variant="bar" className="w-full [&>button]:flex-1" />
+          </div>
+        )}
       </header>
 
       {/* Phone tab bar. On index pages the Buy/Sell bar docks above it. */}
