@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useMarket } from "@/lib/market";
@@ -30,6 +31,7 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoNote, setPhotoNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [tab, setTab] = useState<SettingsTab>("profile");
 
   /** Saves a new photo (cropped square, 160px) or removes it with null. */
   async function savePhoto(avatar: string | null | Promise<string>) {
@@ -86,10 +88,14 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
   const trades = orders.length;
 
   return (
-    <div className="mx-auto grid w-full max-w-[720px] grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="mx-auto grid w-full max-w-[1000px] grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
+      <SettingsMenu tab={tab} onChange={setTab} />
+      <div className="grid min-w-0 content-start gap-5">
       {sharing && <ShareDialog onClose={() => setSharing(false)} subject={profileSubject(account.handle,
         cost > 0 ? { change: value / cost - 1, pnl: value - cost } : null,
         [["Indexes", String(published)], ["Holders", holderCount.toLocaleString()], ["Trades", String(orders.length)]])} />}
+      {tab === "profile" && (
+        <>
       {generated && !editing && (
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-tray px-5 py-4">
           <p className="text-[14px] font-medium text-ink">Pick a username. Right now people see <b>@{account.handle}</b>.</p>
@@ -152,21 +158,61 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
           {photoNote && <p role={photoNote.ok ? "status" : "alert"} className={`mt-1 text-[13px] font-medium ${photoNote.ok ? "text-up" : "text-down"}`}>{photoNote.text}</p>}
         </Row>
         <Row label="Email" value={account.email || "Managed by your sign-in"} />
-        <Row label="Stockmix wallet" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"} />
       </Section>
+        </>
+      )}
 
-      <LinkedWallets />
+      {tab === "wallets" && (
+        <>
+          <Section title="Stockmix wallet">
+            <Row label="Address" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"}
+              action={<Link href="/transfer" className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover">Deposit</Link>} />
+          </Section>
+          <LinkedWallets />
+        </>
+      )}
 
-      <Section title="App">
-        <InstallRow />
-      </Section>
+      {tab === "security" && (
+        <Section title="Security">
+          <Row label="Sign-in" value="Your email or social account, protected by Privy." />
+          <Row label="This browser" value="Sign out of Stockmix on this browser." action={
+            <button type="button" onClick={() => void signOut()} disabled={busy} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">Sign out</button>
+          } />
+        </Section>
+      )}
 
-      <Section title="Session">
-        <Row label="This browser" value="Sign out of Stockmix on this browser." action={
-          <button type="button" onClick={() => void signOut()} disabled={busy} className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">Sign out</button>
-        } />
-      </Section>
+      {tab === "app" && (
+        <Section title="App">
+          <InstallRow />
+        </Section>
+      )}
+      </div>
     </div>
+  );
+}
+
+type SettingsTab = "profile" | "wallets" | "security" | "app";
+const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "profile", label: "Profile" },
+  { id: "wallets", label: "Wallets" },
+  { id: "security", label: "Security" },
+  { id: "app", label: "App" },
+];
+
+/** The settings menu: a left list on desktop, scrolling pills on phones, like Coinbase's settings. */
+function SettingsMenu({ tab, onChange }: { tab: SettingsTab; onChange: (tab: SettingsTab) => void }) {
+  return (
+    <nav aria-label="Settings" className="-mx-4 flex gap-1 overflow-x-auto px-4 sm:-mx-5 sm:px-5 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+      {SETTINGS_TABS.map((item) => {
+        const on = item.id === tab;
+        return (
+          <button key={item.id} type="button" onClick={() => onChange(item.id)} aria-current={on ? "page" : undefined}
+            className={`shrink-0 rounded-full px-4 py-2 text-left text-[14px] font-semibold transition-colors lg:rounded-xl lg:py-2.5 ${on ? "bg-tray text-brand" : "text-ink-2 hover:bg-tray/60 hover:text-ink"}`}>
+            {item.label}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 

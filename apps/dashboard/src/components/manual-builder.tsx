@@ -39,6 +39,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
   const [cap, setCap] = useState(draft.cap ?? "100");
   const [strategy, setStrategy] = useState(draft.strategy ?? "");
   const [review, setReview] = useState(draft.review ?? false);
+  const [step, setStep] = useState<"pick" | "weights">(allocations.length ? "weights" : "pick");
 
   useEffect(() => {
     writeDraft(draftKey, { rows: allocations.map(({ stock, weight }) => ({ symbol: stock.symbol, weight })), cash, cap, strategy, review } satisfies Draft);
@@ -91,8 +92,21 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
     }} />;
   }
 
+  const steps = ["Pick stocks", "Set weights", "Review"];
+  const current = step === "pick" ? 0 : 1;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+    <div className="mx-auto grid w-full max-w-[720px] grid-cols-[minmax(0,1fr)] gap-5">
+      <ol aria-label="Progress" className="flex items-center gap-2 text-[13px] font-semibold">
+        {steps.map((label, i) => (
+          <li key={label} aria-current={i === current ? "step" : undefined} className="flex items-center gap-2">
+            <span className={`grid h-6 w-6 place-items-center rounded-full text-[12px] ${i < current ? "bg-up text-white" : i === current ? "bg-brand text-white" : "bg-tray text-ink-3"}`}>{i + 1}</span>
+            <span className={i === current ? "text-ink" : "text-ink-3"}>{label}</span>
+            {i < steps.length - 1 && <span aria-hidden className="mx-1 h-px w-5 bg-line sm:w-8" />}
+          </li>
+        ))}
+      </ol>
+      {step === "pick" ? (
+        <>
       <Tray label="Find stocks">
         <div className="p-4">
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
@@ -122,6 +136,13 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
         {!visibleStocks.length && <EmptyState icon={EmptyIcons.search} title="No stocks match" body="Try a ticker like AAPL or part of a company name." className="py-8" />}
       </Tray>
 
+      <div className="sticky bottom-[calc(56px+env(safe-area-inset-bottom))] -mx-4 flex items-center justify-between gap-3 border-t border-line bg-paper px-4 py-3 sm:-mx-5 sm:px-5 lg:bottom-0 lg:mx-0 lg:px-0">
+        <p className="text-sm text-ink-2"><b className="num text-ink">{allocations.length}</b> of {MAX_HOLDINGS} selected</p>
+        <button type="button" disabled={!allocations.length} onClick={() => setStep("weights")} className={`${BUY_BUTTON} !w-auto px-6`}>Continue</button>
+      </div>
+        </>
+      ) : (
+        <>
       <Tray label="Set allocations" aside={`${allocations.length} / ${MAX_HOLDINGS} stocks`}>
         <div className="space-y-4 p-4 sm:p-5">
           {allocations.length ? (
@@ -184,9 +205,14 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
               {remaining === 0 ? (allValid ? "Fully allocated" : "Check weights and rules") : `${exactPct(Math.abs(remaining) / TOTAL)} ${remaining > 0 ? "remaining" : "over 100%"}`}
             </span>
           </div>
-          <button type="button" disabled={!canReview} onClick={() => setReview(true)} className={BUY_BUTTON}>Review basket</button>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => setStep("pick")} className="h-11 rounded-full bg-tray px-5 text-sm font-semibold hover:bg-tray-hover">Back</button>
+            <button type="button" disabled={!canReview} onClick={() => setReview(true)} className={`${BUY_BUTTON} flex-1`}>Review basket</button>
+          </div>
         </div>
       </Tray>
+        </>
+      )}
     </div>
   );
 }
