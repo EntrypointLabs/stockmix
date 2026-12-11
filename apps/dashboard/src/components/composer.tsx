@@ -14,6 +14,7 @@ import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { PriceChart } from "./chart";
 import { PromptBox } from "./prompt-box";
+import { WIZARD_GRID } from "./steps";
 import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, Skeleton, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
 
 const AUTO_LIMITS = [0.05, 0.1, 0.2];
@@ -23,7 +24,7 @@ type RulesDraft = { name: string; autoTrim: boolean; maxAutoTrade: number; feeTe
 
 type ComposerProps = { stocks: Stock[] } & (
   | { query: string; manual?: never }
-  | { query?: never; manual: { basket: Basket; cap: number; strategy: string; onEdit: () => void; remix?: RemixSource } }
+  | { query?: never; manual: { basket: Basket; cap: number; strategy: string; remix?: RemixSource } }
 );
 
 export function Composer({ stocks, query, manual }: ComposerProps) {
@@ -137,11 +138,6 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
 
   return (
     <div>
-      {manual && (
-        <button type="button" onClick={manual.onEdit} className="text-sm font-semibold underline underline-offset-4">
-          Edit holdings and weights
-        </button>
-      )}
       {prefs && (
         <>
           <PromptBox initial={query} />
@@ -174,7 +170,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
         )}
       </div>
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={`mt-5 ${WIZARD_GRID}`}>
         <div className="space-y-8">
           {!empty && preview === "performance" && (
             <section aria-label="Performance preview">
@@ -281,7 +277,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
           )}
         </div>
 
-        <Tray label={reviewing ? "Review and publish" : "Set the rules"} className="lg:sticky lg:top-6">
+        <Tray label={reviewing ? "Review and publish" : "Set the rules"} className="lg:sticky lg:top-24">
           {reviewing ? (
             <div className="p-5">
               {error && <p role="alert" className="mb-2 text-sm text-down">{error}</p>}
