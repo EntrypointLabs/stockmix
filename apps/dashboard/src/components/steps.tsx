@@ -1,5 +1,3 @@
-"use client";
-
 /** One centred column for every step of a wizard, so moving between steps never shifts the layout. */
 export const WIZARD_COLUMN = "mx-auto w-full max-w-[720px]";
 
