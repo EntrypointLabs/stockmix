@@ -6,6 +6,7 @@ import { exactPct, usd } from "@/lib/format";
 import type { RemixSource } from "@/lib/remix";
 import type { Stock } from "@/lib/universe";
 import { Composer } from "./composer";
+import { Steps, StepBar, WIZARD_COLUMN } from "./steps";
 import { BUY_BUTTON, EmptyIcons, EmptyState, StockIcon, Tray } from "./ui";
 
 const TOTAL = 10_000;
@@ -39,6 +40,7 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
   const [cap, setCap] = useState(draft.cap ?? "100");
   const [strategy, setStrategy] = useState(draft.strategy ?? "");
   const [review, setReview] = useState(draft.review ?? false);
+  const [step, setStep] = useState<"pick" | "weights">(allocations.length ? "weights" : "pick");
 
   useEffect(() => {
     writeDraft(draftKey, { rows: allocations.map(({ stock, weight }) => ({ symbol: stock.symbol, weight })), cash, cap, strategy, review } satisfies Draft);
@@ -72,121 +74,167 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
     ));
   }
 
-  if (review && canReview) {
-    return <Composer stocks={stocks} manual={{
-      cap: (capPoints ?? TOTAL) / TOTAL,
-      strategy: strategy.trim() || (remix ? `A remix of ${remix.source.name} by @${remix.source.creator}.` : "Manually selected stocks and target weights."),
-      remix: remix?.source,
-      onEdit: () => setReview(false),
-      basket: {
-        cash: (cashPoints ?? 0) / TOTAL,
-        flags: [],
-        holdings: allocations.map(({ stock }, index) => ({
-          symbol: stock.symbol,
-          weight: (weights[index] ?? 0) / TOTAL,
-          why: "Selected by the creator.",
-          shapedBy: "Weight set by the creator",
-        })),
-      },
-    }} />;
-  }
+  const stage = review && canReview ? 2 : step === "pick" ? 0 : 1;
+  const reachable = (index: number) => index === 0 || (allocations.length > 0 && (index === 1 || canReview));
+  const select = (index: number) => {
+    if (index === 2) { setReview(true); return; }
+    setReview(false);
+    setStep(index === 0 ? "pick" : "weights");
+  };
+  const selected = (symbol: string) => allocations.some((row) => row.stock.symbol === symbol);
+  const remove = (symbol: string) => {
+    if (allocations.length === 1 && selected(symbol)) setStep("pick");
+    setAllocations((current) => current.filter((row) => row.stock.symbol !== symbol));
+  };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-      <Tray label="Find stocks">
-        <div className="p-4">
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-            aria-label="Search stocks" placeholder="Search by name or ticker" className={`${inputStyle} w-full`} />
-        </div>
-        <ul className="max-h-[44dvh] divide-y divide-line overflow-y-auto overscroll-contain border-t border-line lg:max-h-[calc(100dvh-280px)]">
-          {visibleStocks.map((stock) => {
-            const selected = allocations.some((row) => row.stock.symbol === stock.symbol);
-            const available = hasQuote(stock);
-            return (
-              <li key={stock.symbol} className="flex items-center gap-3 px-4 py-2.5">
-                <StockIcon stock={stock} size={28} />
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm font-medium">{stock.name}</p>
-                  <p className="text-[13px] text-ink-3">{stock.symbol} · {available ? usd(stock.price ?? 0) : "No price available"}</p>
-                </div>
-                <button type="button" aria-label={`${selected ? "Added" : "Add"} ${stock.symbol}`}
-                  disabled={selected || !available || allocations.length >= MAX_HOLDINGS}
-                  onClick={() => setAllocations((current) => [...current, { stock, weight: "" }])}
-                  className="min-h-10 min-w-[68px] rounded-full bg-tray px-3.5 text-sm font-semibold hover:bg-tray-hover disabled:bg-transparent disabled:text-ink-3">
-                  {selected ? "Added" : "Add"}
+    <div className={WIZARD_COLUMN}>
+      <Steps labels={["Pick stocks", "Set weights", "Review"]} current={stage} reachable={reachable} onSelect={select} />
+      <div className="mt-6">
+        {stage === 2 ? (
+          <Composer stocks={stocks} manual={{
+            cap: (capPoints ?? TOTAL) / TOTAL,
+            strategy: strategy.trim() || (remix ? `A remix of ${remix.source.name} by @${remix.source.creator}.` : "Manually selected stocks and target weights."),
+            remix: remix?.source,
+            basket: {
+              cash: (cashPoints ?? 0) / TOTAL,
+              flags: [],
+              holdings: allocations.map(({ stock }, index) => ({
+                symbol: stock.symbol,
+                weight: (weights[index] ?? 0) / TOTAL,
+                why: "Selected by the creator.",
+                shapedBy: "Weight set by the creator",
+              })),
+            },
+          }} />
+        ) : stage === 0 ? (
+          <>
+            <h2 className="text-xl font-semibold">Pick your stocks</h2>
+            <p className="mt-1 text-sm text-ink-2">Add up to {MAX_HOLDINGS}. You set the weights next.</p>
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search stocks" placeholder="Search by name or ticker" className={`${inputStyle} mt-4 w-full`} />
+            {allocations.length > 0 && (
+              <ul aria-label="Your picks" className="mt-3 flex flex-wrap gap-2">
+                {allocations.map(({ stock }) => (
+                  <li key={stock.symbol}>
+                    <button type="button" aria-label={`Remove ${stock.symbol}`} onClick={() => remove(stock.symbol)}
+                      className="flex h-9 items-center gap-1.5 rounded-full bg-tray pl-3 pr-2.5 text-[13px] font-semibold hover:bg-tray-hover">
+                      {stock.symbol}<span aria-hidden className="text-ink-3">×</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Tray className="mt-4">
+              <ul className="max-h-[calc(100dvh-420px)] min-h-[260px] divide-y divide-line overflow-y-auto overscroll-contain">
+                {visibleStocks.map((stock) => {
+                  const picked = selected(stock.symbol);
+                  const available = hasQuote(stock);
+                  return (
+                    <li key={stock.symbol} className="flex items-center gap-3 px-4 py-2.5">
+                      <StockIcon stock={stock} size={32} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{stock.symbol}</p>
+                        <p className="truncate text-[13px] text-ink-3">{stock.name}</p>
+                      </div>
+                      <span className="num text-sm text-ink-2">{available ? usd(stock.price ?? 0) : "No price"}</span>
+                      <button type="button" aria-label={`${picked ? "Added" : "Add"} ${stock.symbol}`}
+                        disabled={picked || !available || allocations.length >= MAX_HOLDINGS}
+                        onClick={() => setAllocations((current) => [...current, { stock, weight: "" }])}
+                        className="min-h-10 min-w-[68px] rounded-full bg-tray px-3.5 text-sm font-semibold hover:bg-tray-hover disabled:bg-transparent disabled:text-ink-3">
+                        {picked ? "Added" : "Add"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!visibleStocks.length && <EmptyState icon={EmptyIcons.search} title="No stocks match" body="Try a ticker like AAPL or part of a company name." className="py-8" />}
+            </Tray>
+            <StepBar note={`${allocations.length} of ${MAX_HOLDINGS} selected`}>
+              <button type="button" disabled={!allocations.length} onClick={() => select(1)} className={`${BUY_BUTTON} !h-11 px-8`}>Continue</button>
+            </StepBar>
+          </>
+        ) : (
+          <>
+            <h2 className="text-xl font-semibold">Set weights</h2>
+            <p className="mt-1 text-sm text-ink-2">Weights plus cash add up to 100%.</p>
+            <Tray className="mt-4">
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+                <button type="button" onClick={distributeEvenly} disabled={cashPoints === null || cashPoints === TOTAL}
+                  className="text-sm font-semibold underline underline-offset-4 disabled:opacity-40">
+                  Split evenly
                 </button>
-              </li>
-            );
-          })}
-        </ul>
-        {!visibleStocks.length && <EmptyState icon={EmptyIcons.search} title="No stocks match" body="Try a ticker like AAPL or part of a company name." className="py-8" />}
-      </Tray>
-
-      <Tray label="Set allocations" aside={`${allocations.length} / ${MAX_HOLDINGS} stocks`}>
-        <div className="space-y-4 p-4 sm:p-5">
-          {allocations.length ? (
-            <>
-              <button type="button" onClick={distributeEvenly} disabled={cashPoints === null || cashPoints === TOTAL}
-                className="text-sm font-semibold underline underline-offset-4 disabled:opacity-40">
-                Split stock weights evenly
-              </button>
-              <ul className="divide-y divide-line border-y border-line">
+                <span className={`num text-sm ${remaining < 0 ? "text-down" : "text-ink-2"}`} aria-live="polite">
+                  {remaining === 0 ? (allValid ? "100% allocated" : "Check weights and rules") : `${exactPct(Math.abs(remaining) / TOTAL)} ${remaining > 0 ? "left" : "over"}`}
+                </span>
+              </div>
+              <ul className="divide-y divide-line">
                 {allocations.map(({ stock, weight }, index) => {
                   const points = weights[index];
                   const invalid = points === null || points <= 0 || (capPoints !== null && points > capPoints);
                   return (
-                    <li key={stock.symbol} className="py-2.5">
-                      <div className="flex items-center gap-2 sm:gap-3">
-                        <span className="min-w-0 flex-1 break-words text-sm font-semibold">{stock.symbol}</span>
+                    <li key={stock.symbol} className="px-4 py-3 sm:px-5">
+                      <div className="flex items-center gap-3">
+                        <StockIcon stock={stock} size={32} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold">{stock.symbol}</p>
+                          <p className="truncate text-[13px] text-ink-3">{stock.name}</p>
+                        </div>
                         <input type="text" inputMode="decimal" aria-label={`${stock.symbol} weight (%)`}
                           aria-invalid={weight !== "" && invalid} maxLength={6} placeholder="0%" value={weight}
                           onChange={(event) => setAllocations((current) => current.map((row) =>
                             row.stock.symbol === stock.symbol ? { ...row, weight: event.target.value } : row))}
-                          className={`${inputStyle} num w-[70px] text-right`} />
-                        <button type="button" aria-label={`Remove ${stock.symbol}`}
-                          onClick={() => setAllocations((current) => current.filter((row) => row.stock.symbol !== stock.symbol))}
-                          className="rounded-full px-2 py-2 text-xs text-ink-2 hover:bg-tray">Remove</button>
+                          className={`${inputStyle} num w-[88px] text-right`} />
+                        <button type="button" aria-label={`Remove ${stock.symbol}`} onClick={() => remove(stock.symbol)}
+                          className="rounded-full px-2.5 py-2 text-xs text-ink-2 hover:bg-tray">Remove</button>
+                      </div>
+                      <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-tray">
+                        <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${Math.min(100, ((points ?? 0) / TOTAL) * 100)}%` }} />
                       </div>
                       {weight !== "" && invalid && (
-                        <p className="mt-1 text-xs text-down">{points && capPoints !== null && points > capPoints
+                        <p className="mt-1.5 text-xs text-down">{points && capPoints !== null && points > capPoints
                           ? `Above the ${exactPct(capPoints / TOTAL)} company cap.` : "Enter a positive weight with up to two decimal places."}</p>
                       )}
                     </li>
                   );
                 })}
               </ul>
-            </>
-          ) : <EmptyState icon={EmptyIcons.plus} title="No stocks yet" body="Add stocks from the list to start setting weights." className="py-8" />}
+            </Tray>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1 text-sm font-medium">
-              <span>Cash reserve (%)</span>
-              <input type="text" inputMode="decimal" value={cash} maxLength={6} aria-invalid={cashPoints === null}
-                onChange={(event) => setCash(event.target.value)} className={`${inputStyle} w-full`} />
-              {cashPoints === null && <span className="block text-xs text-down">Enter 0–100, up to two decimal places.</span>}
-            </label>
-            <label className="space-y-1 text-sm font-medium">
-              <span>Max per company (%)</span>
-              <input type="text" inputMode="decimal" value={cap} maxLength={6} aria-invalid={capPoints === null || capPoints === 0}
-                onChange={(event) => setCap(event.target.value)} className={`${inputStyle} w-full`} />
-              {(capPoints === null || capPoints === 0) && <span className="block text-xs text-down">Enter a positive cap up to 100%.</span>}
-            </label>
-          </div>
-          <label className="block space-y-1 text-sm font-medium">
-            <span>Strategy <span className="font-normal text-ink-3">(optional)</span></span>
-            <textarea rows={2} maxLength={300} value={strategy} onChange={(event) => setStrategy(event.target.value)}
-              placeholder={remix ? "What does your remix change, and why?" : "What are you trying to capture with this basket?"}
-              className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-normal outline-none focus:border-brand" />
-          </label>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line pt-3 text-sm" aria-live="polite">
-            <strong>Total allocated {exactPct(total / TOTAL)}</strong>
-            <span className={remaining < 0 ? "text-down" : "text-ink-2"}>
-              {remaining === 0 ? (allValid ? "Fully allocated" : "Check weights and rules") : `${exactPct(Math.abs(remaining) / TOTAL)} ${remaining > 0 ? "remaining" : "over 100%"}`}
-            </span>
-          </div>
-          <button type="button" disabled={!canReview} onClick={() => setReview(true)} className={BUY_BUTTON}>Review basket</button>
-        </div>
-      </Tray>
+            <details className="group mt-4 rounded-2xl border border-line bg-panel">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-[15px] font-semibold sm:px-5">
+                Rules
+                <span className="num text-[13px] font-normal text-ink-3">{cash || "0"}% cash · {cap || "100"}% max per company</span>
+              </summary>
+              <div className="space-y-4 border-t border-line p-4 sm:p-5">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1 text-sm font-medium">
+                    <span>Cash reserve (%)</span>
+                    <input type="text" inputMode="decimal" value={cash} maxLength={6} aria-invalid={cashPoints === null}
+                      onChange={(event) => setCash(event.target.value)} className={`${inputStyle} w-full`} />
+                    {cashPoints === null && <span className="block text-xs text-down">Enter 0–100, up to two decimal places.</span>}
+                  </label>
+                  <label className="space-y-1 text-sm font-medium">
+                    <span>Max per company (%)</span>
+                    <input type="text" inputMode="decimal" value={cap} maxLength={6} aria-invalid={capPoints === null || capPoints === 0}
+                      onChange={(event) => setCap(event.target.value)} className={`${inputStyle} w-full`} />
+                    {(capPoints === null || capPoints === 0) && <span className="block text-xs text-down">Enter a positive cap up to 100%.</span>}
+                  </label>
+                </div>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span>Strategy <span className="font-normal text-ink-3">(optional)</span></span>
+                  <textarea rows={2} maxLength={300} value={strategy} onChange={(event) => setStrategy(event.target.value)}
+                    placeholder={remix ? "What does your remix change, and why?" : "What are you trying to capture with this basket?"}
+                    className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm font-normal outline-none focus:border-brand" />
+                </label>
+              </div>
+            </details>
+            <StepBar onBack={() => select(0)} note={`Total ${exactPct(total / TOTAL)}`}>
+              <button type="button" disabled={!canReview} onClick={() => select(2)} className={`${BUY_BUTTON} !h-11 px-8`}>Review basket</button>
+            </StepBar>
+          </>
+        )}
+      </div>
     </div>
   );
 }

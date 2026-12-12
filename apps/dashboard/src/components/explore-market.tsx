@@ -285,7 +285,7 @@ function BasketCard({ row, bySymbol, stock }: {
 
   return (
     <Link href={`/i/${index.id}`}
-      className="group flex h-full min-w-0 flex-col rounded-2xl border border-line bg-panel transition-colors hover:border-ink-3">
+      className="group flex h-full min-w-0 flex-col rounded-2xl border border-line bg-panel transition-colors hover:border-brand/40 hover:bg-brand-wash/40">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <div className="flex h-8 items-center -space-x-1.5" aria-hidden>
           {symbols.map((symbol) => (
