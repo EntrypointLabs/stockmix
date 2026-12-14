@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Address, WalletClient } from "viem";
 import { confirmPrepared, connectBase, describeLaunchError, launchCost, openCoinSession, sendPrepared, stillFresh, type CoinSession } from "@/lib/base-chain";
 import {
   coinTicker, coinUrl, dividendBasket, launchForm, MAX_BASKET_SLOTS, MAX_TRADE_FEE_BPS,
   type BasketSlot, type LaunchForm, type UnsignedTx, type Verdict,
 } from "@/lib/basestonk";
-import { ChainError, hasWallet } from "@/lib/chain";
+import { ChainError, hasWallet, RevertedError } from "@/lib/chain";
 import { usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
@@ -54,6 +54,19 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
   const preview = dividendBasket(index.positions, stocks);
   const pairable = index.positions.filter((position) => stocks.some((stock) => stock.symbol === position.symbol && stock.address));
   const useEmbedded = Boolean(embedded?.signedIn && account);
+  // Picking a wallet before Privy has restored the session would fall back to the browser extension.
+  const walletLoading = embedded === null || embedded?.ready === false;
+
+  const shortOfGas = review?.cost?.affordable === false;
+  useEffect(() => {
+    if (!review || !shortOfGas) return;
+    const timer = setInterval(() => {
+      void launchCost(review.wallet, review.tx)
+        .then((cost) => setReview((current) => current?.tx === review.tx ? { ...current, cost } : current))
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [review, shortOfGas]);
 
   const bps = (text: string) => text.trim() === "" || !Number.isFinite(Number(text)) ? NaN : Math.round(Number(text) * 100);
   const draft = launchForm.safeParse({
@@ -99,7 +112,16 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
     }
   }
 
+  function forget() {
+    localStorage.removeItem(pendingKey(index.id));
+    setLaunched(null);
+  }
+
   async function attach(coin: Pending) {
+    await confirmPrepared(coin.tx).catch((cause) => {
+      if (cause instanceof RevertedError) forget();
+      throw cause;
+    });
     const { bearer } = await connect();
     // BaseStonk indexes a launch from its receipt, which can take a few seconds to reach it.
     for (let attempt = 0; ; attempt++) {
@@ -129,7 +151,6 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
     const coin = { address: ready.token, tx };
     localStorage.setItem(pendingKey(index.id), JSON.stringify(coin));
     setLaunched(coin);
-    await confirmPrepared(tx).catch((cause) => { localStorage.removeItem(pendingKey(index.id)); setLaunched(null); throw cause; });
     await attach(coin);
   }
 
@@ -149,9 +170,9 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
   if (pending && !busy.startsWith("launch")) {
     return (
       <Shell>
-        <p className="text-[15px] font-semibold">Your coin launched. One step left.</p>
+        <p className="text-[15px] font-semibold">Your launch was sent. One step left.</p>
         <p className="mt-1 text-ink-2">Sign once more to attach <span className="num">{short(pending.address)}</span> to this index. It’s free and sends no transaction.</p>
-        <div className="mt-3"><button type="button" disabled={!!busy} onClick={() => void run("attach", () => attach(pending))} className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>{busy ? "Attaching…" : "Attach the coin"}</button></div>
+        <div className="mt-3"><button type="button" disabled={!!busy || walletLoading} onClick={() => void run("attach", () => attach(pending))} className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>{busy ? "Attaching…" : "Attach the coin"}</button></div>
         {error && <p role="alert" className="mt-3 text-down">{error}</p>}
       </Shell>
     );
@@ -178,7 +199,7 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
           {review.unavailable.length > 0 && <li>{list(review.unavailable)} can’t be paid as a dividend on Base yet, so {review.unavailable.length > 1 ? "they’re" : "it’s"} left out.</li>}
           {basket && !index.publicBasket && <li>The dividend basket is public on Base, so anyone can see these holdings.</li>}
           {cost && !cost.affordable
-            ? <li className="text-down">Add about {short_eth} on Base to <span className="num select-all break-all">{review.wallet}</span> to pay the network fee.</li>
+            ? <li className="text-down">Add about {short_eth} on Base to <span className="num select-all break-all">{review.wallet}</span> to pay the network fee. This updates when it arrives.</li>
             : <li>This is a real transaction on Base. Once it’s sent it can’t be undone.</li>}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -250,10 +271,10 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
         </fieldset>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button type="submit" disabled={!!busy || !draft.success} className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>
+          <button type="submit" disabled={!!busy || !draft.success || walletLoading} className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>
             {busy ? "Checking with BaseStonk…" : "Review launch"}
           </button>
-          <p className={`min-w-0 flex-1 basis-56 text-[13px] ${invalid ? "text-down" : "text-ink-3"}`}>{invalid || "Nothing is sent yet. You sign once to let BaseStonk check the launch."}</p>
+          <p className={`min-w-0 flex-1 basis-56 text-[13px] ${invalid ? "text-down" : "text-ink-3"}`}>{invalid || (walletLoading ? "Getting your wallet ready…" : "Nothing is sent yet. You sign once to let BaseStonk check the launch.")}</p>
         </div>
         {error && <p role="alert" className="mt-3 text-down">{error}</p>}
       </form>

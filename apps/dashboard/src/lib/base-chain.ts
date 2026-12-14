@@ -3,7 +3,7 @@
 import { createPublicClient, createWalletClient, custom, formatEther, http, type Address, type EIP1193Provider, type WalletClient } from "viem";
 import { base } from "viem/chains";
 import { BASE_CHAIN_ID, BASESTONK_API, sessionTypedData, type UnsignedTx } from "./basestonk";
-import { ChainError } from "./chain";
+import { ChainError, RevertedError } from "./chain";
 
 /*
  * Base mainnet, used only to launch an index coin on BaseStonk. Everything else on-chain in Stockmix runs on Base
@@ -73,9 +73,12 @@ export function sendPrepared(wallet: WalletClient, tx: UnsignedTx) {
   });
 }
 
+/** Waits for a broadcast transaction. Only `RevertedError` means it failed; any other error leaves its outcome unknown. */
 export async function confirmPrepared(hash: `0x${string}`) {
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== "success") throw new ChainError("The transaction reverted. Nothing was created.");
+  const receipt = await publicClient.waitForTransactionReceipt({ hash }).catch(() => {
+    throw new ChainError("Base hasn’t confirmed the transaction yet. Try again in a moment.");
+  });
+  if (receipt.status !== "success") throw new RevertedError("The transaction reverted. Nothing was created.");
 }
 
 export function describeLaunchError(error: unknown) {
