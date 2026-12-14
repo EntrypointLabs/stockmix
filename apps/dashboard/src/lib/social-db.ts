@@ -63,6 +63,7 @@ export function readFeed(user: UserRow | null, query: z.infer<typeof feedQuery>)
   const connection = db();
   const me = user?.id ?? "";
   const target = query.handle ? accountByHandle(query.handle) : null;
+  const [, at = "", id = ""] = query.before?.match(/^(\d+)_(.+)$/) ?? [];
   const rows = query.handle && !target ? [] : connection.prepare(`
     SELECT e.*, a.handle, p.avatar,
       (SELECT COUNT(DISTINCT o.account_id) FROM copies c JOIN orders o ON o.id = c.order_id WHERE c.post_id = e.id) AS copies,
@@ -70,9 +71,9 @@ export function readFeed(user: UserRow | null, query: z.infer<typeof feedQuery>)
     FROM feed_events e JOIN accounts a ON a.id = e.account_id
     LEFT JOIN profiles p ON p.account_id = a.id
     LEFT JOIN follows f ON f.follower_id = ?1 AND f.followed_id = e.account_id
-    WHERE e.at < ?2 AND (?3 = '' OR e.account_id = ?3) AND (?4 = 0 OR f.at IS NOT NULL) AND (?6 = 0 OR e.kind <> 'publish')
+    WHERE (e.at < ?2 OR (e.at = ?2 AND e.id > ?7)) AND (?3 = '' OR e.account_id = ?3) AND (?4 = 0 OR f.at IS NOT NULL) AND (?6 = 0 OR e.kind <> 'publish')
     ORDER BY e.at DESC, e.id LIMIT ?5
-  `).all(me, query.before ?? Number.MAX_SAFE_INTEGER, target ?? "", query.scope === "following" ? 1 : 0, PAGE + 1, query.only ? 1 : 0);
+  `).all(me, at ? Number(at) : Number.MAX_SAFE_INTEGER, target ?? "", query.scope === "following" ? 1 : 0, PAGE + 1, query.only ? 1 : 0, id);
   const page = rows.slice(0, PAGE);
   const first = !query.before;
 
@@ -96,6 +97,6 @@ export function readFeed(user: UserRow | null, query: z.infer<typeof feedQuery>)
   return {
     posts, suggestions, person: person ? asPerson(person) : null,
     photos: Object.fromEntries(page.filter((row) => row.avatar).map((row) => [String(row.handle), String(row.avatar)])),
-    next: rows.length > PAGE ? posts[posts.length - 1].at : null,
+    next: rows.length > PAGE ? `${posts[posts.length - 1].at}_${posts[posts.length - 1].id}` : null,
   };
 }

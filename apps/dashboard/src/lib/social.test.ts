@@ -93,6 +93,16 @@ describe("the feed", () => {
     expect(new Set([...first.posts, ...second.posts].map((post) => post.note)).size).toBe(25);
     expect(second.next).toBeNull();
   });
+
+  it("keeps every post when several share a moment across pages", () => {
+    const index = publish(creator);
+    const now = Date.now();
+    for (let i = 0; i < 25; i++) sharePost(trader, buy(trader, index.id, now).id, String(i), now);
+    const first = feed(null, { handle: trader.handle });
+    const second = feed(null, { handle: trader.handle, before: first.next });
+    expect([first.posts.length, second.posts.length]).toEqual([20, 5]);
+    expect(new Set([...first.posts, ...second.posts].map((post) => post.note)).size).toBe(25);
+  });
 });
 
 describe("following", () => {

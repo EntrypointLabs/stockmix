@@ -11,7 +11,7 @@ export const feedQuery = z.object({
   handle: handleSchema.optional(),
   /** Leaves out newly published indexes. */
   only: z.literal("trades").optional(),
-  before: z.coerce.number().int().positive().optional(),
+  before: z.string().regex(/^\d{1,15}_[\w-]{1,160}$/).optional(),
 });
 
 export type FeedPost = {
@@ -36,7 +36,7 @@ export type Feed = {
   /** Photos of the people in `posts`, by username. */
   photos: Record<string, string>;
   /** Pass as `before` to read the next page; null on the last one. */
-  next: number | null;
+  next: string | null;
   suggestions: (Person & { indexes: number })[];
   /** The person asked for by `handle`. */
   person: Person | null;

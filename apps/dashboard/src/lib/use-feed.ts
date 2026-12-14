@@ -14,7 +14,7 @@ export function useFeed(query: string | null) {
     setFailed(null); setMore(Boolean(after));
     paged.current = Boolean(after);
     try {
-      const response = await fetch(`/api/feed?${target}${after?.next ? `&before=${after.next}` : ""}`, { cache: "no-store" });
+      const response = await fetch(`/api/feed?${target}${after?.next ? `&before=${encodeURIComponent(after.next)}` : ""}`, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const page = await response.json() as Feed;
       if (id !== request.current) return;
