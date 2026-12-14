@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Address, WalletClient } from "viem";
 import {
-  ChainError, MIN_GAS, buy, connectWallet, factoryNeedsPermit, gasBalance, type PublishPermit, describeError, explorer, faucet, hasWallet, missingTokens, onchainReady, publishOnchain,
-  readVault, rebalance, redeem, vaultFor, type VaultState,
+  ChainError, MIN_GAS, buy, connectWallet, factoryNeedsPermit, gasBalance, type PublishPermit, describeError, explorer, faucet, hasWallet, missingTokens, onchainReady, openPool, publishOnchain,
+  readVault, rebalance, redeem, sell, uniswapHook, uniswapReady, vaultFor, type VaultState,
 } from "@/lib/chain";
 import { usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useStore } from "@/lib/store";
 import { SignInLink } from "./auth-shell";
 import { useEmbeddedWallet } from "./embedded-wallet";
-import { Skeleton, Tray } from "./ui";
+import { Pills, Skeleton, Toggle, Tray } from "./ui";
+import { UniswapLogo } from "./uniswap-logo";
 
 /**
  * The index's vault on Base Sepolia, where one exists. Buying here deposits test USDC into the vault and
@@ -22,9 +23,13 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   const [vault, setVault] = useState<Address | null | undefined>(undefined);
   const [state, setState] = useState<VaultState | null>(null);
   const [wallet, setWallet] = useState<{ client: WalletClient; address: Address } | null>(null);
+  const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amount, setAmount] = useState("100");
+  const [selling, setSelling] = useState("");
+  const [withPool, setWithPool] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const account = useStore((s) => s.account);
   const linked = useStore((s) => s.wallets);
   const restricted = useStore((s) => s.restricted);
@@ -73,6 +78,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
     if (busy) return;
     setBusy(label);
     setError("");
+    setNotice("");
     try {
       let connected = wallet;
       if (!connected) {
@@ -129,6 +135,12 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
       ? (await guard(() => transact<{ permit?: PublishPermit }>({ action: "vault-permit", indexId: index.id, address: address.toLowerCase() }))).permit ?? null
       : null;
     await publishOnchain(client, index, permit);
+    if (!uniswapReady || !withPool) return;
+    try {
+      await openPool(client, index.id);
+    } catch {
+      setError("Your vault is live, but its Uniswap pool didn’t open. You can open it below.");
+    }
   }
 
   async function guard<T>(action: () => Promise<T>) {
@@ -143,20 +155,39 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
   const missing = missingTokens(index);
   const isCreator = !!state && !!wallet && state.creator.toLowerCase() === wallet.address.toLowerCase();
   const value = Number(amount);
+  // Shares are shown to four decimals, so selling that many means selling all of them.
+  const allShares = state ? state.shares.toFixed(4) : "0";
+  const entered = Number(selling);
+  const toSell = state && selling === allShares ? state.shares : entered;
+  const proceeds = state ? toSell * state.sharePrice : 0;
+  const canSell = !!state && toSell > 0 && toSell <= state.shares;
+  const view = state?.shares ? side : "buy";
 
   return (
     <div>
-    <Tray label={vault ? "Buy on-chain" : "On-chain vault"} aside="Base Sepolia">
+    <Tray label={vault ? "Trade on-chain" : "On-chain vault"} aside="Base Sepolia">
       <div className="space-y-3 px-4 py-4 text-[14px] sm:px-5">
         {!vault ? (
           mine ? (
             <>
               <p className="text-ink-2">Publish this index as a vault on Base Sepolia. Its holdings and rules are locked in the contract, and any holder can redeem at any time.</p>
               {missing.length ? <p className="text-ink-3">No test token yet for {missing.join(", ")}.</p> : (
-                <button type="button" className="auth-primary" disabled={!!busy || !canConnect}
-                  onClick={() => void run("publish", publish)}>
-                  {busy === "publish" ? "Publishing…" : "Publish on Base Sepolia"}
-                </button>
+                <>
+                  {uniswapReady && (
+                    <div className="flex items-center gap-3 border-y border-line py-3">
+                      <UniswapLogo size={24} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">Sell on Uniswap</p>
+                        <p className="text-[13px] text-ink-3">Holders can sell for USDC. You add no liquidity.</p>
+                      </div>
+                      <Toggle on={withPool} onChange={setWithPool} label="Sell on Uniswap" />
+                    </div>
+                  )}
+                  <button type="button" className="auth-primary" disabled={!!busy || !canConnect}
+                    onClick={() => void run("publish", publish)}>
+                    {busy === "publish" ? "Publishing…" : "Publish on Base Sepolia"}
+                  </button>
+                </>
               )}
               {!canConnect && <p className="text-ink-3">Sign in again to publish from your Stockmix wallet.</p>}
             </>
@@ -167,6 +198,12 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
               <dt className="text-ink-3">Share price</dt><dd className="text-right font-medium">{state.supply > 0 && state.nav < 0.01 ? "—" : usd(state.sharePrice)}</dd>
               <dt className="text-ink-3">Vault value</dt><dd className="text-right font-medium">{usd(state.nav)}</dd>
               <dt className="text-ink-3">Creator fee</dt><dd className="text-right font-medium">{state.fee ? `${(state.fee * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}% per buy` : "None"}</dd>
+              {state.pool && <>
+                <dt className="text-ink-3">Trades on</dt>
+                <dd className="flex justify-end">
+                  <a href={explorer(uniswapHook!)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"><UniswapLogo size={16} />Uniswap</a>
+                </dd>
+              </>}
               {wallet && <>
                 <dt className="text-ink-3">Your shares</dt><dd className="text-right font-medium">{state.shares.toFixed(4)} ({usd(state.shares * state.sharePrice)})</dd>
                 <dt className="text-ink-3">Test USDC</dt><dd className="text-right font-medium">{usd(state.usdc)}</dd>
@@ -192,22 +229,62 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
               )
             ) : (
               <>
-                {state.usdc < 1 && (
-                  <button type="button" className="auth-social" disabled={!!busy} onClick={() => void run("faucet", (client) => faucet(client))}>
-                    {busy === "faucet" ? "Minting…" : "Get 1,000 test USDC"}
-                  </button>
-                )}
-                <label className="auth-field">Buy with test USDC
-                  <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ""))} />
-                </label>
-                <button type="button" className="auth-primary" disabled={!!busy || !!restricted || !(value > 0) || value > state.usdc}
-                  onClick={() => void run("buy", (client) => buy(client, state, value))}>
-                  {busy === "buy" ? "Buying…" : `Buy ${value > 0 ? usd(value) : ""}`}
-                </button>
                 {state.shares > 0 && (
-                  <button type="button" className="auth-secondary" disabled={!!busy} onClick={() => void run("redeem", (client) => redeem(client, state, state.shares))}>
-                    {busy === "redeem" ? "Redeeming…" : "Redeem all for the underlying tokens"}
-                  </button>
+                  <Pills options={[{ value: "buy", label: "Buy" }, { value: "sell", label: "Sell" }]} value={view} onChange={setSide} />
+                )}
+                {view === "buy" ? (
+                  <>
+                    {state.usdc < 1 && (
+                      <button type="button" className="auth-social" disabled={!!busy} onClick={() => void run("faucet", (client) => faucet(client))}>
+                        {busy === "faucet" ? "Minting…" : "Get 1,000 test USDC"}
+                      </button>
+                    )}
+                    <label className="auth-field">Buy with test USDC
+                      <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value.replace(/[^\d.]/g, ""))} />
+                    </label>
+                    <button type="button" className="auth-primary" disabled={!!busy || !!restricted || !(value > 0) || value > state.usdc}
+                      onClick={() => void run("buy", (client) => buy(client, state, value))}>
+                      {busy === "buy" ? "Buying…" : `Buy ${value > 0 ? usd(value) : ""}`}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="relative">
+                      <label className="auth-field">Shares to sell
+                        <input inputMode="decimal" value={selling} placeholder="0" aria-invalid={entered > 0 && !canSell}
+                          onChange={(event) => setSelling(event.target.value.replace(/[^\d.]/g, ""))} />
+                      </label>
+                      <button type="button" onClick={() => setSelling(allShares)}
+                        className="absolute bottom-2 right-2 h-9 rounded-full bg-tray px-3.5 text-[13px] font-semibold">Max</button>
+                    </div>
+                    {entered > 0 && !canSell && <p className="text-down">You have {allShares} shares.</p>}
+                    {state.pool ? (
+                      <>
+                        <button type="button" className="auth-primary" disabled={!!busy || !canSell}
+                          onClick={() => void run("sell", (client) => sell(client, state, toSell).then(() => { setSelling(""); setNotice(`Sold for about ${usd(proceeds)}. The USDC is in your wallet.`); }))}>
+                          {busy === "sell" ? "Selling…" : canSell ? `Sell for about ${usd(proceeds)}` : "Sell for USDC"}
+                        </button>
+                        <button type="button" className="block w-full text-center text-[13px] text-ink-3 underline underline-offset-4 disabled:opacity-50" disabled={!!busy || !canSell}
+                          onClick={() => void run("redeem", (client) => redeem(client, state, toSell).then(() => setSelling("")))}>
+                          {busy === "redeem" ? "Redeeming…" : "Take the stocks inside instead"}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="auth-primary" disabled={!!busy || !canSell}
+                        onClick={() => void run("redeem", (client) => redeem(client, state, toSell).then(() => setSelling("")))}>
+                        {busy === "redeem" ? "Redeeming…" : "Redeem for the stocks inside"}
+                      </button>
+                    )}
+                  </>
+                )}
+                {uniswapReady && !state.pool && (mine || view === "sell") && (
+                  <div className="rounded-xl bg-tray p-3">
+                    <p className="flex items-center gap-2 font-medium"><UniswapLogo />Sell for USDC on Uniswap</p>
+                    <p className="mt-1 text-ink-2">Open this index’s pool once and every holder can sell there. It needs no liquidity.</p>
+                    <button type="button" className="auth-secondary" disabled={!!busy} onClick={() => void run("pool", (client) => openPool(client, index.id))}>
+                      {busy === "pool" ? "Opening…" : "Open the pool"}
+                    </button>
+                  </div>
                 )}
                 {mine && isCreator && !linked.includes(wallet.address.toLowerCase() as Address) && (
                   <div className="rounded-xl bg-tray p-3">
@@ -255,6 +332,7 @@ export function OnchainPanel({ index, mine }: { index: Index; mine: boolean }) {
             <a href={explorer(state.address)} target="_blank" rel="noreferrer" className="block text-[13px] text-ink-3 underline underline-offset-4">View the vault contract</a>
           </>
         )}
+        {notice && <p role="status" className="text-up">{notice}</p>}
         {error && <p role="alert" className="text-down">{error}</p>}
       </div>
     </Tray>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 function points(values: number[], w: number, h: number, pad: number) {
   const min = Math.min(...values);
@@ -125,6 +125,36 @@ export function PriceChart({
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** A price line with things pinned to it, such as the face of someone who bought that day. */
+export function PinnedChart({ values, pins, height }: {
+  values: number[]; height: number; pins: { key: string; i: number; size: number; mark: ReactNode }[];
+}) {
+  const id = useId();
+  const W = 1000;
+  const color = trendColor(values);
+  const inset = Math.max(0, ...pins.map((pin) => pin.size)) / 2 + 2;
+  const pts = points(values, W, height, inset);
+  const line = toPath(pts);
+  return (
+    <div className="relative" style={{ height, marginRight: inset }} aria-hidden>
+      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" className="block h-full w-full overflow-visible">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={{ stopColor: color, stopOpacity: 0.14 }} />
+            <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
+          </linearGradient>
+        </defs>
+        <path d={`${line}L${W} ${height}L0 ${height}Z`} fill={`url(#${id})`} />
+        <path d={line} fill="none" style={{ stroke: color }} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {pins.map((pin) => (
+        <span key={pin.key} className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-[3px] ring-panel"
+          style={{ left: `${(pts[pin.i][0] / W) * 100}%`, top: pts[pin.i][1] }}>{pin.mark}</span>
+      ))}
     </div>
   );
 }

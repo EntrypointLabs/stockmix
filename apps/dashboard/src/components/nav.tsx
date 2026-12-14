@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { LIVE } from "@/lib/network";
 import { useStore } from "@/lib/store";
-import { applyMode, LIGHT_ONLY, ModeToggle, modeForPath, switchSection, useMode } from "./mode";
+import { applyMode, isLightOnly, ModeSwitch, modeForPath, useMode } from "./mode";
 import { Skeleton } from "./ui";
 import { MOONCAP } from "@mandate/brand";
 
@@ -17,6 +18,8 @@ type Item = { href: string; label: string; icon: ReactNode };
 const INVEST: Item[] = [
   { href: "/portfolio", label: "Portfolio", icon: <PieIcon /> },
   { href: "/explore", label: "Markets", icon: <BarsIcon /> },
+  { href: "/feed", label: "Feed", icon: <FeedIcon /> },
+  ...(LIVE ? [] : [{ href: "/cards", label: "Cards", icon: <CardIcon /> }]),
   { href: "/orders", label: "Orders", icon: <ListIcon /> },
 ];
 const CREATOR: Item[] = [
@@ -42,10 +45,13 @@ function title(path: string, indexName?: string) {
   if (path === "/portfolio") return "Portfolio";
   if (path === "/explore") return "Markets";
   if (path === "/orders") return "Orders";
+  if (path === "/feed") return "Feed";
+  if (path === "/cards") return "Cards";
+  if (path === "/cards/new") return "Send a card";
   if (path === "/transfer") return "Transfer";
   if (path === "/creator") return "Studio";
   if (path === "/create") return "New index";
-  if (path === "/profile") return "Profile";
+  if (path === "/profile") return "Settings";
   if (path.startsWith("/i/")) return indexName ?? "Index";
   if (path.startsWith("/u/")) return `@${decodeURIComponent(path.slice(3))}`;
   if (path === "/terms") return "Terms";
@@ -57,6 +63,7 @@ export function Nav() {
   const path = usePathname();
   const account = useStore((state) => state.account);
   const ready = useStore((state) => state.ready);
+  const unseen = useStore((state) => state.feedUnseen);
   const router = useRouter();
   const refresh = useStore((state) => state.refresh);
   const creator = useMode() === "creator";
@@ -70,7 +77,13 @@ export function Nav() {
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh, path]);
 
-  if (LIGHT_ONLY.has(path)) return null;
+  // A new account that left setup half-way finishes it before using the app. Terms and Privacy stay readable.
+  const setupPending = ready && account?.onboarded === false && !isLightOnly(path) && path !== "/terms" && path !== "/privacy";
+  useEffect(() => {
+    if (setupPending) router.replace(`/welcome?next=${encodeURIComponent(path)}`);
+  }, [setupPending, router, path]);
+
+  if (isLightOnly(path)) return null;
   const items = creator ? CREATOR : INVEST;
   const active = (href: string) => path === href || (href !== "/explore" && path.startsWith(`${href}/`));
   const home = account ? (creator ? "/creator" : "/portfolio") : "/explore";
@@ -85,17 +98,17 @@ export function Nav() {
             const on = active(item.href);
             return (
               <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition-colors ${on ? "bg-tray text-ink [&>svg]:text-brand" : "text-ink-3 hover:bg-tray/60 hover:text-ink"}`}>
-                {item.icon}{item.label}
+                className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition-colors ${on ? "bg-tray text-ink [&_svg]:text-brand" : "text-ink-3 hover:bg-tray/60 hover:text-ink"}`}>
+                <TabIcon item={item} unseen={unseen} />{item.label}
               </Link>
             );
           })}
         </nav>
-        <ModeToggle className="mb-5 mt-auto" />
+        <ModeSwitch variant="rail" className="mb-5 mt-auto" />
       </aside>
 
       {/* Top bar: title, plus Transfer and the avatar */}
-      <header className={`sticky top-0 z-20 border-b border-line bg-paper ${SIDEBAR}`}>
+      <header className={`sticky top-0 z-20 border-b border-line bg-paper pt-[env(safe-area-inset-top)] ${SIDEBAR}`}>
         <div className="flex h-[60px] items-center justify-between gap-3 px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <Link href={home} aria-label="Stockmix home" className="lg:hidden"><Logo /></Link>
@@ -117,29 +130,39 @@ export function Nav() {
             )}
           </div>
         </div>
+        {account && (
+          <div className="px-4 pb-2.5 sm:px-5 lg:hidden">
+            <ModeSwitch variant="bar" className="w-full [&>button]:flex-1" />
+          </div>
+        )}
       </header>
 
       {/* Phone tab bar. On index pages the Buy/Sell bar docks above it. */}
-      {(
-        <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
-          {[...items, creator ? { href: "/portfolio", label: "Invest", icon: <SwapIcon /> } : { href: "/creator", label: "Creator", icon: <StarIcon /> }].map((item, i) => {
-            const on = i < items.length && active(item.href);
-            return (
-              <Link key={`${item.href}-${i}`} href={item.href} aria-current={on ? "page" : undefined}
-                onClick={i < items.length ? undefined : (event) => {
-                  // The section switch plays the same circular reveal as the rail toggle.
-                  event.preventDefault();
-                  const box = event.currentTarget.getBoundingClientRect();
-                  switchSection(creator ? "invest" : "creator", item.href, router.push, box.left + box.width / 2, box.top + box.height / 2);
-                }}
-                className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-ink [&>svg]:text-brand" : "text-ink-3"}`}>
-                {item.icon}{item.label}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {items.map((item) => {
+          const on = active(item.href);
+          return (
+            <Link key={item.href} href={item.href} aria-current={on ? "page" : undefined}
+              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${on ? "text-ink [&_svg]:text-brand" : "text-ink-3"}`}>
+              <TabIcon item={item} unseen={unseen} />{item.label}
+            </Link>
+          );
+        })}
+      </nav>
     </>
+  );
+}
+
+/** A tab's icon. Feed carries the number of posts from people you follow that you haven't seen. */
+function TabIcon({ item, unseen }: { item: Item; unseen: number }) {
+  if (item.href !== "/feed" || !unseen) return item.icon;
+  return (
+    <span className="relative">
+      {item.icon}
+      <span className="num absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-paper">
+        {unseen > 9 ? "9+" : unseen}<span className="sr-only"> new</span>
+      </span>
+    </span>
   );
 }
 
@@ -180,7 +203,7 @@ const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke
 function PieIcon() { return <svg {...icon}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>; }
 function BarsIcon() { return <svg {...icon}><path d="M6 20V9M12 20V4M18 20v-7" /></svg>; }
 function ListIcon() { return <svg {...icon}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>; }
+function CardIcon() { return <svg {...icon}><rect x="4" y="9" width="16" height="12" rx="2" /><path d="M12 9v12M4 14h16M12 9S10.500 4 8 4a2.500 2.500 0 0 0 0 5zM12 9s1.500-5 4-5a2.500 2.500 0 0 1 0 5z" /></svg>; }
+function FeedIcon() { return <svg {...icon}><circle cx="9" cy="8" r="3.500" /><path d="M2.500 20a6.500 6.500 0 0 1 13 0" /><path d="M16 4.500a3.500 3.500 0 0 1 0 7M21.500 20a6.500 6.500 0 0 0-4-6" /></svg>; }
 function ChartIcon() { return <svg {...icon}><path d="M3 17l5-5 4 4 8-8" /><path d="M15 8h5v5" /></svg>; }
 function PlusIcon() { return <svg {...icon}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>; }
-function SwapIcon() { return <svg {...icon}><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>; }
-function StarIcon() { return <svg {...icon}><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>; }

@@ -6,6 +6,7 @@ import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent, MAX_FEE_BPS, parseFeePe
 import { compactUsd, usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
+import { LIVE } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -56,7 +57,6 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
     const hit = item.daily?.find((d) => d.day === day);
     return { fees: acc.fees + (hit?.fees ?? 0), volume: acc.volume + (hit?.volume ?? 0), buys: acc.buys + (hit?.buys ?? 0) };
   }, { fees: 0, volume: 0, buys: 0 }));
-  const cumulative = (key: "fees" | "volume" | "buys") => perDay.reduce<number[]>((list, d) => [...list, (list.at(-1) ?? 0) + d[key]], []);
 
   const latest = creator.flatMap((item) => item.recentPurchases.map((p) => ({ ...p, index: indexes.find((i) => i.id === item.indexId)?.name ?? item.indexId })))
     .sort((a, b) => b.at - a.at).slice(0, 8);
@@ -75,33 +75,76 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
   const ranked = board.filter((c) => c.assets > 0 || c.holders > 0);
   const myRank = ranked.findIndex((c) => c.handle === account.handle);
 
+  const header = (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+      <h1 className="text-[15px] font-medium text-ink-2">@{account.handle}</h1>
+      {myRank >= 0 && ranked.length > 1 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {ranked.length}</span>}
+    </div>
+  );
+  const firstIndex = rows[0]?.index.id;
+  const steps: Step[] = [
+    { title: "Publish your first index", body: "Pick the stocks and rules, then set an optional fee from 0% to 5%.", done: rows.length > 0, href: "/create", cta: "Build an index" },
+    { title: "Get your first buyer", body: "Share your index link. Other accounts’ buys show up here.", done: purchases > 0, href: firstIndex ? `/i/${firstIndex}` : undefined, cta: "Open your index" },
+    { title: "Earn your first fee", body: "You earn your creator fee on every buy.", done: earnings > 0 },
+  ];
+  const leaderboard = (
+    <Panel title="Creator leaderboard" aside="By assets">
+      {ranked.length ? <ol className="divide-y divide-line">
+        {ranked.slice(0, 6).map((c, i) => (
+          <li key={c.handle}>
+            <Link href={`/u/${encodeURIComponent(c.handle)}`} className={`grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-tray ${c.handle === account.handle ? "bg-tray" : ""}`}>
+              <span className={`num text-[12px] font-semibold ${i < 3 ? "text-ink" : "text-ink-3"}`}>{i + 1}</span>
+              <span className="truncate font-semibold">@{c.handle}{c.handle === account.handle && <span className="ml-1.5 text-[12px] font-medium text-ink-3">You</span>}</span>
+              <span className="num text-right"><span className="font-semibold">{compactUsd(c.assets)}</span><span className="ml-2 text-[11.5px] text-ink-3">{c.holders} holders</span></span>
+            </Link>
+          </li>
+        ))}
+      </ol> : <EmptyState icon={EmptyIcons.chart} title="No rankings yet" body="Creators rank here once people hold their indexes." className="py-7" />}
+    </Panel>
+  );
+
+  if (rows.length === 0) return (
+    <section>
+      {header}
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Checklist steps={steps} />
+        {leaderboard}
+      </div>
+    </section>
+  );
+
   return (
     <section>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[15px] font-medium text-ink-2">@{account.handle}</h1>
-        {myRank >= 0 && ranked.length > 1 && <span className="num rounded-full bg-tray px-3 py-1.5 text-[13px] font-semibold">Rank #{myRank + 1} of {ranked.length}</span>}
-      </div>
+      {header}
+      {steps.some((step) => !step.done) && <div className="mb-3"><Checklist steps={steps} /></div>}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Fees earned" value={usd(earnings)} info="Creator fees from other accounts’ buys, credited to your buying power, plus USDC paid to your linked wallet to unlock your baskets for remixing." trend={cumulative("fees")} />
-        <Kpi label="Buy volume" value={usd(volume)} info="Total dollars other accounts have put into your indexes." trend={cumulative("volume")} />
-        <Kpi label="Buyers’ orders" value={purchases.toLocaleString()} info="Buy orders from accounts other than yours." trend={cumulative("buys")} />
-        <Kpi label="Holders" value={holders.toLocaleString()} info="Other accounts holding units of your indexes right now." sub={`${compactUsd(assets)} in your indexes`} />
-      </dl>
-
-      <div className="mt-3 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-3">
-          <section className="rounded-2xl border border-line bg-panel p-5" aria-labelledby="daily-title">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="daily-title" className="text-[15px] font-semibold">Last 30 days</h2>
-              <div className="flex rounded-full bg-tray p-0.5 text-[12.5px] font-semibold" role="group" aria-label="Chart metric">
-                {(["fees", "volume"] as const).map((m) => (
-                  <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)}
-                    className={`min-h-9 rounded-full px-3.5 py-1 transition-colors ${metric === m ? "bg-ink text-paper" : "text-ink-2 hover:text-ink"}`}>{m === "fees" ? "Fees" : "Volume"}</button>
-                ))}
+          <section className="rounded-2xl border border-line bg-panel" aria-labelledby="daily-title">
+            <div className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="daily-title" className="flex items-center gap-1 text-[15px] font-semibold">
+                  {metric === "fees" ? "Fees earned" : "Buy volume"}
+                  <Info text={metric === "fees"
+                    ? LIVE ? "Creator fees from other accounts’ buys, plus unlocks of your baskets, paid in USDC to the first wallet you linked."
+                    : "Creator fees from other accounts’ buys, credited to your buying power, plus USDC paid to your linked wallet to unlock your baskets for remixing."
+                    : "Total dollars other accounts have put into your indexes."} label={metric === "fees" ? "Fees earned" : "Buy volume"} />
+                </h2>
+                <div className="flex rounded-full bg-tray p-0.5 text-[12.5px] font-semibold" role="group" aria-label="Chart metric">
+                  {(["fees", "volume"] as const).map((m) => (
+                    <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)}
+                      className={`min-h-9 rounded-full px-3.5 py-1 transition-colors ${metric === m ? "bg-brand text-white" : "text-ink-2 hover:text-ink"}`}>{m === "fees" ? "Fees" : "Volume"}</button>
+                  ))}
+                </div>
               </div>
+              <DailyBars values={perDay.map((d) => d[metric])} days={days} />
             </div>
-            <DailyBars values={perDay.map((d) => d[metric])} days={days} />
+            <dl className="grid grid-cols-2 divide-x divide-y divide-line border-t border-line sm:grid-cols-4 sm:divide-y-0">
+              <Stat label="Buy volume" value={usd(volume)} />
+              <Stat label="Buyers’ orders" value={purchases.toLocaleString()} />
+              <Stat label="Holders" value={holders.toLocaleString()} />
+              <Stat label="In your indexes" value={compactUsd(assets)} />
+            </dl>
           </section>
 
           <section className="overflow-hidden rounded-2xl border border-line bg-panel" aria-labelledby="indexes-title">
@@ -190,19 +233,7 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
             ) : <EmptyState icon={EmptyIcons.users} title="No holders yet" body="Share your index link. The largest positions in your indexes will rank here." className="py-7" />}
           </Panel>
 
-          <Panel title="Creator leaderboard" aside="By assets">
-            {ranked.length ? <ol className="divide-y divide-line">
-              {ranked.slice(0, 6).map((c, i) => (
-                <li key={c.handle}>
-                  <Link href={`/u/${encodeURIComponent(c.handle)}`} className={`grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-tray ${c.handle === account.handle ? "bg-tray" : ""}`}>
-                    <span className={`num text-[12px] font-semibold ${i < 3 ? "text-ink" : "text-ink-3"}`}>{i + 1}</span>
-                    <span className="truncate font-semibold">@{c.handle}{c.handle === account.handle && <span className="ml-1.5 text-[12px] font-medium text-ink-3">You</span>}</span>
-                    <span className="num text-right"><span className="font-semibold">{compactUsd(c.assets)}</span><span className="ml-2 text-[11.5px] text-ink-3">{c.holders} holders</span></span>
-                  </Link>
-                </li>
-              ))}
-            </ol> : <EmptyState icon={EmptyIcons.chart} title="No rankings yet" body="Creators rank here once people hold their indexes." className="py-7" />}
-          </Panel>
+          {leaderboard}
         </aside>
       </div>
     </section>
@@ -221,15 +252,42 @@ function Panel({ title, aside, children }: { title: string; aside?: string; chil
   );
 }
 
-function Kpi({ label, value, info, trend, sub }: { label: string; value: string; info: string; trend?: number[]; sub?: string }) {
-  const flat = !trend || trend.every((v) => v === trend[0]);
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-panel p-4">
-      <dt className="flex items-center gap-1 text-[12.5px] text-ink-3">{label}<Info text={info} label={label} /></dt>
-      <dd className="num mt-1.5 text-[22px] font-semibold tracking-[-0.01em]">{value}</dd>
-      {trend && !flat ? <Spark values={trend} fill className="mt-2 h-8 w-full" />
-        : <p className="mt-2 h-8 text-[11.5px] leading-8 text-ink-3">{sub ?? "No change in 30 days"}</p>}
+    <div className="px-5 py-3.5">
+      <dt className="text-[12px] text-ink-3">{label}</dt>
+      <dd className="num mt-0.5 text-[16px] font-semibold">{value}</dd>
     </div>
+  );
+}
+
+type Step = { title: string; body: string; done: boolean; href?: string; cta?: string };
+
+/** Where a new creator is and the one thing to do next. Only the first unfinished step carries a button. */
+function Checklist({ steps }: { steps: Step[] }) {
+  const doneCount = steps.filter((step) => step.done).length;
+  const next = steps.findIndex((step) => !step.done);
+  return (
+    <section className="overflow-hidden rounded-2xl border border-line bg-panel" aria-labelledby="start-title">
+      <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+        <h2 id="start-title" className="text-[15px] font-semibold">Get started</h2>
+        <span className="num text-[12px] text-ink-3">{doneCount} of {steps.length}</span>
+      </div>
+      <ol className="divide-y divide-line">
+        {steps.map((step, i) => (
+          <li key={step.title} className="flex items-center gap-4 px-5 py-4">
+            <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${step.done ? "bg-up text-white" : i === next ? "bg-brand text-white" : "bg-tray text-ink-3"}`}>
+              {step.done ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg> : i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-[14px] font-semibold ${step.done ? "text-ink-3 line-through" : ""}`}>{step.title}</p>
+              {!step.done && <p className="text-[13px] text-ink-3">{step.body}</p>}
+            </div>
+            {i === next && step.href && step.cta && <Link href={step.href} className={`${PRIMARY_PILL} shrink-0`}>{step.cta}</Link>}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

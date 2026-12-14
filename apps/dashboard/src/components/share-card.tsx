@@ -3,6 +3,7 @@
 import { toPng } from "html-to-image";
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { signedPct, usd } from "@/lib/format";
+import { squarePhoto } from "@/lib/photo";
 import { useStore } from "@/lib/store";
 import { avatarColor, Mark } from "./nav";
 import type { Index } from "@/lib/index-model";
@@ -22,8 +23,8 @@ const STYLES: { id: Style; label: string; swatch: string }[] = [
 
 const THEME: Record<Style, { card: string; stub: string; text: string; muted: string; chip: string; dots: string; line: string; logoBg: string }> = {
   paper: {
-    card: "linear-gradient(160deg, #ffffff 0%, #f4f5f7 100%)",
-    stub: "#eef0f3",
+    card: "#ffffff",
+    stub: "#ffffff",
     text: "#0a0b0d", muted: "#5b616e", chip: "rgb(10 11 13 / 0.07)", dots: "rgb(10 11 13 / 0.07)", line: "rgb(10 11 13 / 0.16)", logoBg: "#0a0b0d",
   },
   signal: {
@@ -35,6 +36,8 @@ const THEME: Record<Style, { card: string; stub: string; text: string; muted: st
 
 /** Cut a semicircle out of both corners on one edge, so the body and stub of the card meet like a torn receipt. */
 const BITE = 11;
+/** Lifts the card off the preview in both palettes; outside the exported node, so saved images have no shadow. */
+const SHADOW = "drop-shadow(0 1px 1px rgb(0 0 0 / 0.08)) drop-shadow(0 10px 24px rgb(0 0 0 / 0.14))";
 function notches(edge: "top" | "bottom"): CSSProperties {
   const y = edge === "top" ? "0" : "100%";
   const cut = (x: string) => `radial-gradient(circle ${BITE}px at ${x} ${y}, #0000 98%, #000)`;
@@ -136,12 +139,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
     if (!chosen) return;
     setBusy("photo"); setNote("");
     try {
-      const bitmap = await createImageBitmap(chosen);
-      const side = Math.min(bitmap.width, bitmap.height);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 160;
-      canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 160, 160);
-      await transact({ action: "profile", avatar: canvas.toDataURL("image/jpeg", 0.82) });
+      await transact({ action: "profile", avatar: await squarePhoto(chosen) });
     } catch {
       setNote("Couldn’t use that photo. Try a JPG or PNG.");
     } finally { setBusy(""); }
@@ -150,7 +148,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
   return (
     <dialog ref={dialog} onClose={onClose} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}
       aria-labelledby="share-title"
-      className="m-auto max-h-[100svh] w-full max-w-[1040px] overflow-hidden rounded-none border border-line bg-[#141519] p-0 text-ink backdrop:bg-black/70 sm:max-h-[92svh] sm:w-[calc(100%-32px)] sm:rounded-2xl">
+      className="m-auto max-h-[100svh] w-full max-w-[1040px] overflow-hidden rounded-none border border-line bg-panel p-0 text-ink backdrop:bg-black/70 sm:max-h-[92svh] sm:w-[calc(100%-32px)] sm:rounded-2xl">
       <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
         <h2 id="share-title" className="text-[18px] font-semibold">{subject.kind === "position" ? "Share position" : subject.kind === "profile" ? "Share profile" : "Share index"}</h2>
         <button type="button" onClick={() => dialog.current?.close()} aria-label="Close"
@@ -159,10 +157,11 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
         </button>
       </div>
 
-      <div className="grid max-h-[calc(100svh-69px)] overflow-y-auto sm:max-h-[calc(92svh-69px)] md:grid-cols-[minmax(0,1fr)_350px]">
+      <div className="grid max-h-[calc(100svh-69px)] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden sm:max-h-[calc(92svh-69px)] md:grid-cols-[minmax(0,1fr)_350px]">
         {/* Preview */}
-        <div className="grid place-items-center bg-paper px-4 py-8 sm:px-8 sm:py-12">
-          <div ref={card} className="w-full max-w-[416px]" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
+        <div className="grid min-w-0 place-items-center bg-tray px-4 py-6 sm:px-8 sm:py-12">
+          <div className="w-full min-w-0 max-w-[416px]" style={{ filter: SHADOW }}>
+          <div ref={card} className="w-full" style={{ color: t.text, fontFamily: "var(--font-inter), system-ui, sans-serif" }}>
           <div className="relative overflow-hidden rounded-t-2xl" style={{ background: t.card, ...notches("bottom") }}>
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3/5"
               style={{ backgroundImage: `radial-gradient(${t.dots} 1px, transparent 1.2px)`, backgroundSize: "14px 14px", maskImage: "linear-gradient(to left, black, transparent)", WebkitMaskImage: "linear-gradient(to left, black, transparent)" }} />
@@ -226,6 +225,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
               </div>
           </div>
           </div>
+          </div>
         </div>
 
         {/* Controls */}
@@ -236,7 +236,7 @@ export function ShareDialog({ subject, onClose }: { subject: ShareSubject; onClo
               {STYLES.map((s) => (
                 <button key={s.id} type="button" aria-pressed={style === s.id} onClick={() => setStyle(s.id)}
                   className={`grid justify-items-center gap-2 rounded-xl border px-2 py-3 text-[13px] font-semibold transition-colors ${style === s.id ? "border-ink bg-tray" : "border-line hover:bg-tray/60"}`}>
-                  <span className="h-6 w-10 rounded-md ring-1 ring-white/10" style={{ background: s.swatch }} />
+                  <span className="h-6 w-10 rounded-md ring-1 ring-line" style={{ background: s.swatch }} />
                   {s.label}
                 </button>
               ))}

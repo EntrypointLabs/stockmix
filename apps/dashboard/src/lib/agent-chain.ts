@@ -1,20 +1,17 @@
 import { createPublicClient, http, keccak256, toHex, type Address } from "viem";
-import { baseSepolia } from "viem/chains";
 import { mandateFactoryAbi, mandateVaultAbi } from "@mandate/contracts/abi";
-import deployment from "@mandate/contracts/deployments/84532.json";
+import { chain as appChain, deployment, rpcUrl } from "./network";
 import type { ChainReader } from "./vault-access";
 
-type Deployment = { chainId: number; factory: Address | null; usdc: Address | null };
-
-/** The deployment the agent API prepares transactions for. Its chain id is the one the file itself records. */
-export const agentDeployment = deployment as unknown as Deployment;
+/** The deployment the agent API prepares transactions for: the app's own. The live one has no vaults. */
+export const agentDeployment = { chainId: appChain.id as number, factory: deployment.factory, usdc: deployment.usdc };
 
 type Reader = Pick<ChainReader, "readContract">;
 
 let client: Reader | undefined;
 function reader(): Reader {
   client ??= createPublicClient({
-    chain: baseSepolia, transport: http(process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL || undefined, { timeout: 6_000, retryCount: 1 }),
+    chain: appChain, transport: http(rpcUrl, { timeout: 6_000, retryCount: 1 }),
   }) as unknown as Reader;
   return client;
 }

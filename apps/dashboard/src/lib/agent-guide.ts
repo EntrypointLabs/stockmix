@@ -37,7 +37,9 @@ Returns the unsigned transactions that buy the index through its vault, in order
 2. vault deposit(usdcIn, minShares)
 Each is {to, chainId, value, data, description}. Send them one at a time from the buying wallet and wait for each to confirm before sending the next. If the first fails, stop.
 quote.minShares is the fewest shares the buyer accepts: the shares expected at the current share price after the creator's fee, less slippageBps. The vault reverts instead of minting fewer. A quote goes stale as prices move; prepare again rather than reusing one older than a few minutes.
-network and execution say where the vault lives. Vaults are on ${network.name} (chain ${network.chainId})${network.testnet ? ", a test network: its USDC and stock tokens are test tokens with no value" : ""}. When execution.bankrCanExecute is false, a Bankr agent cannot send these transactions. Say so; never change chainId.
+${network.testnet
+    ? `network and execution say where the vault lives. Vaults are on ${network.name} (chain ${network.chainId}), a test network: its USDC and stock tokens are test tokens with no value. When execution.bankrCanExecute is false, a Bankr agent cannot send these transactions. Say so; never change chainId.`
+    : "This deployment has no vaults, so this endpoint answers 409 no_vault. Send the person to the index page to buy."}
 This endpoint answers 451 for callers in the United States, where buying is not offered.
 
 ## Rules for agents

@@ -156,7 +156,7 @@ export function buildBasket(prefs: Prefs, stocks: Stock[]): Basket {
       kind: "no-price",
       title: `${names.slice(0, 4).join(", ")}${names.length > 4 ? ` and ${names.length - 4} more` : ""} can't be bought yet`,
       detail:
-        "Listed on Base but with no live price feed, so the index can't value or trade them. Left out.",
+        "Listed on Base but with no price right now, so the index can't value or trade them. Left out.",
     });
   }
 

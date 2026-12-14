@@ -15,7 +15,16 @@ Programmable Stock Markets track ("Build-your-own stock indexes").
 2. **Publish.** The creator names the index, sets a weight cap, a cash floor, whether it may trim on its own, and
    a creator fee. Publishing locks those rules.
 3. **Buy.** Anyone buys the whole basket in one order from the index's page, and can sell or redeem at any time.
-4. **Rebalance inside the rules.** When a holding grows past its cap, the index trims it back. If the creator
+4. **Sell anywhere.** A creator can open a Uniswap pool for their index while publishing it. The index's own vault
+   fills every trade, so nobody has to put up liquidity and holders can sell their shares for USDC.
+5. **Give.** Put an index on a card with a message, your own details and a design drawn from the basket's weights,
+   then send the link or print it with its QR code. The index is bought when someone claims it. One link can serve
+   up to 100 people, and a card holding several indexes gives each person one at random, always worth the same.
+   The sender can take back whatever nobody claimed.
+6. **Follow and copy.** The feed shows new indexes and the trades people chose to share, with their reason and their
+   face on the chart where they bought or sold. Copying places one order at the reader's own amount. Sharing is
+   opt-in and never shows the amount, and the Feed tab counts new posts from people you follow.
+7. **Rebalance inside the rules.** When a holding grows past its cap, the index trims it back. If the creator
    didn't allow automatic trims, the trim waits for their approval.
 
 ## What is different
@@ -38,13 +47,25 @@ Details and tests: [`contracts/README.md`](contracts/README.md).
 |---|---|
 | Index vault and factory | Deployed on Base Sepolia. Buy, redeem and trim work from the index page |
 | Stock tokens, USDC, price oracle, swap venue | Test contracts we deploy. Oracle prices are copied from Coinbase's live prices |
-| Stock list and prices in the app | Live from Coinbase's public tokenized-stocks API |
+| Stock list and prices in the app | Coinbase's public tokenized-stocks API. It prices only a few stocks, so the rest show the underlying share's latest close (Yahoo Finance) |
 | Accounts | Privy: email code and Google. Signing in also gives the user a Privy wallet, which the index page uses to buy on-chain with no extension; the server tops it up with testnet gas |
 | Demo orders, balances and creator fees | Simulated, stored on the server. Demo accounts start with $10,000 |
+| Cards paid from buying power | Run on the server with the same simulated balances |
+| Cards paid from a wallet | Real index shares held by the `MandateCards` contract until someone claims them, plus an ERC-721 keepsake. Switched on by `contracts/scripts/deploy-cards.mjs`, which has not been run on Base Sepolia yet |
+| Uniswap pools | Uniswap v4 hook (`MandatePools`), tested on a local copy of Base Sepolia with Uniswap's live router. Switched on by `contracts/scripts/deploy-pools.mjs`, which has not been run on Base Sepolia yet |
+| Feed, follows and copies | Real posts from real accounts, stored on the server. Copies buy with the same simulated balances. On-chain vault trades don't appear in the feed |
 | Chart history | A backtest: each index's current holdings over the underlying stocks' real daily closes (Yahoo Finance chart data, about 90 trading days). Tokens of companies that aren't publicly traded are held flat. Falls back to a simulated path if the source is unreachable |
 
 Contract addresses are in [`contracts/deployments/84532.json`](contracts/deployments/84532.json). The sample
 index "Robots at Work" has a vault; a creator can publish their own index as a vault from its page.
+
+### Trading real stocks
+
+Set `NEXT_PUBLIC_STOCKMIX_LIVE=1` to trade on Base with people's own USDC. Buy, Sell and Copy become one KyberSwap
+trade per stock, signed by the buyer's wallet, and the stocks stay there; none of our contracts are involved. The server
+picks every route and amount, and records an order only from its receipt on Base. Balances live in a separate database.
+Gift cards, vaults and Uniswap pools need our contracts, so they are hidden in this mode. The settings are listed in
+[`apps/dashboard/.env.example`](apps/dashboard/.env.example), and what is left before launch in [`LAUNCH.md`](LAUNCH.md).
 
 ## Run it
 
@@ -81,11 +102,11 @@ apart from the two that link the apps, belong to the dashboard:
 | `NEXT_PUBLIC_DASHBOARD_URL` | web | Where the landing's links and the signed-in redirect point. Defaults to `http://localhost:3001` in dev and to the same domain in production |
 | `NEXT_PUBLIC_WEB_URL` | dashboard | Where the logo on sign-in and the signed-out home link point. Defaults to `http://localhost:3000` in dev and to the same domain in production |
 | `WEB_ORIGIN` | dashboard | The web app's own address. When set, the dashboard serves the landing at `/` on its own domain |
-| `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY` | dashboard | Privy sign-in instead of demo password accounts |
+| `PRIVY_APP_ID`, `PRIVY_VERIFICATION_KEY` | dashboard | Privy sign-in instead of demo password accounts. Cards sent to an email also need **Return user data in an identity token** turned on in Privy's dashboard (User management > Authentication > Advanced) |
 | `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN` | dashboard | On Vercel, share the database across instances through Vercel Blob |
 | `MANDATE_DEMO_DB` | dashboard | Absolute SQLite path on a persistent volume (single Node host) |
 | `AI_GATEWAY_API_KEY` | dashboard | Optional: a Vercel AI Gateway key. On Vercel the deployment's own token is used |
-| `MANDATE_PUBLISHER_KEY` | dashboard | Testnet key that signs publish permits and updates the price oracle |
+| `MANDATE_PUBLISHER_KEY` | dashboard | Testnet key that signs publish permits, updates the price oracle, co-signs cards sent to an email and pays the gas for claims |
 | `NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL` | dashboard | RPC for on-chain reads (defaults to the public one) |
 | `NEXT_PUBLIC_MANDATE_CONTACT` | dashboard | Contact shown on Terms and Privacy |
 

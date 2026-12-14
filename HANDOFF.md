@@ -14,11 +14,13 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Accounts, indexes, orders | Server-side SQLite (`apps/dashboard/src/lib/desk-db.ts`), not browser storage |
 | Shared storage on Vercel | Blob store connected (3 December 2026); the SQLite file is synced through it |
 | Sign-in | Privy, live. Email code and Google confirmed working; Apple parked, untested. Demo password accounts hidden |
-| Stock list and prices | Live from Coinbase's public API, cached about a minute, snapshot fallback |
-| Chart history | Backtest on real daily closes (`apps/dashboard/src/lib/price-history.ts`, Yahoo Finance chart data, cached for hours); simulated fallback in `apps/dashboard/src/lib/history.ts` |
+| Stock list and prices | Coinbase's public API, cached about a minute, snapshot fallback. Stocks it doesn't price (485 of 498 on 13 December 2026) use the underlying share's latest close times the token's multiplier, marked `lastClose` |
+| Chart history | Backtest on real daily closes (`apps/dashboard/src/lib/price-history.ts`, Yahoo Finance data, cached 15 minutes; pages ship history for the stocks in `PROFILES` and fetch the rest from `/api/history`); simulated fallback in `apps/dashboard/src/lib/history.ts` |
 | Vault contracts | Redeployed to Base Sepolia on 7 December 2026 from a fresh key, with publish permits and a per-purchase creator fee. Addresses in `contracts/deployments/84532.json`; factory `0x3258c5d37e24a1e015fc8c29ad4b9998b3552b2f`, sample vault (Robots at Work) `0x793B2508110FFF10813CaEA3f86AA7fd801F29c9` |
 | Wallet at sign-in | `PRIVY_CONFIG` (`apps/dashboard/src/lib/privy-config.ts`) creates a Privy wallet at sign-in. The index page and Portfolio load Privy lazily (`embedded-wallet.tsx`, `privy-wallet-source.tsx`); the on-chain card buys with that wallet with no pop-ups. `/api/desk` action `gas` sends 0.0001 test ETH from the operations key to a linked wallet, at most 5 times per account (tested on Base Sepolia). **The Privy part has not been run in a real browser session yet**: sign in on the live site and buy from an index page to confirm. A browser wallet still works as before |
 | On-chain prices | `/api/oracle` copies live Coinbase prices onto the test oracle when one has moved 0.25%. Called daily by Vercel Cron and whenever an on-chain panel opens |
+| First sign-in setup | `/welcome` (`apps/dashboard/src/components/welcome.tsx`). A new Privy account picks a photo, display name and username, then funds its wallet with the Transfer Receive panel or skips. Saving the profile sets `profiles.onboarded`; until then the app shell sends the account back to `/welcome` |
+| Installable app (PWA) | `app/manifest.ts`, icons and store screenshots in `public/pwa/`, `public/sw.js` (production only: network-first pages with `/offline` as the fallback, cached static assets, never `/api/`), `components/pwa.tsx`. Android and desktop Chrome/Edge get an Install button from `beforeinstallprompt`; iOS has no install API, so signed-in phones see Share → Add to Home Screen steps after 4 seconds (dismissed for 14 days). Settings → App has the same entry. `theme-color` follows Invest/Creator. Bump `VERSION` in `sw.js` when its caching rules change |
 | Builder | Works signed out; sign-in is asked for at the publish step and the draft survives it |
 | Wallet and on-chain buy/redeem/trim | On the index page ("On-chain vault" panel), reading and writing the deployed contracts |
 | Terms and Privacy | `/terms`, `/privacy`, linked from sign-up and the footer |
@@ -26,6 +28,19 @@ Season, Programmable Stock Markets track, under the "Build-your-own stock indexe
 | Creator fees | Any fee from 0% to 5% per purchase, editable in Creator Studio (cuts at once, rises after 7 days' notice) |
 | Gated baskets | Full holdings only for the creator, holders and past buyers; redacted on the server |
 | Tests | 150, Vitest: engine, fees, gating, wallet linking, Blob sync, oracle sync, agent API, BaseStonk, vault, deploy |
+
+### The own-wallet version (13 December 2026)
+
+Built and off by default (`NEXT_PUBLIC_STOCKMIX_LIVE`). Where things are in `apps/dashboard/src`:
+
+- `lib/network.ts` chooses Base or Base Sepolia. `lib/live.ts` runs reviews, trades and balances; `lib/swaps.ts` splits
+  an order and reads receipts; `lib/swaps-db.ts` stores orders and which shares belong to which index; `lib/kyber.ts`
+  is the only caller of KyberSwap; `lib/tradable.ts` checks that a stock can be bought and sold.
+- `components/live-ticket.tsx` and `components/use-order.ts` are the trade panel, used on index pages and in the feed.
+- `components/live-terms.tsx` has draft Terms and Privacy for this version. A lawyer still has to review them.
+
+Tested against Base's live prices with pretend balances and simulated transactions. Not yet tested: a real trade, or
+Privy sign-in and gas sponsorship in this mode.
 
 ## To do by hand
 

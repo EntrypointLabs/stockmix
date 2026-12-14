@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LIVE } from "@/lib/network";
 import { useStore } from "@/lib/store";
 
 const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -49,8 +50,8 @@ export function LinkedWallets() {
             {confirming === address && (
               <div className="auth-wallet-confirm">
                 <p>
-                  Your shares and tokens stay in the wallet, and baskets you’ve already unlocked stay unlocked. If you
-                  published a vault from this wallet, buyers can’t use it to unlock your basket until you link it again.
+                  {LIVE ? "Your stocks and USDC stay in the wallet, and baskets you’ve already unlocked stay unlocked. You can’t trade from it or be paid creator fees to it until you link it again."
+                    : "Your shares and tokens stay in the wallet, and baskets you’ve already unlocked stay unlocked. If you published a vault from this wallet, buyers can’t use it to unlock your basket until you link it again."}
                 </p>
                 <div>
                   <button type="button" className="auth-text-button danger" disabled={busy} onClick={() => void unlink(address)}>

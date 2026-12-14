@@ -13,7 +13,7 @@ export function SignInLink({ next, children = "Sign in to continue", className =
 }
 
 /** Where Close goes: back to the index that asked for sign-in, otherwise Explore. */
-export const exitFor = (next: string) => (next.startsWith("/i/") ? next.replace(/#.*$/, "") : "/explore");
+export const exitFor = (next: string) => (/^\/[ic]\//.test(next) ? next.replace(/#.*$/, "") : "/explore");
 
 export function AuthShell({ next, onBack, busy = false, children }: {
   next: string;

@@ -8,12 +8,15 @@ import { change, hasRealHistory, indexSeries } from "@/lib/history";
 import { feeLabel, feePercent, MAX_FEE_BPS, parseFeePercent } from "@/lib/fees";
 import { exactPct, pct, slug, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
+import { LIVE } from "@/lib/network";
 import type { RemixSource } from "@/lib/remix";
 import { LAUNCH_PRICE, useStore } from "@/lib/store";
 import { EXCLUSION_LABEL, THEME_LABEL, type Stock } from "@/lib/universe";
+import { LIKELY, useTradable } from "@/lib/use-tradable";
 import { SignInLink } from "./auth-shell";
 import { PriceChart } from "./chart";
 import { PromptBox } from "./prompt-box";
+import { WIZARD_COLUMN } from "./steps";
 import { BUY_BUTTON, Chip, Delta, Pills, QUIET_BUTTON, Skeleton, StockIcon, Toggle, Tray, WeightBar, sliceColor } from "./ui";
 
 const AUTO_LIMITS = [0.05, 0.1, 0.2];
@@ -23,7 +26,7 @@ type RulesDraft = { name: string; autoTrim: boolean; maxAutoTrade: number; feeTe
 
 type ComposerProps = { stocks: Stock[] } & (
   | { query: string; manual?: never }
-  | { query?: never; manual: { basket: Basket; cap: number; strategy: string; onEdit: () => void; remix?: RemixSource } }
+  | { query?: never; manual: { basket: Basket; cap: number; strategy: string; remix?: RemixSource } }
 );
 
 export function Composer({ stocks, query, manual }: ComposerProps) {
@@ -32,7 +35,6 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   const transact = useStore((s) => s.transact);
   const account = useStore((s) => s.account);
   const indexes = useStore((s) => s.indexes);
-  const { prices, bySymbol, stock } = useMarket(stocks);
 
   // A language model reads the description on the server; the keyword parser is the fallback when it can't.
   const [read, setRead] = useState<{ query: string; prefs: Prefs | null } | null>(() => {
@@ -53,11 +55,24 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   }, [query, read?.query]);
   const reading = query !== undefined && read?.query !== query;
   const prefs = query !== undefined ? (read?.query === query && read.prefs) || parsePrefs(query, stocks) : null;
-  const basket = manual?.basket ?? (prefs && buildBasket(prefs, stocks));
+  // A described index is only built from stocks people can buy: the usual ones first, less any not for sale right now.
+  const build = (known: Record<string, boolean>): Basket | null => {
+    if (manual) return manual.basket;
+    if (!prefs || !LIVE) return prefs && buildBasket(prefs, stocks);
+    const sold = stocks.filter(({ symbol }) => known[symbol] ?? (LIKELY.has(symbol) || prefs.named.includes(symbol)));
+    return buildBasket({ ...prefs, named: prefs.named.filter((symbol) => known[symbol] !== false) }, sold);
+  };
+  const tradable = useTradable((known) => [...(LIVE && prefs?.named || []), ...(build(known)?.holdings.map((holding) => holding.symbol) ?? [])]);
+  const basket = build(tradable);
+  const requestedUnsold = prefs?.named.filter((symbol) => tradable[symbol] === false) ?? [];
+  const { prices, bySymbol, stock } = useMarket(stocks, basket?.holdings.map((holding) => holding.symbol));
+  const unsold = (basket?.holdings ?? []).map((holding) => holding.symbol).filter((symbol) => tradable[symbol] === false);
   const cap = manual?.cap ?? prefs?.maxWeight ?? 1;
   const cashFloor = manual ? manual.basket.cash : prefs?.cash ?? 0;
   const problems = (basket?.flags ?? []).filter((f) => f.kind !== "excluded");
-  const requestedIssues = problems.filter((f) => f.kind !== "no-price");
+  const requestedIssues = [...problems.filter((f) => f.kind !== "no-price"), ...requestedUnsold.map((symbol) => ({
+    title: `${symbol} isn’t sold on Base right now`, detail: "Nobody could buy an index with it, so it’s left out.",
+  }))];
   const priceIssues = problems.filter((f) => f.kind === "no-price");
   const applied = (basket?.flags ?? []).filter((f) => f.kind === "excluded");
 
@@ -87,7 +102,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   const empty = basket.holdings.length === 0;
   const parsedFee = parseFeePercent(feeText);
   const feeBps = parsedFee ?? 0;
-  const canReview = ready && !empty && !!id && !nameError && parsedFee !== null;
+  const canReview = ready && !empty && !unsold.length && !!id && !nameError && parsedFee !== null;
 
   const positions = basket.holdings.map((h) => ({
     symbol: h.symbol,
@@ -126,7 +141,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   };
 
   if (reading) return (
-    <div>
+    <div className={WIZARD_COLUMN}>
       <PromptBox initial={query} />
       <div role="status" aria-label="Reading your description and picking stocks" className="mt-8 grid gap-4">
         <p className="text-[15px] text-ink-2">Reading your description and picking stocks…</p>
@@ -136,12 +151,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
   );
 
   return (
-    <div>
-      {manual && (
-        <button type="button" onClick={manual.onEdit} className="text-sm font-semibold underline underline-offset-4">
-          Edit holdings and weights
-        </button>
-      )}
+    <div className={WIZARD_COLUMN}>
       {prefs && (
         <>
           <PromptBox initial={query} />
@@ -174,8 +184,9 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
         )}
       </div>
 
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-5 space-y-6">
         <div className="space-y-8">
+          {unsold.length > 0 && <p role="alert" className="text-sm text-down">{new Intl.ListFormat("en").format(unsold)} can’t be bought on Base right now. Go back and remove {unsold.length === 1 ? "it" : "them"}.</p>}
           {!empty && preview === "performance" && (
             <section aria-label="Performance preview">
               <p className="mb-2 text-sm font-semibold text-ink-3">{hasRealHistory() ? "Backtest: these stocks at these weights over the past 90 trading days" : "Simulated history"}</p>
@@ -281,7 +292,7 @@ export function Composer({ stocks, query, manual }: ComposerProps) {
           )}
         </div>
 
-        <Tray label={reviewing ? "Review and publish" : "Set the rules"} className="lg:sticky lg:top-6">
+        <Tray label={reviewing ? "Review and publish" : "Set the rules"} >
           {reviewing ? (
             <div className="p-5">
               {error && <p role="alert" className="mb-2 text-sm text-down">{error}</p>}

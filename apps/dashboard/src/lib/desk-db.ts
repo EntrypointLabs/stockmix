@@ -7,8 +7,10 @@ import { z } from "zod";
 import { applyProposal, checkMandate, valueOf } from "./engine";
 import { currentFee, feeBpsSchema, planFeeChange } from "./fees";
 import { loadHistory } from "./history";
+import { LIVE } from "./network";
+import { tokenUsd } from "./swaps";
 import { canSeeBasket, redactIndex, withCurrentFee, type Reader } from "./gate";
-import { creatorFeeCents, draftIndex, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type IndexCoin, type Order } from "./index-model";
+import { creatorFeeCents, draftIndex, LAUNCH_PRICE, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type IndexCoin, type Order } from "./index-model";
 import { REMIX_UNLOCK_CENTS } from "./remix";
 import { seedIndexes } from "./seeds";
 import { snapshotSchema } from "./shared-index";
@@ -16,8 +18,10 @@ import { exactPct, slug } from "./format";
 import type { Stock } from "./universe";
 
 type Row = Record<string, SQLOutputValue>;
-type UserRow = { id: string; email: string; handle: string; password: string; cents: number };
+export type UserRow = { id: string; email: string; handle: string; password: string; cents: number };
 let database: DatabaseSync | undefined;
+/** Test accounts start with money to try the app; real ones hold only what is in their wallet. */
+const STARTING_CENTS = LIVE ? 0 : STARTING_USDC * 100;
 
 /**
  * True when the database is synced to Vercel Blob, so every serverless instance shares one copy. A connected store
@@ -33,9 +37,11 @@ export function usesTemporaryDatabase() {
   return (environment === "preview" || environment === "production") && !process.env.MANDATE_DEMO_DB && !usesBlobDatabase();
 }
 
+/** Real trades and test trades never share a database. */
+const NAME = LIVE ? "mandate-desk-live" : "mandate-desk";
 const DATABASE_FILE = process.env.MANDATE_DEMO_DB ?? (process.env.VERCEL_ENV
-  ? resolve(tmpdir(), "mandate-desk.sqlite")
-  : resolve(".mandate-data", "desk.sqlite"));
+  ? resolve(tmpdir(), `${NAME}.sqlite`)
+  : resolve(".mandate-data", LIVE ? "desk-live.sqlite" : "desk.sqlite"));
 
 export function databaseFile() {
   return DATABASE_FILE;
@@ -47,7 +53,7 @@ export function closeDatabase() {
   database = undefined;
 }
 
-function db() {
+export function db() {
   if (database) return database;
   const file = databaseFile();
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
@@ -102,7 +108,64 @@ function db() {
       account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
       payee TEXT NOT NULL, to_creator INTEGER NOT NULL, PRIMARY KEY(account_id, index_id, payee)
     );
+    CREATE TABLE IF NOT EXISTS cards (
+      code TEXT PRIMARY KEY, request_id TEXT NOT NULL UNIQUE, sender_id TEXT NOT NULL REFERENCES accounts(id),
+      index_ids TEXT NOT NULL, cents INTEGER NOT NULL CHECK(cents > 0), fee_cents INTEGER NOT NULL CHECK(fee_cents >= 0),
+      copies INTEGER NOT NULL, remaining INTEGER NOT NULL CHECK(remaining >= 0), design TEXT NOT NULL,
+      recipient TEXT NOT NULL, sender_name TEXT NOT NULL, message TEXT NOT NULL, details TEXT NOT NULL,
+      created_at INTEGER NOT NULL, closed_at INTEGER, only_email TEXT, only_wallet TEXT,
+      link TEXT UNIQUE, chain_state TEXT, claimer_id TEXT REFERENCES accounts(id), claimed_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS card_checks (code TEXT PRIMARY KEY REFERENCES cards(code), at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS cards_by_sender ON cards(sender_id, created_at);
+    CREATE INDEX IF NOT EXISTS cards_by_email ON cards(only_email);
+    CREATE INDEX IF NOT EXISTS cards_by_wallet ON cards(only_wallet);
+    CREATE INDEX IF NOT EXISTS cards_by_claimer ON cards(claimer_id);
+    CREATE TABLE IF NOT EXISTS card_claims (
+      code TEXT NOT NULL REFERENCES cards(code), account_id TEXT NOT NULL REFERENCES accounts(id),
+      index_id TEXT NOT NULL REFERENCES indexes(id), order_id TEXT NOT NULL UNIQUE REFERENCES orders(id), at INTEGER NOT NULL,
+      PRIMARY KEY(code, account_id)
+    );
+    CREATE INDEX IF NOT EXISTS card_claims_by_account ON card_claims(account_id, at);
     CREATE INDEX IF NOT EXISTS wallets_by_account ON wallets(account_id);
+    CREATE TABLE IF NOT EXISTS follows (
+      follower_id TEXT NOT NULL REFERENCES accounts(id), followed_id TEXT NOT NULL REFERENCES accounts(id), at INTEGER NOT NULL,
+      PRIMARY KEY(follower_id, followed_id)
+    );
+    CREATE INDEX IF NOT EXISTS follows_by_followed ON follows(followed_id);
+    CREATE TABLE IF NOT EXISTS feed_seen (account_id TEXT PRIMARY KEY REFERENCES accounts(id), at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS posts (
+      id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
+      order_id TEXT NOT NULL UNIQUE REFERENCES orders(id), side TEXT NOT NULL, note TEXT NOT NULL, price REAL NOT NULL, at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS posts_by_account ON posts(account_id, at);
+    CREATE TABLE IF NOT EXISTS copies (order_id TEXT PRIMARY KEY REFERENCES orders(id), post_id TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS copies_by_post ON copies(post_id);
+    CREATE VIEW IF NOT EXISTS feed_events AS
+      SELECT 'index-' || id AS id, 'publish' AS kind, owner_id AS account_id, id AS index_id,
+        json_extract(document, '$.description') AS note, ${LAUNCH_PRICE} AS price, json_extract(document, '$.createdAt') AS at
+      FROM indexes WHERE owner_id IS NOT NULL
+      UNION ALL SELECT id, side, account_id, index_id, note, price, at FROM posts;
+    CREATE TABLE IF NOT EXISTS swaps (
+      id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), index_id TEXT NOT NULL REFERENCES indexes(id),
+      side TEXT NOT NULL CHECK(side IN ('buy', 'sell')), wallet TEXT NOT NULL, fee_receiver TEXT, copy_of TEXT, price REAL NOT NULL,
+      units REAL NOT NULL, cost_cents INTEGER NOT NULL, legs TEXT NOT NULL, created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS swaps_by_account ON swaps(account_id, created_at);
+    CREATE TABLE IF NOT EXISTS fills (
+      tx TEXT PRIMARY KEY, swap_id TEXT NOT NULL REFERENCES swaps(id), symbol TEXT NOT NULL,
+      state TEXT NOT NULL CHECK(state IN ('sent', 'filled', 'failed')), usdc TEXT, fee TEXT, stock TEXT, at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS fills_by_swap ON fills(swap_id);
+    CREATE TABLE IF NOT EXISTS leg_holds (
+      swap_id TEXT NOT NULL REFERENCES swaps(id), symbol TEXT NOT NULL, usdc INTEGER NOT NULL, at INTEGER NOT NULL,
+      dropped INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS leg_holds_by_swap ON leg_holds(swap_id, symbol);
+    CREATE TABLE IF NOT EXISTS lots (
+      account_id TEXT NOT NULL REFERENCES accounts(id), wallet TEXT NOT NULL, index_id TEXT NOT NULL REFERENCES indexes(id),
+      symbol TEXT NOT NULL, token TEXT NOT NULL, amount TEXT NOT NULL, PRIMARY KEY(account_id, wallet, index_id, symbol)
+    );
     CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS index_coins (
       index_id TEXT PRIMARY KEY REFERENCES indexes(id), address TEXT NOT NULL UNIQUE, symbol TEXT NOT NULL,
@@ -115,7 +178,7 @@ function db() {
   return connection;
 }
 
-function atomic<T>(operation: () => T): T {
+export function atomic<T>(operation: () => T): T {
   const connection = db();
   connection.exec("BEGIN IMMEDIATE");
   try {
@@ -163,7 +226,7 @@ export function signIn(input: { email: string; password: string; handle?: string
     const salt = randomBytes(16).toString("hex");
     accountId = randomUUID();
     const inserted = db().prepare("INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?, ?)")
-      .run(accountId, email, handle, `${salt}:${digest(password, salt).toString("hex")}`, STARTING_USDC * 100);
+      .run(accountId, email, handle, `${salt}:${digest(password, salt).toString("hex")}`, STARTING_CENTS);
     if (!inserted.changes) throw new DeskError("That email or username is already registered.", 409);
   } else {
     const [salt, hash] = (existing?.password.includes(":") ? existing.password.split(":") : undefined) ?? ["missing-account", "00".repeat(64)];
@@ -186,9 +249,12 @@ function issueSession(accountId: string, previousToken?: string) {
   return token;
 }
 
+const privyFingerprint = (appId: string, subject: string) => tokenHash(`${appId}/${subject}`);
+export const privyAccountId = (appId: string, subject: string) => `privy-${privyFingerprint(appId, subject)}`;
+
 export function signInWithPrivy(appId: string, subject: string, previousToken?: string) {
-  const fingerprint = tokenHash(`${appId}/${subject}`);
-  const accountId = `privy-${fingerprint}`;
+  const fingerprint = privyFingerprint(appId, subject);
+  const accountId = privyAccountId(appId, subject);
   const email = `${fingerprint}@privy.invalid`;
   for (let attempt = 0; attempt < 5; attempt++) {
     if (db().prepare("SELECT 1 FROM accounts WHERE id = ?").get(accountId)) {
@@ -196,7 +262,7 @@ export function signInWithPrivy(appId: string, subject: string, previousToken?: 
     }
     const handle = `member_${fingerprint.slice(attempt * 3, attempt * 3 + 12)}`;
     const created = db().prepare("INSERT OR IGNORE INTO accounts VALUES (?, ?, ?, ?, ?)")
-      .run(accountId, email, handle, "privy", STARTING_USDC * 100);
+      .run(accountId, email, handle, "privy", STARTING_CENTS);
     if (created.changes) return issueSession(accountId, previousToken);
   }
   throw new DeskError("Couldn’t create your Stockmix profile. Try again.", 409);
@@ -224,16 +290,18 @@ export function renameAccount(user: UserRow, handle: string) {
   });
 }
 
-function storedIndex(id: string) {
+export function storedIndex(id: string) {
   const row = db().prepare("SELECT document FROM indexes WHERE id = ?").get(id);
   if (!row) throw new DeskError("This index is unavailable.", 404);
   return JSON.parse(String(row.document)) as Index;
 }
 
-function asOrder(row: Row): Order {
+export function asOrder(row: Row): Order {
   return {
     id: String(row.id), indexId: String(row.index_id), indexName: String(row.index_name),
-    side: row.side === "sell" ? "sell" : "buy", amount: Number(row.cents) / 100, fee: Number(row.fee) / 100,
+    side: row.side === "sell" ? "sell" : "buy", amount: Number(row.cents) / 100,
+    // The sender of a gift card paid its creator fee, so the person who claimed it sees none.
+    fee: row.gift ? 0 : Number(row.fee) / 100, ...(row.gift ? { gift: true } : {}),
     units: Number(row.units), price: Number(row.price), at: Number(row.at),
   };
 }
@@ -296,35 +364,65 @@ export function viewIndex(index: Index, reader: Reader, stocks: Stock[], now = D
   return redactIndex(current, pricesFrom(stocks, index.priceFactors ?? {}), pricesFrom(stocks, {}));
 }
 
+/**
+ * Positions bought as real stocks are worth what those stocks are, which isn't the index's own performance when only
+ * some of them were bought. Their units are worked out from the stocks held, and stored units are used for the rest.
+ */
+const SUPPLY = `COUNT(p.account_id) AS holders, COALESCE(SUM(CASE WHEN EXISTS
+  (SELECT 1 FROM lots l WHERE l.account_id = p.account_id AND l.index_id = p.index_id) THEN 0 ELSE p.units END), 0) AS supply`;
+
+/** Units of `index` that `lots` (raw amounts by stock) are worth. */
+function unitsOf(index: Index, lots: { symbol: string; amount: number }[], stocks: Stock[]) {
+  if (!lots.length) return 0;
+  const prices = pricesFrom(stocks, index.priceFactors ?? {});
+  const { nav } = valueOf(index.positions, index.cash, prices);
+  return nav > 0 ? lots.reduce((sum, { symbol, amount }) => sum + tokenUsd(BigInt(Math.round(amount)), prices[symbol] ?? 0), 0) / nav : 0;
+}
+
+/** Everyone's stocks by the index they were bought for, or only one index's, as raw amounts. */
+function lotTotals(indexId: string | null = null) {
+  const totals = new Map<string, { symbol: string; amount: number }[]>();
+  for (const row of db().prepare("SELECT index_id, symbol, SUM(CAST(amount AS REAL)) AS amount FROM lots WHERE ?1 IS NULL OR index_id = ?1 GROUP BY index_id, symbol").all(indexId)) {
+    const id = String(row.index_id);
+    totals.set(id, [...totals.get(id) ?? [], { symbol: String(row.symbol), amount: Number(row.amount) }]);
+  }
+  return totals;
+}
+
+function readIndex(row: Record<string, SQLOutputValue>, totals: ReturnType<typeof lotTotals>, stocks: Stock[]): Index {
+  const index = JSON.parse(String(row.document)) as Index;
+  return { ...index, holders: Number(row.holders), supply: Number(row.supply) + unitsOf(index, totals.get(index.id) ?? [], stocks) };
+}
+
 /** One index for a reader who isn't signed in, e.g. for link previews. */
 export function readPublicIndex(id: string, stocks: Stock[], now = Date.now()) {
   const row = db().prepare(`
-    SELECT i.document, COUNT(p.account_id) AS holders, COALESCE(SUM(p.units), 0) AS supply
-    FROM indexes i LEFT JOIN positions p ON p.index_id = i.id WHERE i.id = ? GROUP BY i.id
+    SELECT i.document, ${SUPPLY} FROM indexes i LEFT JOIN positions p ON p.index_id = i.id WHERE i.id = ? GROUP BY i.id
   `).get(id);
   if (!row) return null;
   const coin = indexCoin(id);
-  return viewIndex({ ...JSON.parse(String(row.document)) as Index, holders: Number(row.holders), supply: Number(row.supply), ...(coin ? { coin } : {}) }, null, stocks, now);
+  return viewIndex({ ...readIndex(row, lotTotals(id), stocks), ...(coin ? { coin } : {}) }, null, stocks, now);
 }
 
 /**
  * Everything the signed-in user (or a visitor, when `user` is null) may see. Gated baskets are redacted here,
  * on the server, so neither the API nor any page that renders this sends holdings to a reader without access.
  */
+/** Whether the reader may see what an index holds. */
+export const canRead = (user: UserRow, indexId: string) => canSeeBasket(storedIndex(indexId), readerOf(user));
+
 export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()): Desk {
   const connection = db();
   const reader = readerOf(user);
   const coins = indexCoins();
   const withCoin = (index: Index): Index => coins.has(index.id) ? { ...index, coin: coins.get(index.id) } : index;
+  const totals = lotTotals();
   const stored = connection.prepare(`
-    SELECT i.document, COUNT(p.account_id) AS holders, COALESCE(SUM(p.units), 0) AS supply
-    FROM indexes i LEFT JOIN positions p ON p.index_id = i.id GROUP BY i.id
-  `).all().map((row) => withCoin({
-    ...JSON.parse(String(row.document)) as Index, holders: Number(row.holders), supply: Number(row.supply),
-  })).sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.createdAt - a.createdAt);
+    SELECT i.document, ${SUPPLY} FROM indexes i LEFT JOIN positions p ON p.index_id = i.id GROUP BY i.id
+  `).all().map((row) => withCoin(readIndex(row, totals, stocks))).sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.createdAt - a.createdAt);
   const indexes = stored.map((index) => viewIndex(index, reader, stocks, now));
 
-  if (!user) return { account: null, usdc: 0, held: {}, orders: [], creator: [], indexes, wallets: [] };
+  if (!user) return { account: null, usdc: 0, held: {}, orders: [], creator: [], indexes, wallets: [], following: [], feedUnseen: 0 };
   const profile = connection.prepare("SELECT name, avatar, onboarded FROM profiles WHERE account_id = ?").get(user.id);
   const account: Account = {
     id: user.id, email: user.password === "privy" ? "" : user.email, handle: user.handle,
@@ -335,7 +433,8 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
   const held = Object.fromEntries(connection.prepare("SELECT * FROM positions WHERE account_id = ?").all(user.id)
     .map((row) => [row.index_id, { tokens: Number(row.units), cost: Number(row.cost_cents) / 100 }]));
   const orders = connection.prepare(`
-    SELECT o.*, json_extract(i.document, '$.name') AS index_name FROM orders o
+    SELECT o.*, json_extract(i.document, '$.name') AS index_name,
+      EXISTS(SELECT 1 FROM card_claims c WHERE c.order_id = o.id) AS gift FROM orders o
     JOIN indexes i ON i.id = o.index_id WHERE o.account_id = ? ORDER BY o.at DESC, o.rowid DESC
   `).all(user.id).map(asOrder);
   const creator: CreatorIndex[] = indexes.filter((index) => index.ownerId === user.id).map((index) => {
@@ -344,10 +443,14 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
         COALESCE(SUM(cents), 0) AS volume, COUNT(*) AS purchases
       FROM orders WHERE index_id = ?1 AND side = 'buy' AND account_id != ?2
     `).get(index.id, user.id);
+    const lots = connection.prepare("SELECT account_id, symbol, CAST(amount AS REAL) AS amount FROM lots WHERE index_id = ?").all(index.id);
     const holders = connection.prepare(`
-      SELECT a.handle, p.units FROM positions p JOIN accounts a ON p.account_id = a.id
+      SELECT a.handle, p.units, p.account_id FROM positions p JOIN accounts a ON p.account_id = a.id
       WHERE p.index_id = ? AND p.account_id != ? ORDER BY p.units DESC
-    `).all(index.id, user.id).map((row) => ({ handle: String(row.handle), units: Number(row.units) }));
+    `).all(index.id, user.id).map((row) => {
+      const own = lots.filter((lot) => lot.account_id === row.account_id).map((lot) => ({ symbol: String(lot.symbol), amount: Number(lot.amount) }));
+      return { handle: String(row.handle), units: own.length ? unitsOf(index, own, stocks) : Number(row.units) };
+    }).sort((a, b) => b.units - a.units);
     const recentPurchases = connection.prepare(`
       SELECT o.id, a.handle, o.cents, o.fee, o.at FROM orders o JOIN accounts a ON o.account_id = a.id
       WHERE o.index_id = ? AND o.side = 'buy' AND o.account_id != ?
@@ -369,7 +472,20 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
       purchases: Number(metrics?.purchases), holders, recentPurchases, daily };
   });
   return { account, usdc: Number(connection.prepare("SELECT cents FROM accounts WHERE id = ?").get(user.id)?.cents) / 100, held, orders, creator, indexes,
-    wallets: linkedWallets(user) };
+    wallets: linkedWallets(user), ...followState(user) };
+}
+
+/** Who the account follows, and how many of their posts are newer than its last look at the feed. */
+function followState(user: UserRow) {
+  const connection = db();
+  return {
+    following: connection.prepare("SELECT a.handle FROM follows f JOIN accounts a ON a.id = f.followed_id WHERE f.follower_id = ? ORDER BY f.at DESC")
+      .all(user.id).map((row) => String(row.handle)),
+    feedUnseen: Number(connection.prepare(`
+      SELECT COUNT(*) AS n FROM feed_events e JOIN follows f ON f.followed_id = e.account_id AND f.follower_id = ?1
+      WHERE e.at > max(f.at, COALESCE((SELECT at FROM feed_seen WHERE account_id = ?1), 0))
+    `).get(user.id)?.n),
+  };
 }
 
 const fraction = z.number().min(0).max(1);
@@ -471,6 +587,8 @@ export const tradeOrder = z.object({
   quote: z.number().positive(),
   /** The creator fee the buyer was shown. The order is refused if the fee is now higher. */
   feeBps: feeBpsSchema.optional(),
+  /** The feed post this buy copies. */
+  copyOf: z.string().min(1).max(140).optional(),
 });
 
 export function placeOrder(user: UserRow, request: z.infer<typeof tradeOrder>, stocks: Stock[], now = Date.now()) {
