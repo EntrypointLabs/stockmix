@@ -1,16 +1,14 @@
 import { createPublicClient, getAddress, http, keccak256, toHex, verifyMessage, type Address, type Hex } from "viem";
-import { baseSepolia } from "viem/chains";
+import { chain as network, deployment, LIVE, rpcUrl } from "./network";
 import { createSiweMessage, generateSiweNonce } from "viem/siwe";
 import { mandateFactoryAbi, mandateVaultAbi } from "@mandate/contracts/abi";
-import deployment from "@mandate/contracts/deployments/84532.json";
 
 /*
  * Server-side reads that let an on-chain buyer unlock a gated basket. Nothing here trusts the browser: the
  * wallet proves ownership by signing a message the server wrote, and share balances are read from Base Sepolia.
  */
 
-type Deployment = { factory: Address | null; deployer?: Address | null };
-const { factory, deployer } = deployment as unknown as Deployment;
+const { factory, deployer } = deployment;
 
 /** The wallet that published Stockmix's own sample indexes on-chain; they have no owning account to link one. */
 export const SAMPLE_PUBLISHER = deployer ?? null;
@@ -24,7 +22,7 @@ export type ChainReader = {
 let client: ChainReader | undefined;
 function reader(): ChainReader {
   client ??= createPublicClient({
-    chain: baseSepolia, transport: http(process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL || undefined),
+    chain: network, transport: http((LIVE && process.env.BASE_RPC_URL) || rpcUrl),
   }) as unknown as ChainReader;
   return client;
 }
@@ -35,14 +33,14 @@ export const WALLET_CHALLENGE_MS = 10 * 60_000;
 export function walletChallenge(input: { address: string; handle: string; domain: string; uri: string; now: number }) {
   return createSiweMessage({
     address: getAddress(input.address),
-    chainId: baseSepolia.id,
+    chainId: network.id,
     domain: input.domain,
     uri: input.uri,
     version: "1",
     nonce: generateSiweNonce(),
     issuedAt: new Date(input.now),
     expirationTime: new Date(input.now + WALLET_CHALLENGE_MS),
-    statement: `Link this wallet to @${input.handle} on Stockmix, so baskets you hold through a vault unlock. ` +
+    statement: `Link this wallet to @${input.handle} on Stockmix, ${LIVE ? "so you can trade from it" : "so baskets you hold through a vault unlock"}. ` +
       "This costs nothing and sends no transaction.",
   });
 }

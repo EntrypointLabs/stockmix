@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useStore } from "@/lib/store";
-import { LIGHT_ONLY } from "./mode";
+import { isLightOnly } from "./mode";
 import { Mark } from "./nav";
 
 /**
@@ -84,7 +84,7 @@ function InstallSheet() {
   const account = useStore((s) => s.account);
   const ready = useStore((s) => s.ready);
   const timer = useRef<number | undefined>(undefined);
-  const eligible = ready && !!account && !LIGHT_ONLY.has(path) && path !== "/offline" && !pwa.installed;
+  const eligible = ready && !!account && !isLightOnly(path) && path !== "/offline" && !pwa.installed;
 
   useEffect(() => {
     if (!eligible || pwa.sheet || quiet()) return;

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { CreatorProfile } from "@/components/creator-profile";
 import { readDesk } from "@/lib/desk-db";
 import { syncedRead } from "@/lib/desk-sync";
-import { getStocks } from "@/lib/stocks";
+import { forPage, getStocks } from "@/lib/stocks";
 
 export const instant = false;
 
@@ -18,5 +18,5 @@ export default async function Page({ params }: PageProps<"/u/[handle]">) {
   const stocks = await getStocks();
   // Rendered for a signed-out reader, so gated baskets arrive redacted; the desk API fills in what the user may see.
   const initialIndexes = (await syncedRead(() => readDesk(null, stocks))).indexes;
-  return <CreatorProfile handle={decodeURIComponent(handle)} stocks={stocks} initialIndexes={initialIndexes} />;
+  return <CreatorProfile handle={decodeURIComponent(handle)} stocks={forPage(stocks)} initialIndexes={initialIndexes} />;
 }

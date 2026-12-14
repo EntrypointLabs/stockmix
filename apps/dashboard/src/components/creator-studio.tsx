@@ -6,6 +6,7 @@ import { FEE_NOTICE_DAYS, feeDate, feeLabel, feePercent, MAX_FEE_BPS, parseFeePe
 import { compactUsd, usd } from "@/lib/format";
 import type { Index } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
+import { LIVE } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -121,7 +122,8 @@ export function CreatorStudio({ stocks }: { stocks: Stock[] }) {
                 <h2 id="daily-title" className="flex items-center gap-1 text-[15px] font-semibold">
                   {metric === "fees" ? "Fees earned" : "Buy volume"}
                   <Info text={metric === "fees"
-                    ? "Creator fees from other accounts’ buys, credited to your buying power, plus USDC paid to your linked wallet to unlock your baskets for remixing."
+                    ? LIVE ? "Creator fees from other accounts’ buys, plus unlocks of your baskets, paid in USDC to the first wallet you linked."
+                    : "Creator fees from other accounts’ buys, credited to your buying power, plus USDC paid to your linked wallet to unlock your baskets for remixing."
                     : "Total dollars other accounts have put into your indexes."} label={metric === "fees" ? "Fees earned" : "Buy volume"} />
                 </h2>
                 <div className="flex rounded-full bg-tray p-0.5 text-[12.5px] font-semibold" role="group" aria-label="Chart metric">

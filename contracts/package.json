@@ -21,6 +21,8 @@
     "@ethereumjs/vm": "10.1.3",
     "@openzeppelin/contracts": "5.4.0",
     "@types/node": "^24.19.4",
+    "@uniswap/v4-core": "1.0.2",
+    "@uniswap/v4-periphery": "1.0.3",
     "solc": "0.8.28",
     "typescript": "^5",
     "vitest": "3.2.4"

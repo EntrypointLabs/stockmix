@@ -1,11 +1,11 @@
 "use client";
 
-import { PrivyProvider, useAddFunds, useCreateWallet, usePrivy, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
+import { PrivyProvider, useAddFunds, useCreateWallet, usePrivy, useSendTransaction, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
 import { useEffect, useRef } from "react";
 import type { Address, EIP1193Provider } from "viem";
-import { baseSepolia } from "viem/chains";
+import { chain } from "@/lib/network";
 import { PRIVY_CONFIG } from "@/lib/privy-config";
-import type { EmbeddedWallet } from "./embedded-wallet";
+import { SPONSOR_GAS, type EmbeddedWallet } from "./embedded-wallet";
 
 /** Loads Privy on its own (it is large) and reports the signed-in user's Privy wallet to the page. */
 export default function PrivyWalletSource({ appId, report }: { appId: string; report: (wallet: EmbeddedWallet) => void }) {
@@ -29,6 +29,10 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
   const fund = useRef(addFunds);
   useEffect(() => { fund.current = addFunds; }, [addFunds]);
 
+  const { sendTransaction } = useSendTransaction();
+  const transact = useRef(sendTransaction);
+  useEffect(() => { transact.current = sendTransaction; }, [sendTransaction]);
+
   const loaded = ready && walletsReady;
   const signedIn = loaded && authenticated;
   const address = (wallet?.address ?? null) as Address | null;
@@ -36,16 +40,23 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
     report({
       ready: loaded, signedIn, address,
       logout: () => end.current(),
-      async addFunds(chain, asset) {
+      async addFunds(network, asset) {
         if (!latest.current) await create.current();
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
         if (!latest.current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
         // Testnets use the onramp sandbox: the flow is the real one, with test payments.
-        const testnet = chain === "eip155:84532";
+        const testnet = network === "eip155:84532";
         await fund.current({
-          destination: { address: latest.current.address, chain, asset },
+          destination: { address: latest.current.address, chain: network, asset },
           fiat: { environment: testnet ? "sandbox" : "production", source: { defaultAsset: "usd" } },
         });
+      },
+      async send(tx) {
+        if (!latest.current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
+        const { hash } = await transact.current({ ...tx, chainId: chain.id }, {
+          sponsor: SPONSOR_GAS, address: latest.current.address, uiOptions: { showWalletUIs: false },
+        });
+        return hash;
       },
       async connect() {
         if (!latest.current) await create.current();
@@ -53,7 +64,7 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
         const current = latest.current;
         if (!current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
-        await current.switchChain(baseSepolia.id);
+        await current.switchChain(chain.id);
         return { provider: await current.getEthereumProvider() as EIP1193Provider, address: current.address as Address };
       },
     });

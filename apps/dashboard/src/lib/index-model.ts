@@ -184,6 +184,8 @@ export type Account = {
 export type Order = {
   id: string; indexId: string; indexName: string; side: "buy" | "sell";
   amount: number; fee: number; units: number; price: number; at: number;
+  /** True when the units came from a gift card, so the account paid nothing. */
+  gift?: boolean;
 };
 export type CreatorIndex = {
   indexId: string;
@@ -200,7 +202,13 @@ export type Desk = {
   indexes: Index[]; orders: Order[]; creator: CreatorIndex[];
   /** Wallets the account has linked by signature, lower-case. */
   wallets: `0x${string}`[];
+  /** Usernames the account follows. */
+  following: string[];
+  /** Posts from people the account follows that it hasn't seen yet. */
+  feedUnseen: number;
   /** True when the reader's country may not trade (the United States). Set by the API from the request. */
   restricted?: boolean;
+  /** True when the wallet balances couldn't be read, so `usdc` and `held` may be out of date. */
+  balancesUnknown?: boolean;
 };
 export const creatorFeeCents = (amount: number, bps: number) => Math.round(amount * bps / 10_000);

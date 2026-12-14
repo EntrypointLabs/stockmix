@@ -1,0 +1,12 @@
+{
+  "chainId": 8453,
+  "deployer": null,
+  "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "oracle": null,
+  "swap": null,
+  "factory": null,
+  "publisher": null,
+  "cards": null,
+  "pools": null,
+  "stocks": {}
+}

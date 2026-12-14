@@ -41,6 +41,7 @@ export function StockIcon({ stock, size = 28 }: { stock?: Stock; size?: number }
     <img
       src={stock.icon}
       alt=""
+      loading="lazy"
       width={size}
       height={size}
       className="shrink-0 rounded-full bg-panel ring-1 ring-line"
@@ -233,7 +234,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, className
 
 /** A grey placeholder block that pulses while content loads. Size it with classes. */
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <span aria-hidden className={`block animate-pulse rounded-md bg-tray ${className}`} />;
+  return <span aria-hidden className={`block animate-pulse bg-tray ${className.includes("rounded") ? "" : "rounded-md"} ${className}`} />;
 }
 
 /**
@@ -260,6 +261,7 @@ export const GREY_PILL = "inline-flex rounded-full bg-tray px-4 py-2 text-[13px]
 const line = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 /** Icons for empty states. */
 export const EmptyIcons = {
+  gift: <svg {...line}><rect x="3.5" y="8" width="17" height="4.5" rx="1" /><path d="M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.500M12 8v13" /><path d="M12 8S10.800 3.500 8.300 3.500a2.250 2.250 0 0 0 0 4.500zM12 8s1.200-4.500 3.700-4.500a2.250 2.250 0 0 1 0 4.500z" /></svg>,
   orders: <svg {...line}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></svg>,
   pie: <svg {...line}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>,
   search: <svg {...line}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,

@@ -1,11 +1,42 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { valueOf } from "./engine";
 import { change, indexSeries, stockSeries, loadHistory } from "./history";
 import { pricesFrom, type Index } from "./index-model";
+import { useStore } from "./store";
 import type { Stock } from "./universe";
 
-export function useMarket(stocks: Stock[]) {
+/** Histories fetched since the page loaded, shared by every component. Null marks a stock that has none. */
+const fetched = new Map<string, number[] | null>();
+const BATCH = 40;
+
+/** Adds the histories a page didn't ship, for the stocks in `drafted` and in every index whose basket is visible. */
+function useHistories(listed: Stock[], drafted: string[]) {
+  const indexes = useStore((state) => state.indexes);
+  const [version, setVersion] = useState(0);
+  const shipped = useMemo(() => new Map(listed.map((stock) => [stock.symbol, !!stock.history])), [listed]);
+  const wanted = [...new Set([...drafted, ...indexes.flatMap((index) => index.positions.map((position) => position.symbol))])]
+    .filter((symbol) => shipped.get(symbol) === false && !fetched.has(symbol)).sort().slice(0, BATCH).join(",");
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    fetch(`/api/history?symbols=${encodeURIComponent(wanted)}`)
+      .then((response) => response.ok ? response.json() as Promise<Record<string, number[]>> : Promise.reject(new Error(String(response.status))))
+      .then((histories) => {
+        for (const symbol of wanted.split(",")) fetched.set(symbol, histories[symbol] ?? null);
+        if (live) setVersion((current) => current + 1);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [wanted]);
+  // `version` changes when `fetched` does.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => listed.map((stock) => stock.history || !fetched.get(stock.symbol) ? stock : { ...stock, history: fetched.get(stock.symbol)! }), [listed, version]);
+}
+
+export function useMarket(listed: Stock[], drafted: string[] = []) {
+  const stocks = useHistories(listed, drafted);
   loadHistory(stocks);
   const live = pricesFrom(stocks, {});
   const pricesFor = (index: Index) => index.snapshotPrices ?? pricesFrom(stocks, index.priceFactors ?? {});

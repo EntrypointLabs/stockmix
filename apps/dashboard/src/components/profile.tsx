@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useMarket } from "@/lib/market";
 import { squarePhoto } from "@/lib/photo";
+import { chain } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -147,7 +148,7 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
           )}
           {saved && !editing && <p role="status" className="mt-1 text-[13px] font-medium text-up">Username saved.</p>}
         </Row>
-        <Row label="Profile photo" value={account.avatar ? undefined : "Shown on your profile and share cards."} action={
+        <Row label="Profile photo" value={account.avatar ? undefined : "Shown on your profile, posts and share cards."} action={
           <button type="button" onClick={choosePhoto} disabled={photoBusy}
             className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">
             {photoBusy ? "Saving…" : account.avatar ? "Change" : "Add photo"}
@@ -165,7 +166,7 @@ export function Profile({ stocks }: { stocks: Stock[] }) {
       {tab === "wallets" && (
         <>
           <Section title="Stockmix wallet">
-            <Row label="Address" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · Base Sepolia` : "Created when you first add funds"}
+            <Row label="Address" value={wallet?.address ? `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)} · ${chain.name}` : "Created when you first add funds"}
               action={<Link href="/transfer" className="grid h-10 shrink-0 place-items-center rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover">Deposit</Link>} />
           </Section>
           <LinkedWallets />

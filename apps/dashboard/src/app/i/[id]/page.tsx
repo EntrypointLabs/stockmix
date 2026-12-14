@@ -10,7 +10,7 @@ import { exactPct } from "@/lib/format";
 import { publicDescription } from "@/lib/gate";
 import { privySettings } from "@/lib/privy-server";
 import { maxSnapshotLength, restoreSnapshot } from "@/lib/shared-index";
-import { getStocks } from "@/lib/stocks";
+import { forPage, getStocks } from "@/lib/stocks";
 
 export const instant = false;
 
@@ -54,7 +54,7 @@ export default async function Page({ params, searchParams }: PageProps<"/i/[id]"
   const privy = privySettings();
   return (
     <EmbeddedWalletProvider appId={privy.configured ? privy.appId : ""}>
-      <IndexView key={shared?.id ?? id} id={shared?.id ?? id} shared={shared} stocks={await getStocks()} />
+      <IndexView key={shared?.id ?? id} id={shared?.id ?? id} shared={shared} stocks={forPage(await getStocks())} />
     </EmbeddedWalletProvider>
   );
 }

@@ -1,22 +1,22 @@
 "use client";
 
 import {
-  createPublicClient, createWalletClient, custom, formatUnits, http, keccak256, parseUnits, toHex,
-  type Address, type EIP1193Provider, type WalletClient,
+  createPublicClient, createWalletClient, custom, encodeFunctionData, erc20Abi, formatUnits, http, keccak256, parseUnits, toHex, zeroAddress,
+  type Address, type EIP1193Provider, type Hex, type WalletClient,
 } from "viem";
-import { baseSepolia } from "viem/chains";
-import { mandateFactoryAbi, mandateVaultAbi, mockUSDCAbi } from "@mandate/contracts/abi";
-import deployment from "@mandate/contracts/deployments/84532.json";
+import { privateKeyToAccount } from "viem/accounts";
+import { mandateCardsAbi, mandateFactoryAbi, mandatePoolsAbi, mandateVaultAbi, mockUSDCAbi } from "@mandate/contracts/abi";
+import { CARD_DESIGNS, type CardDesign, type CardDetail } from "./cards";
 import type { Index } from "./index-model";
+import { chain, deployment as config, rpcUrl } from "./network";
+import { ServerError } from "./server-error";
+import { PERMIT2, UNIVERSAL_ROUTER, permit2Abi, permitTypedData, sellCall } from "./uniswap";
 
 /*
- * Stockmix's on-chain path, on Base Sepolia. Addresses come from contracts/deployments/84532.json, which
- * contracts/scripts/deploy.mjs writes. Until that file has a factory, every function here reports "not deployed"
- * and the app keeps using the simulated ledger.
+ * Wallet connection and balances on the app's network, and Stockmix's own contracts there. Contract addresses come
+ * from contracts/deployments, which contracts/scripts/deploy.mjs writes. Where that file has no factory, as on Base
+ * mainnet, everything that needs one reports "not deployed".
  */
-
-type Deployment = { factory: Address | null; usdc: Address | null; publisher?: Address | null; stocks: Record<string, Address> };
-const config = deployment as unknown as Deployment;
 
 /** Factories deployed since the permit change record their `publisher`; older ones take `create` without a permit. */
 export const factoryNeedsPermit = Boolean(config.publisher);
@@ -30,12 +30,14 @@ const legacyCreateAbi = [{
 
 export type PublishPermit = { deadline: string; signature: `0x${string}` };
 
-export const chain = baseSepolia;
+export { chain };
 export const onchainReady = Boolean(config.factory && config.usdc);
+/** True when wallets can hold and send USDC here, with or without our contracts. */
+export const usdcReady = Boolean(config.usdc);
 export const explorer = (address: string) => `${chain.blockExplorers.default.url}/address/${address}`;
 
 const publicClient = createPublicClient({
-  chain, transport: http(process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL || undefined),
+  chain, transport: http(rpcUrl),
 });
 
 declare global {
@@ -49,7 +51,7 @@ export function hasWallet() {
 }
 
 /**
- * Connects a wallet on Base Sepolia. With `embedded` (the wallet Privy keeps for a signed-in user) nothing is
+ * Connects a wallet on the app's network. With `embedded` (the wallet Privy keeps for a signed-in user) nothing is
  * asked of the user; otherwise the browser wallet is asked for an account and switched to the right network.
  */
 export async function connectWallet(embedded?: { provider: EIP1193Provider; address: Address }): Promise<{ wallet: WalletClient; address: Address }> {
@@ -69,13 +71,13 @@ export async function connectWallet(embedded?: { provider: EIP1193Provider; addr
   return { wallet: createWalletClient({ account: address, chain, transport: custom(window.ethereum) }), address };
 }
 
-/** Below this much test ETH a wallet can't reliably pay for a transaction. */
+/** Below this much ETH a wallet can't reliably pay for a transaction. */
 export const MIN_GAS = 0.00002;
 
-/** USDC on Base Sepolia (Stockmix's test USDC, which has a faucet). Null until contracts are deployed. */
+/** USDC on the app's network. On Base Sepolia it is our own test USDC, which has a faucet. */
 export const usdcAddress = config.usdc;
 /** CAIP-2 id of the network funds arrive on. */
-export const CHAIN_ID = `eip155:${baseSepolia.id}` as const;
+export const CHAIN_ID = `eip155:${chain.id}` as const;
 
 /** The wallet's USDC balance. */
 export async function usdcBalance(address: Address) {
@@ -84,9 +86,20 @@ export async function usdcBalance(address: Address) {
   return Number(formatUnits(raw as bigint, 6));
 }
 
-/** The wallet's test ETH, which pays for transactions. */
+/** The wallet's ETH, which pays for transactions. */
 export async function gasBalance(address: Address) {
   return Number(formatUnits(await publicClient.getBalance({ address }), 18));
+}
+
+/** Lets `spender` take `amount` of `token` from the wallet, unless it already may. Only ever the exact amount. */
+export async function allow(address: Address, token: Address, spender: Address, amount: bigint, total: bigint, send: (tx: { to: Address; data: Hex }) => Promise<Hex>) {
+  const allowed = () => publicClient.readContract({ address: token, abi: erc20Abi, functionName: "allowance", args: [address, spender] });
+  if (await allowed() >= amount) return;
+  const hash = await send({ to: token, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, total] }) });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success") throw new ChainError("Your wallet couldn’t approve the trade. Try again.");
+  // Another node may answer the next call a block behind, and the swap would fail without the approval.
+  for (let tries = 0; tries < 10 && await allowed() < amount; tries++) await new Promise((resolve) => setTimeout(resolve, 500));
 }
 
 /** Vault shares held by any of `wallets` across the given indexes, valued at each vault's share price. */
@@ -125,6 +138,8 @@ export type VaultState = {
   shares: number;
   usdc: number;
   allowance: bigint;
+  /** Whether the index has a Uniswap pool, so its shares can be sold for USDC. */
+  pool: boolean;
   trim: { needed: boolean; allowed: boolean; turnover: number };
 };
 
@@ -133,13 +148,14 @@ const usd18 = (value: bigint) => Number(formatUnits(value, 18));
 export async function readVault(address: Address, account?: Address): Promise<VaultState> {
   const vault = { address, abi: mandateVaultAbi } as const;
   const usdc = { address: config.usdc!, abi: mockUSDCAbi } as const;
-  const [creator, sharePrice, feeBps, [nav], supply, [, turnover, needed, allowed]] = await Promise.all([
+  const [creator, sharePrice, feeBps, [nav], supply, [, turnover, needed, allowed], pool] = await Promise.all([
     publicClient.readContract({ ...vault, functionName: "creator" }),
     publicClient.readContract({ ...vault, functionName: "sharePrice" }),
     publicClient.readContract({ ...vault, functionName: "feeBps" }),
     publicClient.readContract({ ...vault, functionName: "nav" }),
     publicClient.readContract({ ...vault, functionName: "totalSupply" }),
     publicClient.readContract({ ...vault, functionName: "proposal" }),
+    config.pools ? publicClient.readContract({ address: config.pools, abi: mandatePoolsAbi, functionName: "isOpen", args: [address] }) : false,
   ]);
   const [shares, cash, allowance] = account ? await Promise.all([
     publicClient.readContract({ ...vault, functionName: "balanceOf", args: [account] }),
@@ -148,7 +164,7 @@ export async function readVault(address: Address, account?: Address): Promise<Va
   ]) : [BigInt(0), BigInt(0), BigInt(0)];
   return {
     address, creator, sharePrice: usd18(sharePrice), fee: Number(feeBps) / 10_000, nav: usd18(nav), supply: usd18(supply), shares: usd18(shares),
-    usdc: Number(formatUnits(cash, 6)), allowance, trim: { needed, allowed, turnover: Number(turnover) / 10_000 },
+    usdc: Number(formatUnits(cash, 6)), allowance, pool, trim: { needed, allowed, turnover: Number(turnover) / 10_000 },
   };
 }
 
@@ -197,12 +213,56 @@ export async function buy(wallet: WalletClient, state: VaultState, amount: numbe
   }));
 }
 
+/** The wallet's shares to trade for an entered amount: the exact balance when it covers all of them. */
+async function sharesToTrade(wallet: WalletClient, state: VaultState, shares: number) {
+  return shares >= state.shares
+    ? publicClient.readContract({ address: state.address, abi: mandateVaultAbi, functionName: "balanceOf", args: [wallet.account!.address] })
+    : parseUnits(shares.toFixed(18), 18);
+}
+
 /** Redeems shares in kind: the wallet receives its slice of every stock token and of the cash. */
 export async function redeem(wallet: WalletClient, state: VaultState, shares: number) {
-  const owned = await publicClient.readContract({ address: state.address, abi: mandateVaultAbi, functionName: "balanceOf", args: [wallet.account!.address] });
-  const amount = shares >= state.shares ? owned : parseUnits(shares.toFixed(18), 18);
+  const amount = await sharesToTrade(wallet, state, shares);
   await confirm(await wallet.writeContract({
     account: wallet.account!, chain, address: state.address, abi: mandateVaultAbi, functionName: "redeem", args: [amount],
+  }));
+}
+
+/** Stockmix's Uniswap hook, once deploy-pools.mjs has recorded it. */
+export const uniswapHook = config.pools ?? null;
+export const uniswapReady = onchainReady && Boolean(uniswapHook);
+
+/** Opens the index's Uniswap pool. It needs no liquidity: the vault fills every trade. */
+export async function openPool(wallet: WalletClient, indexId: string) {
+  await confirm(await wallet.writeContract({
+    account: wallet.account!, chain, address: config.pools!, abi: mandatePoolsAbi, functionName: "open", args: [indexId],
+  }));
+}
+
+/**
+ * Sells shares for USDC in the index's Uniswap pool, through Uniswap's own router. The wallet approves exactly the
+ * amount sold, and the sale is refused if it would return less than 99% of the quote.
+ */
+export async function sell(wallet: WalletClient, state: VaultState, shares: number) {
+  const account = wallet.account!;
+  const amount = await sharesToTrade(wallet, state, shares);
+  const pools = { address: config.pools!, abi: mandatePoolsAbi } as const;
+  const token = { address: state.address, abi: mandateVaultAbi } as const;
+  const key = await publicClient.readContract({ ...pools, functionName: "keyOf", args: [state.address] });
+  const zeroForOne = key.currency0.toLowerCase() === state.address.toLowerCase();
+  const [quote, allowance, [, , nonce]] = await Promise.all([
+    publicClient.readContract({ ...pools, functionName: "getIndicativeQuote", args: [key, zeroForOne, -amount, "0x"] }),
+    publicClient.readContract({ ...token, functionName: "allowance", args: [account.address, PERMIT2] }),
+    publicClient.readContract({ address: PERMIT2, abi: permit2Abi, functionName: "allowance", args: [account.address, state.address, UNIVERSAL_ROUTER] }),
+  ]);
+  if (allowance < amount) await confirm(await wallet.writeContract({ ...token, account, chain, functionName: "approve", args: [PERMIT2, amount] }));
+
+  const deadline = Math.floor(Date.now() / 1000) + 20 * 60;
+  const permit = { token: state.address, amount, expiration: deadline, nonce };
+  const signature = await wallet.signTypedData({ account, ...permitTypedData(chain.id, permit) });
+  await confirm(await wallet.writeContract({
+    account, chain,
+    ...sellCall({ key, zeroForOne, amount, minOut: quote * BigInt(99) / BigInt(100), usdc: config.usdc!, permit, signature }),
   }));
 }
 
@@ -266,15 +326,63 @@ export async function publishOnchain(wallet: WalletClient, index: Index, permit:
   }));
 }
 
+/** True once deploy-cards.mjs has recorded the MandateCards contract, so cards can be paid from a wallet. */
+export const chainCardsReady = onchainReady && Boolean(config.cards);
+
+export type ChainCardInput = {
+  indexId: string; vault: VaultState; cents: number; link: Address; design: CardDesign; details: CardDetail[];
+  only: { email: string } | { wallet: Address } | null;
+};
+
+/** Buys index shares with the wallet's USDC and leaves them in a card that only `link`'s key can open. */
+export async function createChainCard(wallet: WalletClient, input: ChainCardInput) {
+  const cards = config.cards!;
+  const usdc = { address: config.usdc!, abi: mockUSDCAbi } as const;
+  const account = wallet.account!;
+  const value = BigInt(input.cents) * BigInt(10_000);
+  const allowance = await publicClient.readContract({ ...usdc, functionName: "allowance", args: [account.address, cards] });
+  if (allowance < value) await confirm(await wallet.writeContract({ ...usdc, account, chain, functionName: "approve", args: [cards, value] }));
+  const only = input.only;
+  const expected = input.cents / 100 / input.vault.sharePrice * (1 - input.vault.fee);
+  await confirm(await wallet.writeContract({
+    account, chain, address: cards, abi: mandateCardsAbi, functionName: "create",
+    args: [{
+      indexId: input.indexId, usdcIn: value, minShares: parseUnits((expected * 0.99).toFixed(18), 18), link: input.link,
+      onlyFor: only && "wallet" in only ? only.wallet : zeroAddress,
+      guard: only && "email" in only ? config.publisher! : zeroAddress,
+      design: CARD_DESIGNS.indexOf(input.design), details: input.details.map((detail) => ({ name: detail.trait_type, value: detail.value })),
+    }],
+  }));
+}
+
+export async function takeBackChainCard(wallet: WalletClient, link: Address) {
+  await confirm(await wallet.writeContract({
+    account: wallet.account!, chain, address: config.cards!, abi: mandateCardsAbi, functionName: "takeBack", args: [link],
+  }));
+}
+
+/** Signs the card over to `recipient` with the key from its link. Only that wallet can use the signature. */
+export async function signCardClaim(key: Hex, recipient: Address) {
+  const link = privateKeyToAccount(key);
+  return link.signTypedData({
+    domain: { name: "MandateCards", version: "1", chainId: chain.id, verifyingContract: config.cards! },
+    types: { Claim: [{ name: "link", type: "address" }, { name: "recipient", type: "address" }] },
+    primaryType: "Claim", message: { link: link.address, recipient },
+  });
+}
+
 export function describeError(error: unknown) {
-  if (error instanceof ChainError) return error.message;
+  if (error instanceof ChainError || error instanceof ServerError) return error.message;
   const message = error instanceof Error ? error.message : String(error);
   if (/user rejected|denied/i.test(message)) return "You cancelled the request in your wallet.";
   if (/NeedsCreatorApproval/.test(message)) return "This trim needs the creator’s approval.";
   if (/InvalidPermit|PermitExpired/.test(message)) return "Stockmix’s permission to publish expired or didn’t match. Try again.";
   if (/AlreadyPublished/.test(message)) return "A vault already exists for this index.";
   if (/NothingToTrim/.test(message)) return "Every holding is within its cap. Nothing to trim.";
-  if (/TooFewShares|slippage/i.test(message)) return "The price moved. Try again.";
-  if (/insufficient funds/i.test(message)) return "Your wallet needs a little Base Sepolia ETH for gas.";
+  if (/NotSender/.test(message)) return "Take this card back from the wallet that paid for it.";
+  if (/NotReady/.test(message)) return "This card has already been claimed or taken back.";
+  if (/AlreadyOpen/.test(message)) return "This index already has a Uniswap pool.";
+  if (/TooFewShares|V4TooLittleReceived|slippage/i.test(message)) return "The price moved. Try again.";
+  if (/insufficient funds/i.test(message)) return `Your wallet needs a little ETH on ${chain.name} for network fees.`;
   return "The transaction didn’t go through. Try again.";
 }

@@ -39,5 +39,6 @@ export async function deployAll(chain, sample, universe, publisher) {
     { deadline: FOREVER, signature: await chain.signDigest(digest) },
   ]);
 
-  return { usdc: usdc.address, oracle: oracle.address, swap: swap.address, factory: factory.address, publisher, stocks };
+  const cards = await chain.deploy("MandateCards", [factory.address]);
+  return { usdc: usdc.address, oracle: oracle.address, swap: swap.address, factory: factory.address, cards: cards.address, publisher, stocks };
 }

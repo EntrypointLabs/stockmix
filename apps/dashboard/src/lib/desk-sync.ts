@@ -2,6 +2,7 @@ import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { closeDatabase, databaseFile, usesBlobDatabase } from "./desk-db";
+import { LIVE } from "./network";
 
 /*
  * Keeps the SQLite file in one private Vercel Blob so every serverless instance sees the same accounts,
@@ -12,7 +13,7 @@ import { closeDatabase, databaseFile, usesBlobDatabase } from "./desk-db";
  * Without a Blob store (no BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN: local dev, or a single Node host with MANDATE_DEMO_DB) these are no-ops.
  */
 
-const PATHNAME = "mandate/desk.sqlite";
+const PATHNAME = LIVE ? "mandate/desk-live.sqlite" : "mandate/desk.sqlite";
 const ATTEMPTS = 4;
 
 let etag: string | null = null;

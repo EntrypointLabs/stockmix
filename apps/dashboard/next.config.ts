@@ -11,7 +11,8 @@ const nextConfig: NextConfig = {
   experimental: { turbopackFileSystemCacheForBuild: false },
   turbopack: {
     rules: {
-      "*.css": {
+      // Only the Tailwind entry file: matching every stylesheet would turn CSS modules into global CSS.
+      "globals.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },

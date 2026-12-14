@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { ExploreMarket } from "@/components/explore-market";
 import { readDesk } from "@/lib/desk-db";
 import { syncedRead } from "@/lib/desk-sync";
-import { getStocks } from "@/lib/stocks";
+import { forPage, getStocks } from "@/lib/stocks";
 
 export const instant = false;
 
@@ -17,5 +17,5 @@ export default async function Page() {
   const stocks = await getStocks();
   // Rendered for a signed-out reader, so gated baskets arrive redacted; the desk API fills in what the user may see.
   const initialIndexes = (await syncedRead(() => readDesk(null, stocks))).indexes;
-  return <ExploreMarket stocks={stocks} initialIndexes={initialIndexes} />;
+  return <ExploreMarket stocks={forPage(stocks)} initialIndexes={initialIndexes} />;
 }

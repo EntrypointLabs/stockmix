@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Address, WalletClient } from "viem";
-import { ChainError, MIN_GAS, RevertedError, confirmPayment, connectWallet, describeError, gasBalance, hasWallet, onchainReady, sendUsdc, usdcBalance } from "@/lib/chain";
+import { ChainError, MIN_GAS, RevertedError, confirmPayment, connectWallet, describeError, gasBalance, hasWallet, usdcReady, sendUsdc, usdcBalance } from "@/lib/chain";
 import { exactPct, usd } from "@/lib/format";
 import { REMIX_UNLOCK_CENTS } from "@/lib/remix";
+import { LIVE } from "@/lib/network";
 import { useStore, type Index } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -44,7 +45,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
   const useEmbedded = Boolean(embedded?.signedIn && account);
   // Until both the session and Privy have loaded, there is no telling who is signed in or which wallet pays.
   const settled = ready && (embedded === undefined || Boolean(embedded?.ready));
-  const canPay = onchainReady && (useEmbedded || hasWallet());
+  const canPay = usdcReady && (useEmbedded || hasWallet());
   const walletAddress = useEmbedded ? embedded?.address ?? null : null;
   const paidKey = `mandate-unlock:${account?.id}:${index.id}`;
 
@@ -80,7 +81,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
       const signature = await client.signMessage({ account: address, message });
       await ask({ action: "wallet-link", address: lower, signature });
     }
-    if (useEmbedded && await gasBalance(address) < MIN_GAS) await ask({ action: "gas", address: lower });
+    if (!LIVE && useEmbedded && await gasBalance(address) < MIN_GAS) await ask({ action: "gas", address: lower });
   }
 
   async function unlock() {
@@ -172,7 +173,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
                 </button>
                 <p className="mt-3 text-xs text-ink-2">One USDC payment from your wallet. The basket stays unlocked for you.</p>
               </>
-            ) : onchainReady && embedded ? (
+            ) : usdcReady && embedded ? (
               <>
                 <SignInLink next={`/i/${index.id}`} className={`${BUY_BUTTON} mt-4 grid place-items-center`}>Sign in again to pay</SignInLink>
                 <p className="mt-3 text-xs text-ink-2">The {fee} unlock is paid in USDC from your Stockmix wallet.</p>
@@ -181,7 +182,7 @@ export function RemixCard({ index, bySymbol, ready }: { index: Index; bySymbol: 
               <>
                 <button type="button" disabled className={`${BUY_BUTTON} mt-4`}>Unlock to remix · {fee}</button>
                 <p className="mt-3 text-xs text-ink-2">
-                  {onchainReady ? `Install a browser wallet such as Coinbase Wallet to pay the ${fee} unlock in USDC.` : "Unlocking isn’t available right now."}
+                  {usdcReady ? `Install a browser wallet such as Coinbase Wallet to pay the ${fee} unlock in USDC.` : "Unlocking isn’t available right now."}
                 </p>
               </>
             )}

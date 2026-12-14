@@ -1,12 +1,11 @@
 import { createPublicClient, erc20Abi, http, parseEventLogs, type Address, type Hex, type Log } from "viem";
-import { baseSepolia } from "viem/chains";
-import deployment from "@mandate/contracts/deployments/84532.json";
+import { chain as network, deployment, LIVE, rpcUrl } from "./network";
 
-type Deployment = { usdc: Address | null; deployer?: Address | null };
-const { usdc, deployer } = deployment as unknown as Deployment;
+const { usdc } = deployment;
+const payee = LIVE ? process.env.STOCKMIX_PAYEE as Address | undefined : deployment.deployer;
 
 /** Stockmix's own wallet, which receives an unlock payment when the index's creator has no linked wallet. */
-export const MANDATE_PAYEE = usdc && deployer ? deployer : null;
+export const MANDATE_PAYEE = usdc && payee ? payee : null;
 
 /** The subset of a viem public client used here, so tests can pass a stand-in. */
 export type ReceiptReader = {
@@ -16,7 +15,7 @@ export type ReceiptReader = {
 let client: ReceiptReader | undefined;
 function reader(): ReceiptReader {
   client ??= createPublicClient({
-    chain: baseSepolia, transport: http(process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL || undefined),
+    chain: network, transport: http((LIVE && process.env.BASE_RPC_URL) || rpcUrl),
   }) as unknown as ReceiptReader;
   return client;
 }
@@ -24,7 +23,7 @@ function reader(): ReceiptReader {
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
- * Reads transaction `hash` from Base Sepolia and returns who received the unlock payment: the first of `payees`
+ * Reads transaction `hash` from the chain and returns who received the unlock payment: the first of `payees`
  * that one of `payers` sent at least `cents` of USDC to in it. Null when the transaction isn't mined, reverted,
  * or holds no such transfer. The browser only supplies the hash; every other fact comes from the chain.
  */

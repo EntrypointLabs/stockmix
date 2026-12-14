@@ -1,5 +1,5 @@
 import type { PrivyClientConfig } from "@privy-io/react-auth";
-import { baseSepolia } from "viem/chains";
+import { chain } from "./network";
 
 /**
  * One Privy setup for sign-in and for the wallet Privy keeps for each user. The wallet is created at sign-in (or
@@ -8,7 +8,7 @@ import { baseSepolia } from "viem/chains";
 export const PRIVY_CONFIG: PrivyClientConfig = {
   loginMethods: ["google", "apple", "email"],
   appearance: { theme: "light", accentColor: "#d1373d" },
-  defaultChain: baseSepolia,
-  supportedChains: [baseSepolia],
+  defaultChain: chain,
+  supportedChains: [chain],
   embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, showWalletUIs: false },
 };

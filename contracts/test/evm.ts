@@ -6,20 +6,40 @@ import { Common, Hardfork, Mainnet } from "@ethereumjs/common";
 import { createAddressFromString } from "@ethereumjs/util";
 import { createVM, type VM } from "@ethereumjs/vm";
 import { privateKeyToAccount } from "viem/accounts";
+import { findHookAddress } from "../scripts/pools-core.mjs";
 import {
-  BaseError, bytesToHex, getAddress, decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData,
-  hexToBytes, keccak256, toHex, type Abi, type Address, type Hex,
+  BaseError, bytesToHex, concat, getAddress, decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData,
+  hexToBytes, keccak256, parseAbi, toHex, type Abi, type Address, type Hex,
 } from "viem";
 
 type Artifact = { abi: Abi; bytecode: Hex };
-export const artifact = (name: string): Artifact =>
-  JSON.parse(readFileSync(new URL(`../out/${name}.json`, import.meta.url), "utf8"));
+/** Uniswap's own published builds, so the hook is tested against the real PoolManager and router code. */
+const UNISWAP: Record<string, string> = {
+  PoolManager: "v4-core/out/PoolManager.sol/PoolManager.json",
+  MockV4Router: "v4-periphery/foundry-out/MockV4Router.sol/MockV4Router.json",
+};
+
+export const artifact = (name: string): Artifact => {
+  if (!UNISWAP[name]) return JSON.parse(readFileSync(new URL(`../out/${name}.json`, import.meta.url), "utf8"));
+  const { abi, bytecode } = JSON.parse(readFileSync(new URL(`../node_modules/@uniswap/${UNISWAP[name]}`, import.meta.url), "utf8"));
+  return { abi, bytecode: bytecode.object };
+};
 
 export const account = (label: string): Address => getAddress(`0x${keccak256(toHex(label)).slice(26)}`);
 
 /** Every custom error and Error(string) across our contracts, for decoding reverts. */
-const errorAbi = ["MandateVault", "MandateFactory", "MockToken", "MockUSDC", "MockOracle", "MockSwap"]
-  .flatMap((name) => artifact(name).abi.filter((item) => item.type === "error"));
+const errorAbi = ["MandateVault", "MandateFactory", "MandateCards", "MandatePools", "MockToken", "MockUSDC", "MockOracle", "MockSwap", "PoolManager", "MockV4Router"]
+  .flatMap((name) => artifact(name).abi.filter((item) => item.type === "error"))
+  .concat(parseAbi(["error WrappedError(address target, bytes4 selector, bytes reason, bytes details)"]));
+
+/** Reads a revert, looking inside the wrapper Uniswap puts around errors thrown by a hook. */
+function decodeRevert(data: Hex): Reverted {
+  const { errorName, args = [] } = decodeErrorResult({ abi: errorAbi, data });
+  if (errorName === "WrappedError") return decodeRevert(args[2] as Hex);
+  return errorName === "Error" ? new Reverted(String(args[0])) : new Reverted(errorName, args);
+}
+
+const CREATE2_DEPLOYER_CODE = "0x604580600e600039806000f350fe7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe03601600081602082378035828234f58015156039578182fd5b8082525050506014600cf3";
 
 export class Reverted extends Error {
   constructor(public reason: string, public args: readonly unknown[] = []) { super(`reverted: ${reason}`); }
@@ -47,8 +67,7 @@ export class Chain {
       const raw = bytesToHex(result.execResult.returnValue);
       if (raw === "0x") throw new Reverted(result.execResult.exceptionError.error);
       try {
-        const decoded = decodeErrorResult({ abi: errorAbi, data: raw });
-        throw new Reverted(decoded.errorName === "Error" ? String(decoded.args?.[0]) : decoded.errorName, decoded.args ?? []);
+        throw decodeRevert(raw);
       } catch (error) {
         if (error instanceof Reverted) throw error;
         if (error instanceof BaseError) throw new Reverted(`undecoded ${raw}`);
@@ -62,6 +81,17 @@ export class Chain {
     const { abi, bytecode } = artifact(name);
     const result = await this.run(from, encodeDeployData({ abi, bytecode, args }));
     return new Contract(this, getAddress(result.createdAddress!.toString()), abi);
+  }
+
+  /** Deploys a Uniswap hook at an address carrying its permission bits, the way deploy-pools.mjs does. */
+  async deployHook(name: string, args: unknown[]): Promise<Contract> {
+    const { abi, bytecode } = artifact(name);
+    const factory = await this.run(account("deployer"), CREATE2_DEPLOYER_CODE);
+    const from = getAddress(factory.createdAddress!.toString());
+    const initCode = encodeDeployData({ abi, bytecode, args });
+    const { salt, address } = findHookAddress(initCode, from);
+    await this.run(account("deployer"), concat([salt, initCode]), from);
+    return new Contract(this, address, abi);
   }
 
   at(name: string, address: Address) { return new Contract(this, address, artifact(name).abi); }
