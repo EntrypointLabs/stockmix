@@ -10,7 +10,8 @@ import type { SwapReview } from "@/lib/swaps";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
 import { ShareTrade } from "./share-trade";
-import { BUY_BUTTON, Delta, Pills, QUIET_BUTTON, StockIcon, Tray } from "./ui";
+import { TicketSkeleton } from "./skeletons";
+import { BUY_BUTTON, Delta, EmptyIcons, EmptyState, Pills, QUIET_BUTTON, StockIcon, Tray } from "./ui";
 import { useOrder, type LegStatus } from "./use-order";
 
 const PRESETS = [25, 100, 250];
@@ -84,7 +85,9 @@ export function LiveTicket({ index, side, holding, bySymbol, ready, next, header
       if (account && cents && !over && !order.busy) void order.start(side === "buy" ? { side, cents, copyOf } : { side, fraction: all ? 1 : Math.min(1, cents / available) });
     }}>
       {header}
-      {side === "sell" && !available ? <p className="mt-4 text-sm text-ink-2">You don’t own any {index.name} yet.</p> : (
+      {side === "sell" && !ready ? <TicketSkeleton /> : side === "sell" && !available ? (
+        <EmptyState icon={EmptyIcons.pie} title="Nothing to sell yet" body={`Buy ${index.name} and you can sell it here anytime.`} className="pb-4" />
+      ) : (
         <>
           <label className={`flex items-center border-b ${header ? "mt-5" : ""} pb-2 ${over ? "border-down" : "border-line focus-within:border-brand"}`}>
             <span aria-hidden className={`text-[40px] font-semibold leading-none ${cents ? "" : "text-ink-3"}`}>$</span>

@@ -7,9 +7,11 @@ import { pricesFrom, type Index } from "./index-model";
 import { useStore } from "./store";
 import type { Stock } from "./universe";
 
-/** Histories fetched since the page loaded, shared by every component. Null marks a stock that has none. */
+/** Histories fetched since the page loaded, shared by every component. Null marks one that didn't come back. */
 const fetched = new Map<string, number[] | null>();
 const BATCH = 40;
+/** A missing history can be a brief outage, so it is asked for again after this long. */
+const RETRY_MS = 5 * 60_000;
 
 /** Adds the histories a page didn't ship, for the stocks in `drafted` and in every index whose basket is visible. */
 function useHistories(listed: Stock[], drafted: string[]) {
@@ -23,11 +25,16 @@ function useHistories(listed: Stock[], drafted: string[]) {
     let live = true;
     fetch(`/api/history?symbols=${encodeURIComponent(wanted)}`)
       .then((response) => response.ok ? response.json() as Promise<Record<string, number[]>> : Promise.reject(new Error(String(response.status))))
+      .catch(() => ({} as Record<string, number[]>))
       .then((histories) => {
-        for (const symbol of wanted.split(",")) fetched.set(symbol, histories[symbol] ?? null);
+        const symbols = wanted.split(","), missing = symbols.filter((symbol) => !histories[symbol]);
+        for (const symbol of symbols) fetched.set(symbol, histories[symbol] ?? fetched.get(symbol) ?? null);
         if (live) setVersion((current) => current + 1);
-      })
-      .catch(() => {});
+        if (missing.length) setTimeout(() => {
+          for (const symbol of missing) if (!fetched.get(symbol)) fetched.delete(symbol);
+          setVersion((current) => current + 1);
+        }, RETRY_MS);
+      });
     return () => { live = false; };
   }, [wanted]);
   // `version` changes when `fetched` does.

@@ -9,5 +9,9 @@ export async function GET(request: NextRequest) {
   if (!symbols.size || symbols.size > MAX_SYMBOLS) return NextResponse.json({ error: `Ask for 1 to ${MAX_SYMBOLS} symbols.` }, { status: 400 });
   const histories = Object.fromEntries((await getStocks()).flatMap((stock) =>
     symbols.has(stock.symbol) && stock.history ? [[stock.symbol, stock.history]] : []));
-  return NextResponse.json(histories, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900, stale-while-revalidate=3600" } });
+  // A missing history may only be a source outage, so that answer is kept briefly.
+  const complete = [...symbols].every((symbol) => histories[symbol]);
+  return NextResponse.json(histories, { headers: {
+    "Cache-Control": complete ? "public, max-age=300, s-maxage=900, stale-while-revalidate=3600" : "public, max-age=60, s-maxage=60",
+  } });
 }

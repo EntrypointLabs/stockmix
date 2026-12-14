@@ -137,6 +137,17 @@ export function CardBuilderSkeleton() {
   );
 }
 
+/** The amount, shortcuts and button of the trade panel. */
+export function TicketSkeleton() {
+  return (
+    <div role="status" aria-label="Loading what you own">
+      <Skeleton className="mt-5 h-12 w-32" />
+      <div className="mt-5 flex gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 flex-1 rounded-full" />)}</div>
+      <Skeleton className="mt-4 h-12 w-full rounded-full" />
+    </div>
+  );
+}
+
 /** The next few posts of a grid of cards, for use inside its list. */
 export const PostCardsSkeleton = () => Array.from({ length: 3 }, (_, i) => (
   <li key={i} className="rounded-2xl border border-line p-4">
