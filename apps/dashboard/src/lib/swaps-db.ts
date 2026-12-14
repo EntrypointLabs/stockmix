@@ -47,13 +47,46 @@ export function feeTerms(user: UserRow, indexId: string, now = Date.now()): { bp
 export const investedCents = (user: UserRow) =>
   Number(db().prepare("SELECT COALESCE(SUM(cost_cents), 0) AS cents FROM positions WHERE account_id = ?").get(user.id)?.cents);
 
+/** How long a prepared trade can still be mined, and how long its money counts as spent if it's never reported back. */
+export const SEND_WINDOW_MS = 5 * 60_000;
+const HOLD_MS = SEND_WINDOW_MS + 2 * 60_000;
+
+/** USDC (6 decimals) in buys that were handed to the person's wallet but haven't settled, except one leg. */
+function heldUsdc(user: UserRow, now: number, swapId = "", symbol = "") {
+  return Number(db().prepare(`
+    SELECT COALESCE(SUM(h.usdc), 0) AS usdc FROM holds h JOIN swaps s ON s.id = h.swap_id
+    WHERE s.account_id = ? AND NOT (h.swap_id = ? AND h.symbol = ?)
+      AND (h.at > ? OR EXISTS (SELECT 1 FROM fills f WHERE f.swap_id = h.swap_id AND f.symbol = h.symbol AND f.state = 'sent'))
+  `).get(user.id, swapId, symbol, now - HOLD_MS)?.usdc);
+}
+
+/** What the account has in indexes or on its way there, in cents. */
+export const committedCents = (user: UserRow, now = Date.now()) => investedCents(user) + Math.floor(heldUsdc(user, now) / 1e4);
+
+/** Counts a leg against the limit before its transaction is handed out, so several reviewed orders can't pass it together. */
+export function holdLeg(user: UserRow, swap: Swap, leg: number, limitCents: number, now = Date.now()) {
+  atomic(() => {
+    requireOpenLeg(swap, leg);
+    const { symbol, amountIn, fee } = swap.legs[leg];
+    const usdc = Number(amountIn) + Number(fee);
+    const total = investedCents(user) + Math.floor((heldUsdc(user, now, swap.id, symbol) + usdc) / 1e4);
+    // Settled orders are rounded to a cent, so the last stock of an order at the limit may land one over.
+    if (total > limitCents + 1) throw new DeskError("This would take you over the limit for now. An order you just started counts for a few minutes.", 409);
+    db().prepare("INSERT INTO holds VALUES (?, ?, ?, ?) ON CONFLICT(swap_id, symbol) DO UPDATE SET usdc = excluded.usdc, at = excluded.at")
+      .run(swap.id, symbol, usdc, now);
+  });
+}
+
 export function startSwap(user: UserRow, input: {
   id: string; indexId: string; side: "buy" | "sell"; wallet: Address; feeReceiver: Address | null; copyOf?: string; price: number; legs: Leg[];
 }, now = Date.now()) {
   atomic(() => {
     if (!linkedWallets(user).includes(input.wallet)) throw new DeskError("Link this wallet to your account first.", 409);
     storedIndex(input.indexId);
-    db().prepare("DELETE FROM swaps WHERE account_id = ? AND created_at < ? AND id NOT IN (SELECT swap_id FROM fills)").run(user.id, now - 86_400_000);
+    const abandoned = "SELECT id FROM swaps WHERE account_id = ? AND created_at < ? AND id NOT IN (SELECT swap_id FROM fills)";
+    for (const sql of [`DELETE FROM holds WHERE swap_id IN (${abandoned})`, `DELETE FROM swaps WHERE id IN (${abandoned})`]) {
+      db().prepare(sql).run(user.id, now - 86_400_000);
+    }
     const position = db().prepare("SELECT units, cost_cents FROM positions WHERE account_id = ? AND index_id = ?").get(user.id, input.indexId);
     const added = db().prepare("INSERT OR IGNORE INTO swaps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       input.id, user.id, input.indexId, input.side, input.wallet, input.feeReceiver, input.copyOf ?? null, input.price,
@@ -91,10 +124,10 @@ export const fillState = (hash: Hex) =>
 
 /** Trades whose transaction hasn't been read back yet, oldest first. */
 export const unsettled = (user: UserRow) => db().prepare(`
-  SELECT f.tx, f.symbol, s.* FROM fills f JOIN swaps s ON s.id = f.swap_id WHERE s.account_id = ? AND f.state = 'sent' ORDER BY f.at LIMIT 10
+  SELECT f.tx, f.symbol, f.at AS sent_at, s.* FROM fills f JOIN swaps s ON s.id = f.swap_id WHERE s.account_id = ? AND f.state = 'sent' ORDER BY f.at LIMIT 10
 `).all(user.id).map((row) => {
   const swap = asSwap(row);
-  return { hash: String(row.tx) as Hex, swap, leg: swap.legs.findIndex((leg) => leg.symbol === row.symbol) };
+  return { hash: String(row.tx) as Hex, sentAt: Number(row.sent_at), swap, leg: swap.legs.findIndex((leg) => leg.symbol === row.symbol) };
 });
 
 /** Records what a mined transaction really did. `fill` is null when it reverted or wasn't this trade. */
@@ -105,6 +138,7 @@ export function settleFill(user: UserRow, swap: Swap, legIndex: number, hash: He
     const moved = connection.prepare("UPDATE fills SET state = ?, usdc = ?, fee = ?, stock = ? WHERE tx = ? AND swap_id = ? AND state = 'sent'")
       .run(fill ? "filled" : "failed", fill ? String(fill.usdc) : null, fill ? String(fill.fee) : null, fill ? String(fill.stock) : null,
         hash.toLowerCase(), swap.id);
+    if (moved.changes) connection.prepare("DELETE FROM holds WHERE swap_id = ? AND symbol = ?").run(swap.id, leg.symbol);
     if (!moved.changes || !fill) return;
 
     const before = connection.prepare("SELECT cents, fee FROM orders WHERE id = ?").get(swap.id);
@@ -168,6 +202,26 @@ export function clampLots(lots: Lot[], balanceOf: (wallet: Address, token: Addre
     const total = lots.filter((other) => other.wallet === lot.wallet && other.token === lot.token).reduce((sum, other) => sum + other.amount, BigInt(0));
     const balance = balanceOf(lot.wallet, lot.token);
     return balance >= total ? lot : { ...lot, amount: lot.amount * balance / total };
+  });
+}
+
+/**
+ * Saves what `clampLots` found, so the next trade is added to or taken from the real amounts. Skipped around a recent
+ * trade, when the wallet's balance and the stored amounts can each be a step behind the other.
+ */
+export function reconcileLots(user: UserRow, read: Lot[], real: Lot[], now = Date.now()) {
+  atomic(() => {
+    const recent = db().prepare("SELECT 1 FROM fills f JOIN swaps s ON s.id = f.swap_id WHERE s.account_id = ? AND (f.state = 'sent' OR f.at > ?)")
+      .get(user.id, now - 2 * 60_000);
+    if (recent) return;
+    read.forEach((lot, i) => {
+      const { amount } = real[i];
+      if (amount >= lot.amount) return;
+      const key = [user.id, lot.wallet, lot.indexId, lot.symbol, String(lot.amount)] as const;
+      const where = "WHERE account_id = ? AND wallet = ? AND index_id = ? AND symbol = ? AND amount = ?";
+      if (amount > BigInt(0)) db().prepare(`UPDATE lots SET amount = ? ${where}`).run(String(amount), ...key);
+      else db().prepare(`DELETE FROM lots ${where}`).run(...key);
+    });
   });
 }
 

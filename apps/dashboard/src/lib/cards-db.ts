@@ -203,6 +203,13 @@ export function saveChainCard(code: string, card: ChainCard, claimerId?: string,
     card.state === "taken-back" ? now : null, code);
 }
 
-/** Cards whose payment this sender started but never confirmed here, for example because the tab was closed. */
-export const unconfirmedCards = (user: UserRow) =>
-  db().prepare("SELECT code FROM cards WHERE sender_id = ? AND chain_state = 'pending' ORDER BY created_at DESC LIMIT 5").all(user.id).map((row) => String(row.code));
+/** Cards whose payment this sender started but never confirmed here, for example because the tab was closed. The ones checked longest ago come first. */
+export const unconfirmedCards = (user: UserRow) => db().prepare(`
+  SELECT c.code FROM cards c LEFT JOIN card_checks k ON k.code = c.code
+  WHERE c.sender_id = ? AND c.chain_state = 'pending' ORDER BY COALESCE(k.at, 0), c.created_at DESC
+`).all(user.id).map((row) => String(row.code));
+
+export function markChecked(codes: string[], now = Date.now()) {
+  const save = db().prepare("INSERT INTO card_checks VALUES (?, ?) ON CONFLICT(code) DO UPDATE SET at = excluded.at");
+  atomic(() => codes.forEach((code) => save.run(code, now)));
+}

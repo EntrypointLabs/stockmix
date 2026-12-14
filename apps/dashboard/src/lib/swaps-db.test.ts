@@ -8,7 +8,7 @@ import { db, getAccount, publication, publishIndex, readDesk, signIn } from "./d
 import snapshot from "./stocks.snapshot.json";
 import type { Leg } from "./swaps";
 import {
-  clampLots, feeTerms, investedCents, lotsOf, readSwap, recordSent, requireOpenLeg, settleFill, startSwap, swapOrder, unsettled, withWalletHoldings,
+  clampLots, committedCents, feeTerms, holdLeg, investedCents, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, settleFill, startSwap, swapOrder, unsettled, withWalletHoldings,
 } from "./swaps-db";
 import type { Stock } from "./universe";
 
@@ -139,4 +139,49 @@ it("keeps someone else's order and wallet out of reach", () => {
   const swap = buyBoth();
   expect(() => readSwap(creator, swap.id)).toThrow(/isn’t on your account/);
   expect(() => startSwap(creator, { id: randomUUID(), indexId, side: "buy", wallet, feeReceiver: null, price: 100, legs: [] })).toThrow(/Link this wallet/);
+});
+
+it("counts buys that haven't settled against the limit, across orders", () => {
+  const limit = 10_000;
+  const first = start("buy", [leg("NVDA", 50), leg("TSLA", 49)]), second = start("buy", [leg("NVDA", 99)]);
+  holdLeg(buyer, first, 0, limit); holdLeg(buyer, first, 1, limit);
+  holdLeg(buyer, first, 1, limit);
+  expect(committedCents(buyer)).toBe(9_949);
+  expect(() => holdLeg(buyer, second, 0, limit)).toThrow(/over the limit/);
+  fill(first, 0, { usdc: 50e6, fee: 250_000, stock: worth("NVDA", 50) });
+  fill(first, 1, { usdc: 49e6, fee: 245_000, stock: worth("TSLA", 49) });
+  expect(Math.abs(committedCents(buyer) - 9_950)).toBeLessThanOrEqual(1);
+  expect(() => holdLeg(buyer, second, 0, limit)).toThrow(/over the limit/);
+});
+
+it("frees a held amount once the trade fails or can no longer be sent", () => {
+  const swap = start("buy", [leg("NVDA", 50)]);
+  holdLeg(buyer, swap, 0, 10_000);
+  fill(swap, 0, null);
+  expect(committedCents(buyer)).toBe(0);
+  holdLeg(buyer, swap, 0, 10_000);
+  const later = Date.now() + 3_600_000;
+  expect(committedCents(buyer, later)).toBe(0);
+  recordSent(swap, 0, hash());
+  expect(committedCents(buyer, later)).toBe(5_025);
+});
+
+it("keeps another index's share of a stock when some of it was sent away before a sale", () => {
+  const other = publishIndex(creator, publication.parse({
+    name: `Other ${randomUUID().slice(0, 8)}`, prompt: "x", themes: [],
+    basket: { cash: 0.5, flags: [], holdings: [{ symbol: "NVDA", weight: 0.5, why: "x", shapedBy: "x" }] },
+    mandate: { maxWeight: 0.5, cashFloor: 0, autoTrim: false, maxAutoTrade: 0, feeBps: 50 },
+  }), stocks).id;
+  const add = db().prepare("INSERT INTO lots VALUES (?, ?, ?, 'NVDA', ?, '100')");
+  for (const id of [indexId, other]) add.run(buyer.id, wallet, id, token("NVDA"));
+  const wallets = (balance: number) => clampLots(lotsOf(buyer.id), () => big(balance));
+  const amounts = (lots: ReturnType<typeof lotsOf>) => lots.map((lot) => Number(lot.amount));
+
+  reconcileLots(buyer, lotsOf(buyer.id), wallets(100));
+  expect(amounts(lotsOf(buyer.id))).toEqual([50, 50]);
+  fill(start("sell", [leg("NVDA", 25)]), 0, { usdc: 1e6, stock: big(25) });
+  expect(amounts(wallets(75))).toEqual([25, 50]);
+  // The trade has only just landed, so a balance read that lags behind it changes nothing.
+  reconcileLots(buyer, lotsOf(buyer.id), wallets(10));
+  expect(amounts(lotsOf(buyer.id))).toEqual([25, 50]);
 });

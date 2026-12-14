@@ -57,11 +57,14 @@ export async function findRoute(tokenIn: Address, tokenOut: Address, amountIn: b
   return { amountOut: BigInt(data.routeSummary.amountOut), summary: data.routeSummary };
 }
 
-/** The transaction for `route`, paying out to `wallet`. It reverts if it would return `slippageBps` less than the route. */
-export async function buildSwap(route: Route, wallet: Address, slippageBps: number): Promise<{ to: Address; data: Hex }> {
+/**
+ * The transaction for `route`, paying out to `wallet`. It reverts if it would return `slippageBps` less than the route,
+ * or if it is mined after `deadline` (Unix seconds).
+ */
+export async function buildSwap(route: Route, wallet: Address, slippageBps: number, deadline: number): Promise<{ to: Address; data: Hex }> {
   const { ok, status, body } = await request("/route/build", {
     method: "POST",
-    body: JSON.stringify({ routeSummary: route.summary, sender: wallet, recipient: wallet, slippageTolerance: slippageBps, source: CLIENT }),
+    body: JSON.stringify({ routeSummary: route.summary, sender: wallet, recipient: wallet, slippageTolerance: slippageBps, deadline, source: CLIENT }),
   });
   if (!ok) throw new Error(`swap build: ${status}`);
   const { data } = buildReply.parse(body);

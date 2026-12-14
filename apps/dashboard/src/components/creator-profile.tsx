@@ -25,8 +25,8 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
     .filter((index) => index.creator.toLowerCase() === handle.toLowerCase())
     .map((index) => ({ index, ...stats(index) }))
     .sort((a, b) => b.index.holders - a.index.holders || b.assets - a.assets);
-  const { feed, loadingMore, loadMore, reload, refresh, drop } = useFeed(`handle=${encodeURIComponent(handle.toLowerCase())}`);
-  const trades = useFeedRows(feed).filter(({ post }) => post.kind !== "publish");
+  const { feed, loadingMore, loadMore, reload, refresh, drop } = useFeed(`only=trades&handle=${encodeURIComponent(handle.toLowerCase())}`);
+  const trades = useFeedRows(feed);
   const now = useNow();
   const name = rows[0]?.index.creator ?? feed?.person?.handle ?? handle;
   const holders = rows.reduce((total, row) => total + row.index.holders, 0);
@@ -78,11 +78,11 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
             </li>
           ))}
         </ul>
-      ) : !trades.length && (
+      ) : !trades.length && !feed?.next && (
         <EmptyState icon={EmptyIcons.chart} title="No published indexes" body={`@${handle} hasn’t published an index yet.`}
           action={<Link href="/explore" className={PRIMARY_PILL}>Browse markets</Link>} className="mt-6 rounded-2xl border border-line" />
       )}
-      {feed && trades.length > 0 && (
+      {feed && (trades.length > 0 || feed.next) && (
         <section aria-labelledby="trades-title" className="mt-10">
           <h2 id="trades-title" className="text-[18px] font-semibold">Shared trades</h2>
           <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

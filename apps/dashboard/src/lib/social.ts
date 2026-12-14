@@ -9,6 +9,8 @@ export const noteSchema = z.string().trim().max(NOTE_LENGTH);
 export const feedQuery = z.object({
   scope: z.enum(["all", "following"]).default("all"),
   handle: handleSchema.optional(),
+  /** Leaves out newly published indexes. */
+  only: z.literal("trades").optional(),
   before: z.coerce.number().int().positive().optional(),
 });
 

@@ -70,9 +70,9 @@ export function readFeed(user: UserRow | null, query: z.infer<typeof feedQuery>)
     FROM feed_events e JOIN accounts a ON a.id = e.account_id
     LEFT JOIN profiles p ON p.account_id = a.id
     LEFT JOIN follows f ON f.follower_id = ?1 AND f.followed_id = e.account_id
-    WHERE e.at < ?2 AND (?3 = '' OR e.account_id = ?3) AND (?4 = 0 OR f.at IS NOT NULL)
+    WHERE e.at < ?2 AND (?3 = '' OR e.account_id = ?3) AND (?4 = 0 OR f.at IS NOT NULL) AND (?6 = 0 OR e.kind <> 'publish')
     ORDER BY e.at DESC, e.id LIMIT ?5
-  `).all(me, query.before ?? Number.MAX_SAFE_INTEGER, target ?? "", query.scope === "following" ? 1 : 0, PAGE + 1);
+  `).all(me, query.before ?? Number.MAX_SAFE_INTEGER, target ?? "", query.scope === "following" ? 1 : 0, PAGE + 1, query.only ? 1 : 0);
   const page = rows.slice(0, PAGE);
   const first = !query.before;
 

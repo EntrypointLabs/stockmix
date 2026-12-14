@@ -5,7 +5,7 @@ vi.hoisted(() => { process.env.MANDATE_DEMO_DB = ":memory:"; });
 
 import { base64UrlToHex, hexToBase64Url } from "./base64url";
 import { newCard, parseRecipient } from "./cards";
-import { claimCard, createCard, listCards, readCard, requireClaimable, saveChainCard, storedCard, takeBackCard } from "./cards-db";
+import { claimCard, createCard, listCards, markChecked, readCard, requireClaimable, saveChainCard, storedCard, takeBackCard, unconfirmedCards } from "./cards-db";
 import { getAccount, linkWallet, publication, saveWalletChallenge, publishIndex, readDesk, signIn, updateIndexSettings } from "./desk-db";
 import { safeNext } from "./next-path";
 import snapshot from "./stocks.snapshot.json";
@@ -128,7 +128,8 @@ describe("gift cards", () => {
   it("can be the page sign-in returns to", () => {
     expect(safeNext("/c/AbCd-fGh_jKl1234")).toBe("/c/AbCd-fGh_jKl1234");
     expect(safeNext("/cards/new?index=x")).toBe("/cards/new?index=x");
-    expect(safeNext("//evil.example")).toBe("/portfolio");
+    for (const path of ["/feed", "/feed?tab=all", "/u/ada_1"]) expect(safeNext(path)).toBe(path);
+    for (const path of ["//evil.example", "/u//evil.example", "/feedback"]) expect(safeNext(path)).toBe("/portfolio");
   });
 });
 
@@ -176,6 +177,14 @@ describe("cards for one person", () => {
 
 describe("cards held on Base", () => {
   let next = 0;
+  it("takes turns checking payments that were never confirmed", () => {
+    const codes = Array.from({ length: 6 }, () => onchain().code);
+    const first = unconfirmedCards(sender);
+    expect([...first].sort()).toEqual([...codes].sort());
+    markChecked(first.slice(0, 5));
+    expect(unconfirmedCards(sender)[0]).toBe(first[5]);
+  });
+
   const onchain = (options: Record<string, unknown> = {}) => send(sender, { link: `0x${String(++next).padStart(40, "0")}`, ...options });
 
   it("take nothing from the ledger and stay hidden until the payment is confirmed", () => {

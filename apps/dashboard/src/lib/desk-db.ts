@@ -115,6 +115,7 @@ export function db() {
       created_at INTEGER NOT NULL, closed_at INTEGER, only_email TEXT, only_wallet TEXT,
       link TEXT UNIQUE, chain_state TEXT, claimer_id TEXT REFERENCES accounts(id), claimed_at INTEGER
     );
+    CREATE TABLE IF NOT EXISTS card_checks (code TEXT PRIMARY KEY REFERENCES cards(code), at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS cards_by_sender ON cards(sender_id, created_at);
     CREATE INDEX IF NOT EXISTS cards_by_email ON cards(only_email);
     CREATE INDEX IF NOT EXISTS cards_by_wallet ON cards(only_wallet);
@@ -155,6 +156,10 @@ export function db() {
       state TEXT NOT NULL CHECK(state IN ('sent', 'filled', 'failed')), usdc TEXT, fee TEXT, stock TEXT, at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS fills_by_swap ON fills(swap_id);
+    CREATE TABLE IF NOT EXISTS holds (
+      swap_id TEXT NOT NULL REFERENCES swaps(id), symbol TEXT NOT NULL, usdc INTEGER NOT NULL, at INTEGER NOT NULL,
+      PRIMARY KEY(swap_id, symbol)
+    );
     CREATE TABLE IF NOT EXISTS lots (
       account_id TEXT NOT NULL REFERENCES accounts(id), wallet TEXT NOT NULL, index_id TEXT NOT NULL REFERENCES indexes(id),
       symbol TEXT NOT NULL, token TEXT NOT NULL, amount TEXT NOT NULL, PRIMARY KEY(account_id, wallet, index_id, symbol)

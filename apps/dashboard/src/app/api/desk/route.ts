@@ -4,8 +4,8 @@ import { z } from "zod";
 import { DeskError, gasDripAllowed, recordGasDrip, endSession, grantVaultAccess, indexPublishers, indexSettings, linkedWallets, linkWallet, saveWalletChallenge, unlinkWallet, walletAddress, walletChallengeFor, placeOrder, publication, publishIndex, readDesk, renameAccount, saveProfile, SESSION_AGE, signIn, signInWithPrivy, simulateIndex, tradeOrder, updateIndexSettings, hasUnlock, recordUnlock, saveUnlockQuote, unlockQuotes } from "@/lib/desk-db";
 import { cardCode, newCard } from "@/lib/cards";
 import { relayClaim } from "@/lib/card-chain";
-import { readIdentity, syncChainCard } from "@/lib/card-reader";
-import { claimCard, createCard, listCards, readCard, requireClaimable, saveChainCard, storedCard, takeBackCard, unconfirmedCards } from "@/lib/cards-db";
+import { checkUnconfirmedCards, readIdentity, syncChainCard } from "@/lib/card-reader";
+import { claimCard, createCard, listCards, readCard, requireClaimable, saveChainCard, storedCard, takeBackCard } from "@/lib/cards-db";
 import { sessionAccount } from "@/lib/desk-session";
 import { syncedRead, syncedWrite } from "@/lib/desk-sync";
 import { demoAccountsAllowed, PRIVY_IDENTITY_COOKIE, privySettings, verifyPrivyToken } from "@/lib/privy-server";
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
     const identity = await readIdentity(reader, request.cookies.get(PRIVY_IDENTITY_COOKIE)?.value);
     if (command.action === "cards") {
       if (!reader) throw new DeskError("Sign in to continue.", 401);
-      for (const code of await syncedRead(() => unconfirmedCards(reader))) await syncChainCard(code);
+      await checkUnconfirmedCards(reader);
       return json({ cards: await syncedRead(() => listCards(reader, stocks, identity)) });
     }
     if (command.action === "card-sync") {

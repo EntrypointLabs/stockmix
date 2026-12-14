@@ -1,5 +1,5 @@
 import { readChainCard } from "./card-chain";
-import { saveChainCard, storedCard, type Identity } from "./cards-db";
+import { markChecked, saveChainCard, storedCard, unconfirmedCards, type Identity } from "./cards-db";
 import { privyAccountId, type UserRow } from "./desk-db";
 import { syncedRead, syncedWrite } from "./desk-sync";
 import { privySettings, verifyPrivyIdentity } from "./privy-server";
@@ -23,4 +23,14 @@ export async function syncChainCard(code: string) {
   if (!row.link || (row.chain_state !== "pending" && row.chain_state !== "ready")) return;
   const card = await readChainCard(row);
   if (card && card.state !== row.chain_state) await syncedWrite(() => saveChainCard(code, card));
+}
+
+const CHECKS = 5;
+
+/** Looks a few unconfirmed payments up in the contract. With more waiting, each call takes the next few, so none is left out. */
+export async function checkUnconfirmedCards(user: UserRow) {
+  const codes = await syncedRead(() => unconfirmedCards(user));
+  const batch = codes.slice(0, CHECKS);
+  if (codes.length > CHECKS) await syncedWrite(() => markChecked(batch));
+  for (const code of batch) await syncChainCard(code).catch((error) => console.error("Card check failed", error));
 }

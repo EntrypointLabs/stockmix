@@ -50,6 +50,12 @@ describe("the feed", () => {
     expect(JSON.stringify(feed(null))).not.toContain("My private thinking");
   });
 
+  it("can leave out new indexes, so they don't push older trades off a page", () => {
+    sharePost(trader, buy(trader, publish(creator).id).id, "First");
+    for (let i = 0; i < 25; i++) publish(trader);
+    expect(feed(null, { handle: trader.handle, only: "trades" })).toMatchObject({ posts: [{ note: "First" }], next: null });
+  });
+
   it("shows a trade only after its owner shares it, and never the amount", () => {
     const order = buy(trader, publish(creator).id);
     expect(by(trader)).toEqual([]);
