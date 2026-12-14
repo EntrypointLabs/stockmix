@@ -98,7 +98,8 @@ export function CardBuilder({ stocks, startWith }: { stocks: Stock[]; startWith:
       const { client, address } = await wallet.open({ gas: true });
       if (await usdcBalance(address) * 100 < cents) throw new ChainError("Your wallet doesn’t have enough USDC for this card.");
       const { card: draft } = await create(link);
-      saveCardKey(draft.code, key);
+      // The key exists nowhere else, so a card paid for without it could never be opened.
+      if (!saveCardKey(draft.code, key)) throw new ChainError("This browser can’t save the card’s link, so nothing was paid. Leave private browsing or free up space, then try again.");
       await createChainCard(client, { indexId: inside[0], vault: onchain!.vault, cents, link, design, details: filledDetails, only });
       finish((await transact<{ card: GiftCardView }>({ action: "card-sync", code: draft.code })).card);
     } catch (cause) {

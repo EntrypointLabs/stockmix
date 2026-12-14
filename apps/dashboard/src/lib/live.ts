@@ -10,7 +10,7 @@ import { buildSwap, findRoute } from "./kyber";
 import { ROUTER, USDC } from "./network";
 import { fitsLeg, MIN_LEG_CENTS, readFill, splitBuy, splitSell, toCents, tokenUsd, type Fill, type Leg, type SwapReview } from "./swaps";
 import {
-  clampLots, committedCents, feeTerms, fillState, holdLeg, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, SEND_WINDOW_MS, settleFill,
+  clampLots, committedCents, dropSale, feeTerms, fillState, holdLeg, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, SEND_WINDOW_MS, settleFill,
   startSwap, swapOrder, tradingWallet, unsettled, withWalletHoldings, type Lot, type Swap,
 } from "./swaps-db";
 import { isTradable, maxGap, pooled } from "./tradable";
@@ -34,6 +34,7 @@ export const tradeAction = z.discriminatedUnion("action", [
     z.object({ action: z.literal("review"), side: z.literal("sell"), ...base, fraction: z.number().positive().max(1) }),
   ]),
   z.object({ action: z.literal("leg"), id: z.uuid(), leg: z.number().int().min(0).max(100) }),
+  z.object({ action: z.literal("drop"), id: z.uuid(), leg: z.number().int().min(0).max(100) }),
   z.object({ action: z.literal("sent"), id: z.uuid(), leg: z.number().int().min(0).max(100), hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).transform((value) => value as Hex) }),
 ]);
 type Action = z.infer<typeof tradeAction>;
@@ -41,8 +42,11 @@ type Action = z.infer<typeof tradeAction>;
 const unreachable = () => { throw new DeskError("Couldn’t reach Base. Try again in a moment.", 503); };
 const unquoted = () => { throw new DeskError("Couldn’t get live prices. Try again in a moment.", 503); };
 
-function requireOpen(user: UserRow, cents: number) {
+function requireBuying() {
   if (buyingPaused()) throw new DeskError("Buying is paused right now. You can still sell.", 503);
+}
+
+function requireRoom(user: UserRow, cents: number) {
   const left = LIMIT_USD * 100 - committedCents(user);
   if (cents > left) {
     throw new DeskError(left >= LIMIT_USD * 100 ? `The most you can put into indexes for now is ${usd(LIMIT_USD, 0)}, fees included.`
@@ -51,11 +55,19 @@ function requireOpen(user: UserRow, cents: number) {
   }
 }
 
+/** The account's lots, cut down to what its wallets hold, with any shortfall saved first. */
+async function realLots(user: UserRow, stocks: Stock[]) {
+  const lots = await syncedRead(() => lotsOf(user.id));
+  const held = await onlyHeld(lots).catch(unreachable);
+  const prices = pricesFrom(stocks, {});
+  if (held.some((lot, i) => lot.amount < lots[i].amount)) await syncedWrite(() => reconcileLots(user, lots, held, (symbol) => prices[symbol] ?? 0));
+  return held;
+}
+
 async function reviewBuy(user: UserRow, input: Extract<Action, { side: "buy" }>, stocks: Stock[]): Promise<SwapReview> {
-  const { index, visible, terms, linked, lots } = await syncedRead(() => {
-    requireOpen(user, input.cents);
-    return { index: storedIndex(input.indexId), visible: canRead(user, input.indexId), terms: feeTerms(user, input.indexId), linked: linkedWallets(user), lots: lotsOf(user.id) };
-  });
+  requireBuying();
+  const { index, visible, terms, linked } = await syncedRead(() => (
+    { index: storedIndex(input.indexId), visible: canRead(user, input.indexId), terms: feeTerms(user, input.indexId), linked: linkedWallets(user) }));
   if (!linked.includes(input.wallet)) throw new DeskError("Link this wallet to your account first.", 409);
   const bySymbol = new Map(stocks.map((stock) => [stock.symbol, stock]));
   const { nav, weights, cashWeight } = valueOf(index.positions, index.cash, pricesFrom(stocks, {}));
@@ -65,8 +77,8 @@ async function reviewBuy(user: UserRow, input: Extract<Action, { side: "buy" }>,
 
   const parts = splitBuy(input.cents, weights, terms.bps);
   const spend = parts.reduce((sum, part) => sum + part.amountIn + part.fee, ZERO);
-  await syncedRead(() => requireOpen(user, toCents(spend)));
-  const real = await onlyHeld(lots).catch(unreachable);
+  await realLots(user, stocks);
+  await syncedRead(() => requireRoom(user, toCents(spend)));
   const [balance] = await readBalances([{ token: USDC, wallet: input.wallet }]).catch(unreachable);
   if (balance < spend) throw new DeskError(`This needs ${usd(Math.ceil(Number(spend) / 1e4) / 100)} in USDC. Your wallet has ${usd(Math.floor(Number(balance) / 1e4) / 100)}.`);
 
@@ -81,10 +93,9 @@ async function reviewBuy(user: UserRow, input: Extract<Action, { side: "buy" }>,
   });
 
   const id = crypto.randomUUID();
-  await syncedWrite(() => {
-    reconcileLots(user, lots, real);
-    startSwap(user, { id, indexId: index.id, side: "buy", wallet: input.wallet, feeReceiver: terms.receiver, copyOf: input.copyOf, price: nav, legs });
-  });
+  await syncedWrite(() => startSwap(user, {
+    id, indexId: index.id, side: "buy", wallet: input.wallet, feeReceiver: terms.receiver, copyOf: input.copyOf, price: nav, legs,
+  }));
   const total = (pick: (leg: Leg) => bigint) => toCents(legs.reduce((sum, leg) => sum + pick(leg), ZERO));
   return {
     id, side: "buy", cents: total((leg) => BigInt(leg.amountIn)), feeCents: total((leg) => BigInt(leg.fee)),
@@ -99,9 +110,8 @@ async function reviewBuy(user: UserRow, input: Extract<Action, { side: "buy" }>,
 }
 
 async function reviewSell(user: UserRow, input: Extract<Action, { side: "sell" }>, stocks: Stock[]): Promise<SwapReview> {
-  const { index, lots } = await syncedRead(() => ({ index: storedIndex(input.indexId), lots: lotsOf(user.id) }));
-  const held = await onlyHeld(lots).catch(unreachable);
-  const real = held.filter((lot) => lot.indexId === index.id && lot.amount > ZERO);
+  const index = await syncedRead(() => storedIndex(input.indexId));
+  const real = (await realLots(user, stocks)).filter((lot) => lot.indexId === index.id && lot.amount > ZERO);
   const own = real.filter((lot) => lot.wallet === input.wallet);
   if (!own.length) throw new DeskError(real.length ? "These stocks are in another of your wallets. Connect that one to sell them." : "You have none of this index to sell.", 409);
   const bySymbol = new Map(stocks.map((stock) => [stock.symbol, stock]));
@@ -126,10 +136,7 @@ async function reviewSell(user: UserRow, input: Extract<Action, { side: "sell" }
 
   const id = crypto.randomUUID();
   const price = valueOf(index.positions, index.cash, pricesFrom(stocks, {})).nav;
-  await syncedWrite(() => {
-    reconcileLots(user, lots, held);
-    startSwap(user, { id, indexId: index.id, side: "sell", wallet: input.wallet, feeReceiver: null, price, legs });
-  });
+  await syncedWrite(() => startSwap(user, { id, indexId: index.id, side: "sell", wallet: input.wallet, feeReceiver: null, price, legs }));
   return {
     id, side: "sell", cents: toCents(legs.reduce((sum, leg) => sum + BigInt(leg.quoted), ZERO)), feeCents: 0, cashCents: 0,
     valueCents: Math.round(legs.reduce((sum, leg) => sum + tokenUsd(BigInt(leg.amountIn), leg.price), 0) * 100),
@@ -143,7 +150,7 @@ async function prepareLeg(user: UserRow, id: string, at: number) {
   const swap = await syncedRead(() => {
     const found = readSwap(user, id);
     requireOpenLeg(found, at);
-    if (found.side === "buy" && buyingPaused()) throw new DeskError("Buying is paused right now. You can still sell.", 503);
+    if (found.side === "buy") requireBuying();
     if (!linkedWallets(user).includes(found.wallet)) throw new DeskError("Link this wallet to your account first.", 409);
     return found;
   });
@@ -156,7 +163,7 @@ async function prepareLeg(user: UserRow, id: string, at: number) {
   if (balance < amountIn) throw new DeskError(swap.side === "buy" ? "Your wallet doesn’t have enough USDC left." : `Your wallet no longer holds that much ${leg.symbol}.`, 409);
   const route = await findRoute(tokenIn, tokenOut, amountIn, swap.feeReceiver && fee > ZERO ? { receiver: swap.feeReceiver, amount: fee } : undefined).catch(unquoted);
   if (!route || Number(route.amountOut) < Number(leg.quoted) * (1 - MAX_DRIFT)) throw new DeskError("The price moved. Review the order again.", 409);
-  if (swap.side === "buy") await syncedWrite(() => holdLeg(user, swap, at, LIMIT_USD * 100));
+  await syncedWrite(() => holdLeg(user, swap, at, LIMIT_USD * 100));
   return buildSwap(route, swap.wallet, SLIPPAGE_BPS, Math.floor((Date.now() + SEND_WINDOW_MS) / 1000)).catch(unquoted);
 }
 
@@ -192,6 +199,10 @@ async function confirmSent(user: UserRow, input: Extract<Action, { action: "sent
 export async function trade(user: UserRow, command: Action, stocks: Stock[]) {
   if (command.action === "review") {
     return { review: command.side === "buy" ? await reviewBuy(user, command, stocks) : await reviewSell(user, command, stocks) };
+  }
+  if (command.action === "drop") {
+    await syncedWrite(() => dropSale(readSwap(user, command.id), command.leg));
+    return {};
   }
   return command.action === "leg" ? { tx: await prepareLeg(user, command.id, command.leg) } : confirmSent(user, command, stocks);
 }

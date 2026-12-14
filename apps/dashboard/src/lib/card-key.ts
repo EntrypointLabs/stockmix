@@ -10,8 +10,9 @@ import type { Hex } from "viem";
 
 const slot = (code: string) => `stockmix-card-key:${code}`;
 
+/** False when the browser refuses to store it, as some do in private windows. */
 export function saveCardKey(code: string, key: Hex) {
-  try { localStorage.setItem(slot(code), hexToBase64Url(key)); } catch { /* private browsing: the link still has it */ }
+  try { localStorage.setItem(slot(code), hexToBase64Url(key)); return true; } catch { return false; }
 }
 
 export function readCardKey(code: string): Hex | null {

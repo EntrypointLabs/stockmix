@@ -47,7 +47,10 @@ export function useOrder(indexId: string) {
     const total = plan.side === "buy" ? plan.legs.slice(at).reduce((sum, leg) => sum + BigInt(leg.spend.amount), BigInt(0)) : BigInt(amount);
     await allow(address, token, ROUTER, BigInt(amount), total, send);
     const { tx } = await askTrade<{ tx: { to: Address; data: Hex } }>({ action: "leg", id: plan.id, leg: at });
-    const trade = { account: useStore.getState().account!.id, id: plan.id, leg: at, hash: await send(tx) };
+    const trade = { account: useStore.getState().account!.id, id: plan.id, leg: at, hash: await send(tx).catch((cause) => {
+      if (plan.side === "sell" && cancelled(cause)) void askTrade({ action: "drop", id: plan.id, leg: at }).catch(() => {});
+      throw cause;
+    }) };
     keepSent(trade);
     mark({ state: "confirming" });
     for (let tries = 0; tries < 4; tries++) {

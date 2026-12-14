@@ -51,30 +51,58 @@ export const investedCents = (user: UserRow) =>
 export const SEND_WINDOW_MS = 5 * 60_000;
 const HOLD_MS = SEND_WINDOW_MS + 2 * 60_000;
 
+/** Whether a leg handed to the person's wallet may still go through. Takes the oldest hand-out time that still can. */
+const IN_FLIGHT = "(h.at > ? OR EXISTS (SELECT 1 FROM fills f WHERE f.swap_id = h.swap_id AND f.symbol = h.symbol AND f.state = 'sent'))";
+
 /** USDC (6 decimals) in buys that were handed to the person's wallet but haven't settled, except one leg. */
 function heldUsdc(user: UserRow, now: number, swapId = "", symbol = "") {
   return Number(db().prepare(`
     SELECT COALESCE(SUM(h.usdc), 0) AS usdc FROM holds h JOIN swaps s ON s.id = h.swap_id
-    WHERE s.account_id = ? AND NOT (h.swap_id = ? AND h.symbol = ?)
-      AND (h.at > ? OR EXISTS (SELECT 1 FROM fills f WHERE f.swap_id = h.swap_id AND f.symbol = h.symbol AND f.state = 'sent'))
+    WHERE s.account_id = ? AND NOT (h.swap_id = ? AND h.symbol = ?) AND ${IN_FLIGHT}
   `).get(user.id, swapId, symbol, now - HOLD_MS)?.usdc);
 }
 
 /** What the account has in indexes or on its way there, in cents. */
 export const committedCents = (user: UserRow, now = Date.now()) => investedCents(user) + Math.floor(heldUsdc(user, now) / 1e4);
 
-/** Counts a leg against the limit before its transaction is handed out, so several reviewed orders can't pass it together. */
+/** What other sales in progress are about to take out of the lot this leg sells from. */
+function sellingElsewhere(user: UserRow, swap: Swap, symbol: string, now: number) {
+  return db().prepare(`
+    SELECT s.* FROM holds h JOIN swaps s ON s.id = h.swap_id
+    WHERE s.account_id = ? AND s.side = 'sell' AND s.index_id = ? AND s.wallet = ? AND h.symbol = ? AND s.id <> ? AND ${IN_FLIGHT}
+  `).all(user.id, swap.indexId, swap.wallet, symbol, swap.id, now - HOLD_MS)
+    .reduce((sum, row) => sum + BigInt(asSwap(row).legs.find((leg) => leg.symbol === symbol)!.amountIn), BigInt(0));
+}
+
+/**
+ * Sets a leg aside before its transaction is handed out, so several reviewed orders can't spend the same thing: a buy
+ * counts against the limit, and a sale against what this index, not the whole wallet, has left of the stock.
+ */
 export function holdLeg(user: UserRow, swap: Swap, leg: number, limitCents: number, now = Date.now()) {
   atomic(() => {
     requireOpenLeg(swap, leg);
     const { symbol, amountIn, fee } = swap.legs[leg];
-    const usdc = Number(amountIn) + Number(fee);
-    const total = investedCents(user) + Math.floor((heldUsdc(user, now, swap.id, symbol) + usdc) / 1e4);
-    // Settled orders are rounded to a cent, so the last stock of an order at the limit may land one over.
-    if (total > limitCents + 1) throw new DeskError("This would take you over the limit for now. An order you just started counts for a few minutes.", 409);
+    const usdc = swap.side === "buy" ? Number(amountIn) + Number(fee) : 0;
+    if (swap.side === "buy") {
+      const total = investedCents(user) + Math.floor((heldUsdc(user, now, swap.id, symbol) + usdc) / 1e4);
+      // Settled orders are rounded to a cent, so the last stock of an order at the limit may land one over.
+      if (total > limitCents + 1) throw new DeskError("This would take you over the limit for now. An order you just started counts for a few minutes.", 409);
+    } else {
+      const lot = db().prepare("SELECT amount FROM lots WHERE account_id = ? AND wallet = ? AND index_id = ? AND symbol = ?")
+        .get(user.id, swap.wallet, swap.indexId, symbol);
+      const left = BigInt(String(lot?.amount ?? 0)), selling = sellingElsewhere(user, swap, symbol, now);
+      if (left < BigInt(amountIn)) throw new DeskError("You’ve sold some of this since you reviewed it. Review the order again.", 409);
+      if (left - selling < BigInt(amountIn)) throw new DeskError("You’re already selling this in another order. Finish that one, or try again in a few minutes.", 409);
+    }
     db().prepare("INSERT INTO holds VALUES (?, ?, ?, ?) ON CONFLICT(swap_id, symbol) DO UPDATE SET usdc = excluded.usdc, at = excluded.at")
       .run(swap.id, symbol, usdc, now);
   });
+}
+
+/** Frees a sale the person turned down in their wallet. A buy stays counted until it can't be sent, since the limit relies on it. */
+export function dropSale(swap: Swap, leg: number) {
+  if (swap.side !== "sell" || !swap.legs[leg]) return;
+  db().prepare("DELETE FROM holds WHERE swap_id = ? AND symbol = ?").run(swap.id, swap.legs[leg].symbol);
 }
 
 export function startSwap(user: UserRow, input: {
@@ -172,11 +200,14 @@ export function settleFill(user: UserRow, swap: Swap, legIndex: number, hash: He
     const left = connection.prepare("SELECT 1 FROM lots WHERE account_id = ? AND index_id = ?").get(user.id, swap.indexId);
     const position = connection.prepare("SELECT units, cost_cents FROM positions WHERE account_id = ? AND index_id = ?").get(user.id, swap.indexId);
     const remaining = Number(position?.units ?? 0) - units;
-    if (!left || remaining <= 1e-9) connection.prepare("DELETE FROM positions WHERE account_id = ? AND index_id = ?").run(user.id, swap.indexId);
+    if (!left) connection.prepare("DELETE FROM positions WHERE account_id = ? AND index_id = ?").run(user.id, swap.indexId);
     else connection.prepare("UPDATE positions SET units = ?, cost_cents = ? WHERE account_id = ? AND index_id = ?")
-      .run(remaining, Math.max(0, Math.round(Number(position?.cost_cents) - swap.cost * (leg.share ?? 0))), user.id, swap.indexId);
+      .run(Math.max(remaining, LEAST_UNITS), Math.max(0, Math.round(Number(position?.cost_cents) - swap.cost * (leg.share ?? 0))), user.id, swap.indexId);
   });
 }
+
+/** A position that still has stocks keeps a trace of units, so it can be shown and sold. */
+const LEAST_UNITS = 1e-9;
 
 export function swapOrder(user: UserRow, id: string) {
   const row = db().prepare(`SELECT o.*, json_extract(i.document, '$.name') AS index_name FROM orders o JOIN indexes i ON i.id = o.index_id
@@ -206,14 +237,18 @@ export function clampLots(lots: Lot[], balanceOf: (wallet: Address, token: Addre
 }
 
 /**
- * Saves what `clampLots` found, so the next trade is added to or taken from the real amounts. Skipped around a recent
+ * Saves what `clampLots` found, so the next trade is added to or taken from the real amounts. A position's units and
+ * cost shrink with the value it lost, so stocks that left the wallet stop counting against the limit. Skipped around a recent
  * trade, when the wallet's balance and the stored amounts can each be a step behind the other.
  */
-export function reconcileLots(user: UserRow, read: Lot[], real: Lot[], now = Date.now()) {
+export function reconcileLots(user: UserRow, read: Lot[], real: Lot[], priceOf: (symbol: string) => number, now = Date.now()) {
   atomic(() => {
     const recent = db().prepare("SELECT 1 FROM fills f JOIN swaps s ON s.id = f.swap_id WHERE s.account_id = ? AND (f.state = 'sent' OR f.at > ?)")
       .get(user.id, now - 2 * 60_000);
     if (recent) return;
+    const worth = (indexId: string) => lotsOf(user.id).filter((lot) => lot.indexId === indexId)
+      .reduce((sum, lot) => sum + tokenUsd(lot.amount, priceOf(lot.symbol)), 0);
+    const short = [...new Set(read.filter((lot, i) => real[i].amount < lot.amount).map((lot) => lot.indexId))].map((id) => ({ id, before: worth(id) }));
     read.forEach((lot, i) => {
       const { amount } = real[i];
       if (amount >= lot.amount) return;
@@ -222,6 +257,11 @@ export function reconcileLots(user: UserRow, read: Lot[], real: Lot[], now = Dat
       if (amount > BigInt(0)) db().prepare(`UPDATE lots SET amount = ? ${where}`).run(String(amount), ...key);
       else db().prepare(`DELETE FROM lots ${where}`).run(...key);
     });
+    for (const { id, before } of short) {
+      if (!lotsOf(user.id).some((lot) => lot.indexId === id)) db().prepare("DELETE FROM positions WHERE account_id = ? AND index_id = ?").run(user.id, id);
+      else if (before > 0) db().prepare("UPDATE positions SET units = MAX(units * ?1, ?2), cost_cents = ROUND(cost_cents * ?1) WHERE account_id = ?3 AND index_id = ?4")
+        .run(worth(id) / before, LEAST_UNITS, user.id, id);
+    }
   });
 }
 

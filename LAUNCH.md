@@ -35,7 +35,7 @@ Needed before the first real trade:
 - [x] **Choose the launch version**: own wallet first.
 - [ ] **Talk to a lawyer who knows securities.** Ask: can we offer baskets of these tokens, can creators earn fees on them, which countries must we block, what do we have to ask people, and what must Terms and Privacy say? The tokens can't be offered to people in the US. This is the one item that can stop the launch.
 - [ ] **Contact the Base team** through [base.org/stocks](https://www.base.org/stocks), which offers help to apps adding these stocks. Ask for the list of blocked countries too.
-- [ ] **Agree terms with KyberSwap**, which the app now uses for every swap: commercial use, and how many requests we can make. It works without a key today, but we don't know the limit.
+- [ ] **Agree terms with KyberSwap**, which the app now uses for every swap: commercial use, and how many requests we can make. Without a key, our tests were cut off after about 26 requests in 10 seconds, shared by everyone using the app. A three-stock buy needs at least nine, so a few people buying at once would already be too many.
 - [ ] **Privy**: set up a production app with our real domain, turn on gas sponsorship and funding, and add a payment method. Without sponsorship, people need a little ETH to trade.
 - [ ] **Buy a domain**, and check the Vercel plan allows commercial use.
 - [ ] **Get a licensed source for stock prices.** The closing prices come from Yahoo Finance, which we have no licence to use commercially.

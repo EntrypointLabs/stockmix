@@ -8,7 +8,7 @@ import { db, getAccount, publication, publishIndex, readDesk, signIn } from "./d
 import snapshot from "./stocks.snapshot.json";
 import type { Leg } from "./swaps";
 import {
-  clampLots, committedCents, feeTerms, holdLeg, investedCents, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, settleFill, startSwap, swapOrder, unsettled, withWalletHoldings,
+  clampLots, committedCents, dropSale, feeTerms, holdLeg, investedCents, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, settleFill, startSwap, swapOrder, unsettled, withWalletHoldings,
 } from "./swaps-db";
 import type { Stock } from "./universe";
 
@@ -177,12 +177,12 @@ it("keeps another index's share of a stock when some of it was sent away before 
   const wallets = (balance: number) => clampLots(lotsOf(buyer.id), () => big(balance));
   const amounts = (lots: ReturnType<typeof lotsOf>) => lots.map((lot) => Number(lot.amount));
 
-  reconcileLots(buyer, lotsOf(buyer.id), wallets(100));
+  reconcileLots(buyer, lotsOf(buyer.id), wallets(100), priceOf);
   expect(amounts(lotsOf(buyer.id))).toEqual([50, 50]);
   fill(start("sell", [leg("NVDA", 25)]), 0, { usdc: 1e6, stock: big(25) });
   expect(amounts(wallets(75))).toEqual([25, 50]);
   // The trade has only just landed, so a balance read that lags behind it changes nothing.
-  reconcileLots(buyer, lotsOf(buyer.id), wallets(10));
+  reconcileLots(buyer, lotsOf(buyer.id), wallets(10), priceOf);
   expect(amounts(lotsOf(buyer.id))).toEqual([25, 50]);
 });
 
@@ -195,4 +195,40 @@ it("keeps what was bought after a sale of everything was reviewed", () => {
   expect(lotsOf(buyer.id).map((lot) => lot.amount)).toEqual([worth("NVDA", 50), worth("TSLA", 50)]);
   expect(Math.abs(investedCents(buyer) - 10_050)).toBeLessThanOrEqual(1);
   expect(desk().held[indexId].tokens).toBeGreaterThan(0);
+});
+
+it("sells only what the index has left, not another index's share of the same stock", () => {
+  buyBoth();
+  const all = () => start("sell", [{ ...leg("NVDA", 50), amountIn: String(worth("NVDA", 50)), share: 0.5 }]);
+  const first = all(), second = all();
+  holdLeg(buyer, first, 0, 0);
+  holdLeg(buyer, first, 0, 0);
+  expect(() => holdLeg(buyer, second, 0, 0)).toThrow(/already selling/);
+  dropSale(first, 0);
+  holdLeg(buyer, second, 0, 0);
+  fill(second, 0, { usdc: 49e6, stock: worth("NVDA", 50) });
+  expect(() => holdLeg(buyer, first, 0, 0)).toThrow(/Review the order again/);
+});
+
+it("keeps a turned-down buy counted until it can no longer be sent", () => {
+  const swap = start("buy", [leg("NVDA", 50)]);
+  holdLeg(buyer, swap, 0, 10_000);
+  dropSale(swap, 0);
+  expect(committedCents(buyer)).toBe(5_025);
+});
+
+it("frees the limit when stocks leave the wallet outside Stockmix", () => {
+  buyBoth();
+  const later = Date.now() + 3_600_000, nvda = token("NVDA");
+  const sync = (balanceOf: (held: string) => bigint) => {
+    const lots = lotsOf(buyer.id);
+    reconcileLots(buyer, lots, clampLots(lots, (_, held) => balanceOf(held)), priceOf, later);
+  };
+  sync((held) => held === nvda ? big(0) : big(10) ** big(18));
+  expect(Math.abs(investedCents(buyer) - 5_025)).toBeLessThanOrEqual(1);
+  expect(Object.keys(desk().held)).toEqual([indexId]);
+  sync(() => big(0));
+  expect(investedCents(buyer)).toBe(0);
+  expect(lotsOf(buyer.id)).toEqual([]);
+  expect(readDesk(buyer, stocks).held).toEqual({});
 });

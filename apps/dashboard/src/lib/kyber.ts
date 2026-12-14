@@ -26,7 +26,7 @@ async function request(path: string, init?: RequestInit) {
     const response = await fetch(`${API}${path}`, {
       ...init, cache: "no-store", headers: { "x-client-id": CLIENT, "content-type": "application/json" }, signal: AbortSignal.timeout(10_000),
     });
-    if (response.status === 429 && attempt < 3) {
+    if (response.status === 429 && attempt < 5) {
       await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** attempt));
       continue;
     }
