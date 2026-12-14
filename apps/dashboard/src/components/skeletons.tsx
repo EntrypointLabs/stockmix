@@ -137,13 +137,22 @@ export function CardBuilderSkeleton() {
   );
 }
 
+/** The next few posts of a grid of cards, for use inside its list. */
+export const PostCardsSkeleton = () => Array.from({ length: 3 }, (_, i) => (
+  <li key={i} className="rounded-2xl border border-line p-4">
+    <div className="flex items-center gap-2.5"><Skeleton className="h-10 w-10 rounded-full" /><Skeleton className="h-4 w-36" /></div>
+    <Skeleton className="mt-3 h-4 w-4/5" />
+    <Skeleton className="mt-3 h-[150px] w-full rounded-xl" />
+  </li>
+));
+
 /** The feed on a desktop: posts on the left, the chosen one on the right. */
 export const FEED_GRID = "lg:grid lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]";
 
-export function PostsSkeleton() {
+export function PostsSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div role="status" aria-label="Loading posts" className="divide-y divide-line">
-      {Array.from({ length: 5 }, (_, i) => (
+      {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="px-4 py-5 lg:px-5 lg:py-4">
           <div className="flex items-center gap-2.5"><Skeleton className="h-10 w-10 rounded-full lg:h-8 lg:w-8" /><Skeleton className="h-4 w-36" /></div>
           <Skeleton className="mt-3 h-4 w-4/5" />

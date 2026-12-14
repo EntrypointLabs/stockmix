@@ -175,8 +175,8 @@ export function settle(index: Index, prices: Prices): Index {
 
 export type Holding = {
   tokens: number; cost: number;
-  /** The linked wallets its stocks are in. Only set when the app trades real stocks. */
-  wallets?: `0x${string}`[];
+  /** The linked wallets its stocks are in, the largest share first. Only set when the app trades real stocks. */
+  wallets?: { address: `0x${string}`; share: number }[];
 };
 export type Account = {
   id: string; handle: string; email: string;

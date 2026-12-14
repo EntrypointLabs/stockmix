@@ -32,21 +32,28 @@ export function useOrder(indexId: string) {
   const [error, setError] = useState("");
   const opened = useRef<Awaited<ReturnType<typeof wallet.open>> | null>(null);
 
-  /** Whether this order's money or stocks are in an outside wallet, not the Stockmix one. */
-  function inBrowserWallet(side: OrderInput["side"]) {
-    const { held, payFrom } = useStore.getState();
-    const holders = side === "sell" ? held[indexId]?.wallets ?? [] : payFrom ? [payFrom] : [];
-    const own = wallet.address?.toLowerCase();
-    if (!own || !holders.length || holders.some((address) => address === own)) return false;
-    if (hasWallet()) return true;
-    if (side === "sell") throw new ChainError(`These stocks are in your wallet ${holders[0].slice(0, 6)}…${holders[0].slice(-4)}. Open Stockmix in a browser that has it.`);
-    return false;
+  const holders = useStore((s) => s.held[indexId]?.wallets);
+  const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
+  const own = wallet.address?.toLowerCase();
+  // One order trades from one wallet: the Stockmix one if it holds any, otherwise the one that holds the most.
+  const seller = holders?.find(({ address }) => address === own) ?? holders?.[0];
+
+  /** Opens the wallet this order's money or stocks are in. */
+  async function open(side: OrderInput["side"]) {
+    const { payFrom } = useStore.getState();
+    const from = side === "sell" ? seller?.address : payFrom;
+    const outside = Boolean(own && from && from !== own);
+    if (outside && side === "sell" && !hasWallet()) throw new ChainError(`These stocks are in your wallet ${short(from!)}. Open Stockmix in a browser that has it.`);
+    const next = await wallet.open({ browser: outside && hasWallet() });
+    // The amount was worked out from this wallet's part of the position, so another one would sell the wrong amount.
+    if (side === "sell" && from && next.address.toLowerCase() !== from) throw new ChainError(`Switch to ${short(from)} in your wallet. These stocks are in that one.`);
+    return next;
   }
 
   async function start(input: OrderInput) {
     setBusy("reviewing"); setError("");
     try {
-      opened.current = await wallet.open({ browser: inBrowserWallet(input.side) });
+      opened.current = await open(input.side);
       const next = await askTrade<{ review: SwapReview }>({ action: "review", indexId, wallet: opened.current.address, ...input });
       setReview(next.review); setOrder(null);
       setLegs(next.review.legs.map(({ symbol }) => ({ state: "waiting", symbol })));
@@ -100,5 +107,10 @@ export function useOrder(indexId: string) {
 
   function reset() { setReview(null); setLegs([]); setOrder(null); setError(""); }
 
-  return { available: wallet.available, review, legs, order, busy, error, start, run, reset };
+  return {
+    available: wallet.available,
+    /** How much of the position a sale can reach, 0 to 1. */
+    reach: seller?.share ?? 1,
+    review, legs, order, busy, error, start, run, reset,
+  };
 }

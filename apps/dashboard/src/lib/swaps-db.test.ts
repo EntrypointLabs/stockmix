@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.hoisted(() => { process.env.MANDATE_DEMO_DB = ":memory:"; });
 
 import type { Address, Hex } from "viem";
-import { db, getAccount, publication, publishIndex, readDesk, signIn } from "./desk-db";
+import { db, getAccount, publication, publishIndex, readDesk, readPublicIndex, signIn } from "./desk-db";
 import snapshot from "./stocks.snapshot.json";
 import type { Leg } from "./swaps";
 import {
@@ -72,7 +72,7 @@ it("builds one order and position out of each stock as it fills", () => {
   expect(investedCents(buyer)).toBe(10_050);
   expect(desk().usdc).toBe(12.34);
   expect(desk().held[indexId].cost).toBe(100.5);
-  expect(desk().held[indexId].wallets).toEqual([wallet]);
+  expect(desk().held[indexId].wallets).toEqual([{ address: wallet, share: 1 }]);
   expect(desk().orders).toHaveLength(1);
   expect(readDesk(creator, stocks).creator[0]).toMatchObject({ earnings: 0.5, buyVolume: 100, purchases: 1 });
 });
@@ -240,4 +240,25 @@ it("frees the limit when stocks leave the wallet outside Stockmix", () => {
   expect(investedCents(buyer)).toBe(0);
   expect(lotsOf(buyer.id)).toEqual([]);
   expect(readDesk(buyer, stocks).held).toEqual({});
+});
+
+it("values what everyone holds by the stocks they really bought", () => {
+  fill(start("buy", [leg("NVDA", 50), leg("TSLA", 50)]), 0, { usdc: 50e6, stock: worth("NVDA", 50) });
+  const doubled = stocks.map((stock) => stock.symbol === "NVDA" ? { ...stock, price: stock.price! * 2 } : stock);
+  const nav = 150;
+  const index = readDesk(null, doubled).indexes.find((item) => item.id === indexId)!;
+  expect(index.holders).toBe(1);
+  expect(index.supply * nav).toBeCloseTo(100, 1);
+  expect(readPublicIndex(indexId, doubled)!.supply).toBeCloseTo(index.supply, 9);
+  expect(readDesk(creator, doubled).creator[0].holders[0].units * nav).toBeCloseTo(100, 1);
+});
+
+it("says how much of a position is in each wallet", () => {
+  buyBoth();
+  const second = link(buyer), [lot] = lotsOf(buyer.id);
+  db().prepare("INSERT INTO lots VALUES (?, ?, ?, ?, ?, ?)").run(buyer.id, second, indexId, lot.symbol, lot.token, String(lot.amount * big(6)));
+  const { wallets } = desk().held[indexId];
+  expect(wallets!.map(({ address }) => address)).toEqual([second, wallet]);
+  expect(wallets![0].share).toBeCloseTo(0.75, 3);
+  expect(wallets![1].share).toBeCloseTo(0.25, 3);
 });

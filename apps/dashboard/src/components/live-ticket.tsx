@@ -68,7 +68,7 @@ export function LiveTicket({ index, side, holding, bySymbol, ready, next, header
   const [amount, setAmount] = useState(copyOf ? "25" : "");
   const [all, setAll] = useState(false);
 
-  const available = Math.floor((side === "buy" ? usdc : holding) * 100);
+  const available = Math.floor((side === "buy" ? usdc : holding * order.reach) * 100);
   const cents = all ? available : /^\d+(\.\d{1,2})?$/.test(amount) ? Math.round(Number(amount) * 100) : 0;
   const over = !!account && cents > available && !balancesUnknown;
 
@@ -104,6 +104,9 @@ export function LiveTicket({ index, side, holding, bySymbol, ready, next, header
               <span className="flex-1">Pay with USDC</span>
               <span className={over ? "font-medium text-down" : "text-ink-2"}>{balancesUnknown ? "Balance unavailable" : `${usd(usdc)} available`}</span>
             </p>
+          )}
+          {side === "sell" && order.reach < 0.995 && (
+            <p className="num mt-3 text-sm text-ink-2">{usd(available / 100)} of your {usd(holding)} is in this wallet. Sell the rest after.</p>
           )}
           {order.error && <p role="alert" className="mt-3 text-sm text-down">{order.error}</p>}
           {!ready ? <button type="button" disabled className={`${BUY_BUTTON} mt-4`}>Review order</button>

@@ -13,6 +13,7 @@ import { profileSubject, ShareButton, ShareDialog } from "./share-card";
 import { useFeedRows } from "./feed";
 import { PostCard } from "./feed-post";
 import { Face, FollowButton } from "./person";
+import { PostCardsSkeleton } from "./skeletons";
 import { Delta, EmptyIcons, EmptyState, GREY_PILL, IndexMark, PRIMARY_PILL } from "./ui";
 
 /** A creator's public page: every index they've published, with the same redaction as Explore. */
@@ -89,8 +90,9 @@ export function CreatorProfile({ handle, stocks, initialIndexes }: { handle: str
             {trades.map((row) => (
               <li key={row.post.id}><PostCard row={row} hideFollow market={market} now={now} onRemoved={() => drop(row.post.id)} onCopied={refresh} className="h-full rounded-2xl border border-line p-4 [&>div:nth-last-child(1)]:mt-auto [&>div:nth-last-child(1)]:pt-3" /></li>
             ))}
+            {loadingMore && <PostCardsSkeleton />}
           </ul>
-          {feed.next && <button type="button" disabled={loadingMore} onClick={loadMore} className={`${GREY_PILL} mt-5`}>{loadingMore ? "Loading…" : "Show more"}</button>}
+          {feed.next && <button type="button" disabled={loadingMore} onClick={loadMore} className={`${GREY_PILL} mt-5 disabled:opacity-50`}>Show more</button>}
         </section>
       )}
     </section>

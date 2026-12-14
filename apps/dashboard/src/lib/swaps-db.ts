@@ -272,9 +272,12 @@ export function withWalletHoldings(desk: Desk, lots: Lot[], usdc: number, stocks
   const held = Object.fromEntries(Object.entries(desk.held).flatMap(([id, holding]) => {
     const index = desk.indexes.find((item) => item.id === id);
     const own = lots.filter((lot) => lot.indexId === id && lot.amount > BigInt(0));
-    const value = own.reduce((sum, lot) => sum + tokenUsd(lot.amount, prices[lot.symbol] ?? 0), 0);
+    const worth = (some: Lot[]) => some.reduce((sum, lot) => sum + tokenUsd(lot.amount, prices[lot.symbol] ?? 0), 0);
+    const value = worth(own);
     const nav = index ? index.locked?.nav ?? valueOf(index.positions, index.cash, prices).nav : 0;
-    return value > 0 && nav > 0 ? [[id, { tokens: value / nav, cost: holding.cost, wallets: [...new Set(own.map((lot) => lot.wallet))] }]] : [];
+    const wallets = [...new Set(own.map((lot) => lot.wallet))]
+      .map((address) => ({ address, share: worth(own.filter((lot) => lot.wallet === address)) / value })).sort((a, b) => b.share - a.share);
+    return value > 0 && nav > 0 ? [[id, { tokens: value / nav, cost: holding.cost, wallets }]] : [];
   }));
   return { ...desk, usdc, held };
 }

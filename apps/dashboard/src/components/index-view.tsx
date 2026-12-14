@@ -44,7 +44,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const account = useStore((s) => s.account);
   const transact = useStore((s) => s.transact);
   const deskError = useStore((s) => s.error);
-  const market = useMarket(stocks);
+  const market = useMarket(stocks, shared?.positions.map((position) => position.symbol));
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);

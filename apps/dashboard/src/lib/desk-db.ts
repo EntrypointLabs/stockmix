@@ -8,6 +8,7 @@ import { applyProposal, checkMandate, valueOf } from "./engine";
 import { currentFee, feeBpsSchema, planFeeChange } from "./fees";
 import { loadHistory } from "./history";
 import { LIVE } from "./network";
+import { tokenUsd } from "./swaps";
 import { canSeeBasket, redactIndex, withCurrentFee, type Reader } from "./gate";
 import { creatorFeeCents, draftIndex, LAUNCH_PRICE, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type Order } from "./index-model";
 import { REMIX_UNLOCK_CENTS } from "./remix";
@@ -324,14 +325,43 @@ export function viewIndex(index: Index, reader: Reader, stocks: Stock[], now = D
   return redactIndex(current, pricesFrom(stocks, index.priceFactors ?? {}), pricesFrom(stocks, {}));
 }
 
+/**
+ * Positions bought as real stocks are worth what those stocks are, which isn't the index's own performance when only
+ * some of them were bought. Their units are worked out from the stocks held, and stored units are used for the rest.
+ */
+const SUPPLY = `COUNT(p.account_id) AS holders, COALESCE(SUM(CASE WHEN EXISTS
+  (SELECT 1 FROM lots l WHERE l.account_id = p.account_id AND l.index_id = p.index_id) THEN 0 ELSE p.units END), 0) AS supply`;
+
+/** Units of `index` that `lots` (raw amounts by stock) are worth. */
+function unitsOf(index: Index, lots: { symbol: string; amount: number }[], stocks: Stock[]) {
+  if (!lots.length) return 0;
+  const prices = pricesFrom(stocks, index.priceFactors ?? {});
+  const { nav } = valueOf(index.positions, index.cash, prices);
+  return nav > 0 ? lots.reduce((sum, { symbol, amount }) => sum + tokenUsd(BigInt(Math.round(amount)), prices[symbol] ?? 0), 0) / nav : 0;
+}
+
+/** Everyone's stocks by the index they were bought for, or only one index's, as raw amounts. */
+function lotTotals(indexId: string | null = null) {
+  const totals = new Map<string, { symbol: string; amount: number }[]>();
+  for (const row of db().prepare("SELECT index_id, symbol, SUM(CAST(amount AS REAL)) AS amount FROM lots WHERE ?1 IS NULL OR index_id = ?1 GROUP BY index_id, symbol").all(indexId)) {
+    const id = String(row.index_id);
+    totals.set(id, [...totals.get(id) ?? [], { symbol: String(row.symbol), amount: Number(row.amount) }]);
+  }
+  return totals;
+}
+
+function readIndex(row: Record<string, SQLOutputValue>, totals: ReturnType<typeof lotTotals>, stocks: Stock[]): Index {
+  const index = JSON.parse(String(row.document)) as Index;
+  return { ...index, holders: Number(row.holders), supply: Number(row.supply) + unitsOf(index, totals.get(index.id) ?? [], stocks) };
+}
+
 /** One index for a reader who isn't signed in, e.g. for link previews. */
 export function readPublicIndex(id: string, stocks: Stock[], now = Date.now()) {
   const row = db().prepare(`
-    SELECT i.document, COUNT(p.account_id) AS holders, COALESCE(SUM(p.units), 0) AS supply
-    FROM indexes i LEFT JOIN positions p ON p.index_id = i.id WHERE i.id = ? GROUP BY i.id
+    SELECT i.document, ${SUPPLY} FROM indexes i LEFT JOIN positions p ON p.index_id = i.id WHERE i.id = ? GROUP BY i.id
   `).get(id);
   if (!row) return null;
-  return viewIndex({ ...JSON.parse(String(row.document)) as Index, holders: Number(row.holders), supply: Number(row.supply) }, null, stocks, now);
+  return viewIndex(readIndex(row, lotTotals(id), stocks), null, stocks, now);
 }
 
 /**
@@ -344,12 +374,10 @@ export const canRead = (user: UserRow, indexId: string) => canSeeBasket(storedIn
 export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()): Desk {
   const connection = db();
   const reader = readerOf(user);
+  const totals = lotTotals();
   const stored = connection.prepare(`
-    SELECT i.document, COUNT(p.account_id) AS holders, COALESCE(SUM(p.units), 0) AS supply
-    FROM indexes i LEFT JOIN positions p ON p.index_id = i.id GROUP BY i.id
-  `).all().map((row) => ({
-    ...JSON.parse(String(row.document)) as Index, holders: Number(row.holders), supply: Number(row.supply),
-  })).sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.createdAt - a.createdAt);
+    SELECT i.document, ${SUPPLY} FROM indexes i LEFT JOIN positions p ON p.index_id = i.id GROUP BY i.id
+  `).all().map((row) => readIndex(row, totals, stocks)).sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.createdAt - a.createdAt);
   const indexes = stored.map((index) => viewIndex(index, reader, stocks, now));
 
   if (!user) return { account: null, usdc: 0, held: {}, orders: [], creator: [], indexes, wallets: [], following: [], feedUnseen: 0 };
@@ -373,10 +401,14 @@ export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()
         COALESCE(SUM(cents), 0) AS volume, COUNT(*) AS purchases
       FROM orders WHERE index_id = ?1 AND side = 'buy' AND account_id != ?2
     `).get(index.id, user.id);
+    const lots = connection.prepare("SELECT account_id, symbol, CAST(amount AS REAL) AS amount FROM lots WHERE index_id = ?").all(index.id);
     const holders = connection.prepare(`
-      SELECT a.handle, p.units FROM positions p JOIN accounts a ON p.account_id = a.id
+      SELECT a.handle, p.units, p.account_id FROM positions p JOIN accounts a ON p.account_id = a.id
       WHERE p.index_id = ? AND p.account_id != ? ORDER BY p.units DESC
-    `).all(index.id, user.id).map((row) => ({ handle: String(row.handle), units: Number(row.units) }));
+    `).all(index.id, user.id).map((row) => {
+      const own = lots.filter((lot) => lot.account_id === row.account_id).map((lot) => ({ symbol: String(lot.symbol), amount: Number(lot.amount) }));
+      return { handle: String(row.handle), units: own.length ? unitsOf(index, own, stocks) : Number(row.units) };
+    }).sort((a, b) => b.units - a.units);
     const recentPurchases = connection.prepare(`
       SELECT o.id, a.handle, o.cents, o.fee, o.at FROM orders o JOIN accounts a ON o.account_id = a.id
       WHERE o.index_id = ? AND o.side = 'buy' AND o.account_id != ?

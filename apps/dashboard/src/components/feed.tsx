@@ -70,9 +70,10 @@ export function Feed({ stocks, startTab }: { stocks: Stock[]; startTab?: Tab }) 
                 </li>
               ))}
             </ol>
+            {loadingMore && <div className="border-t border-line"><PostsSkeleton rows={3} /></div>}
             {feed.next && (
               <div className="flex justify-center border-t border-line py-6">
-                <button type="button" disabled={loadingMore} onClick={loadMore} className={GREY_PILL}>{loadingMore ? "Loading…" : "Show more"}</button>
+                <button type="button" disabled={loadingMore} onClick={loadMore} className={`${GREY_PILL} disabled:opacity-50`}>Show more</button>
               </div>
             )}
           </>
