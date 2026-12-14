@@ -8,7 +8,7 @@ import { db, getAccount, publication, publishIndex, readDesk, signIn } from "./d
 import snapshot from "./stocks.snapshot.json";
 import type { Leg } from "./swaps";
 import {
-  clampLots, committedCents, dropSale, feeTerms, holdLeg, investedCents, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, settleFill, startSwap, swapOrder, unsettled, withWalletHoldings,
+  clampLots, committedCents, dropLeg, feeTerms, holdLeg, investedCents, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, settleFill, startSwap, swapOrder, unsettled, withWalletHoldings,
 } from "./swaps-db";
 import type { Stock } from "./universe";
 
@@ -72,6 +72,7 @@ it("builds one order and position out of each stock as it fills", () => {
   expect(investedCents(buyer)).toBe(10_050);
   expect(desk().usdc).toBe(12.34);
   expect(desk().held[indexId].cost).toBe(100.5);
+  expect(desk().held[indexId].wallets).toEqual([wallet]);
   expect(desk().orders).toHaveLength(1);
   expect(readDesk(creator, stocks).creator[0]).toMatchObject({ earnings: 0.5, buyVolume: 100, purchases: 1 });
 });
@@ -145,7 +146,6 @@ it("counts buys that haven't settled against the limit, across orders", () => {
   const limit = 10_000;
   const first = start("buy", [leg("NVDA", 50), leg("TSLA", 49)]), second = start("buy", [leg("NVDA", 99)]);
   holdLeg(buyer, first, 0, limit); holdLeg(buyer, first, 1, limit);
-  holdLeg(buyer, first, 1, limit);
   expect(committedCents(buyer)).toBe(9_949);
   expect(() => holdLeg(buyer, second, 0, limit)).toThrow(/over the limit/);
   fill(first, 0, { usdc: 50e6, fee: 250_000, stock: worth("NVDA", 50) });
@@ -202,19 +202,28 @@ it("sells only what the index has left, not another index's share of the same st
   const all = () => start("sell", [{ ...leg("NVDA", 50), amountIn: String(worth("NVDA", 50)), share: 0.5 }]);
   const first = all(), second = all();
   holdLeg(buyer, first, 0, 0);
-  holdLeg(buyer, first, 0, 0);
   expect(() => holdLeg(buyer, second, 0, 0)).toThrow(/already selling/);
-  dropSale(first, 0);
+  dropLeg(first, 0);
   holdLeg(buyer, second, 0, 0);
   fill(second, 0, { usdc: 49e6, stock: worth("NVDA", 50) });
   expect(() => holdLeg(buyer, first, 0, 0)).toThrow(/Review the order again/);
 });
 
-it("keeps a turned-down buy counted until it can no longer be sent", () => {
+it("hands a trade out once at a time, and counts each buy that could still be sent", () => {
   const swap = start("buy", [leg("NVDA", 50)]);
   holdLeg(buyer, swap, 0, 10_000);
-  dropSale(swap, 0);
+  expect(() => holdLeg(buyer, swap, 0, 10_000)).toThrow(/already started/);
+  dropLeg(swap, 0);
   expect(committedCents(buyer)).toBe(5_025);
+  expect(() => holdLeg(buyer, swap, 0, 10_000)).toThrow(/over the limit/);
+  holdLeg(buyer, swap, 0, 20_000);
+  expect(committedCents(buyer)).toBe(10_050);
+  expect(() => holdLeg(buyer, swap, 0, 20_000)).toThrow(/already started/);
+
+  const later = Date.now() + 3_600_000;
+  expect(committedCents(buyer, later)).toBe(0);
+  holdLeg(buyer, swap, 0, 10_000, later);
+  expect(committedCents(buyer, later)).toBe(5_025);
 });
 
 it("frees the limit when stocks leave the wallet outside Stockmix", () => {

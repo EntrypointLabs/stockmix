@@ -51,16 +51,17 @@ export const investedCents = (user: UserRow) =>
 export const SEND_WINDOW_MS = 5 * 60_000;
 const HOLD_MS = SEND_WINDOW_MS + 2 * 60_000;
 
-/** Whether a leg handed to the person's wallet may still go through. Takes the oldest hand-out time that still can. */
-const IN_FLIGHT = "(h.at > ? OR EXISTS (SELECT 1 FROM fills f WHERE f.swap_id = h.swap_id AND f.symbol = h.symbol AND f.state = 'sent'))";
+/**
+ * Whether a leg handed to the person's wallet may still go through. Takes the oldest hand-out time that still can.
+ * A hold is `dropped` when the browser says its transaction was never sent.
+ */
+const IN_FLIGHT = `(h.at > ? OR (h.dropped = 0 AND EXISTS
+  (SELECT 1 FROM fills f WHERE f.swap_id = h.swap_id AND f.symbol = h.symbol AND f.state = 'sent')))`;
 
-/** USDC (6 decimals) in buys that were handed to the person's wallet but haven't settled, except one leg. */
-function heldUsdc(user: UserRow, now: number, swapId = "", symbol = "") {
-  return Number(db().prepare(`
-    SELECT COALESCE(SUM(h.usdc), 0) AS usdc FROM holds h JOIN swaps s ON s.id = h.swap_id
-    WHERE s.account_id = ? AND NOT (h.swap_id = ? AND h.symbol = ?) AND ${IN_FLIGHT}
-  `).get(user.id, swapId, symbol, now - HOLD_MS)?.usdc);
-}
+/** USDC (6 decimals) in buys that were handed to the person's wallet but haven't settled, dropped ones included. */
+const heldUsdc = (user: UserRow, now: number) => Number(db().prepare(`
+  SELECT COALESCE(SUM(h.usdc), 0) AS usdc FROM leg_holds h JOIN swaps s ON s.id = h.swap_id WHERE s.account_id = ? AND ${IN_FLIGHT}
+`).get(user.id, now - HOLD_MS)?.usdc);
 
 /** What the account has in indexes or on its way there, in cents. */
 export const committedCents = (user: UserRow, now = Date.now()) => investedCents(user) + Math.floor(heldUsdc(user, now) / 1e4);
@@ -68,23 +69,27 @@ export const committedCents = (user: UserRow, now = Date.now()) => investedCents
 /** What other sales in progress are about to take out of the lot this leg sells from. */
 function sellingElsewhere(user: UserRow, swap: Swap, symbol: string, now: number) {
   return db().prepare(`
-    SELECT s.* FROM holds h JOIN swaps s ON s.id = h.swap_id
-    WHERE s.account_id = ? AND s.side = 'sell' AND s.index_id = ? AND s.wallet = ? AND h.symbol = ? AND s.id <> ? AND ${IN_FLIGHT}
+    SELECT s.* FROM leg_holds h JOIN swaps s ON s.id = h.swap_id
+    WHERE s.account_id = ? AND s.side = 'sell' AND h.dropped = 0 AND s.index_id = ? AND s.wallet = ? AND h.symbol = ? AND s.id <> ? AND ${IN_FLIGHT}
   `).all(user.id, swap.indexId, swap.wallet, symbol, swap.id, now - HOLD_MS)
     .reduce((sum, row) => sum + BigInt(asSwap(row).legs.find((leg) => leg.symbol === symbol)!.amountIn), BigInt(0));
 }
 
 /**
  * Sets a leg aside before its transaction is handed out, so several reviewed orders can't spend the same thing: a buy
- * counts against the limit, and a sale against what this index, not the whole wallet, has left of the stock.
+ * counts against the limit, and a sale against what this index, not the whole wallet, has left of the stock. A leg can
+ * only be handed out again once the last one was dropped or is too old to be mined, since each one could go through.
  */
 export function holdLeg(user: UserRow, swap: Swap, leg: number, limitCents: number, now = Date.now()) {
   atomic(() => {
     requireOpenLeg(swap, leg);
     const { symbol, amountIn, fee } = swap.legs[leg];
+    const open = db().prepare(`SELECT 1 FROM leg_holds h WHERE h.swap_id = ? AND h.symbol = ? AND h.dropped = 0 AND ${IN_FLIGHT}`)
+      .get(swap.id, symbol, now - HOLD_MS);
+    if (open) throw new DeskError("This trade was already started. Check your wallet, or try again in a few minutes.", 409);
     const usdc = swap.side === "buy" ? Number(amountIn) + Number(fee) : 0;
     if (swap.side === "buy") {
-      const total = investedCents(user) + Math.floor((heldUsdc(user, now, swap.id, symbol) + usdc) / 1e4);
+      const total = investedCents(user) + Math.floor((heldUsdc(user, now) + usdc) / 1e4);
       // Settled orders are rounded to a cent, so the last stock of an order at the limit may land one over.
       if (total > limitCents + 1) throw new DeskError("This would take you over the limit for now. An order you just started counts for a few minutes.", 409);
     } else {
@@ -94,15 +99,17 @@ export function holdLeg(user: UserRow, swap: Swap, leg: number, limitCents: numb
       if (left < BigInt(amountIn)) throw new DeskError("You’ve sold some of this since you reviewed it. Review the order again.", 409);
       if (left - selling < BigInt(amountIn)) throw new DeskError("You’re already selling this in another order. Finish that one, or try again in a few minutes.", 409);
     }
-    db().prepare("INSERT INTO holds VALUES (?, ?, ?, ?) ON CONFLICT(swap_id, symbol) DO UPDATE SET usdc = excluded.usdc, at = excluded.at")
-      .run(swap.id, symbol, usdc, now);
+    db().prepare("DELETE FROM leg_holds WHERE swap_id = ? AND symbol = ? AND at <= ?").run(swap.id, symbol, now - HOLD_MS);
+    db().prepare("INSERT INTO leg_holds (swap_id, symbol, usdc, at) VALUES (?, ?, ?, ?)").run(swap.id, symbol, usdc, now);
   });
 }
 
-/** Frees a sale the person turned down in their wallet. A buy stays counted until it can't be sent, since the limit relies on it. */
-export function dropSale(swap: Swap, leg: number) {
-  if (swap.side !== "sell" || !swap.legs[leg]) return;
-  db().prepare("DELETE FROM holds WHERE swap_id = ? AND symbol = ?").run(swap.id, swap.legs[leg].symbol);
+/**
+ * Lets a leg be tried again after its transaction was never sent. Only the browser knows that, so a buy still counts
+ * against the limit until it couldn't be mined any more.
+ */
+export function dropLeg(swap: Swap, leg: number) {
+  if (swap.legs[leg]) db().prepare("UPDATE leg_holds SET dropped = 1 WHERE swap_id = ? AND symbol = ?").run(swap.id, swap.legs[leg].symbol);
 }
 
 export function startSwap(user: UserRow, input: {
@@ -112,7 +119,7 @@ export function startSwap(user: UserRow, input: {
     if (!linkedWallets(user).includes(input.wallet)) throw new DeskError("Link this wallet to your account first.", 409);
     storedIndex(input.indexId);
     const abandoned = "SELECT id FROM swaps WHERE account_id = ? AND created_at < ? AND id NOT IN (SELECT swap_id FROM fills)";
-    for (const sql of [`DELETE FROM holds WHERE swap_id IN (${abandoned})`, `DELETE FROM swaps WHERE id IN (${abandoned})`]) {
+    for (const sql of [`DELETE FROM leg_holds WHERE swap_id IN (${abandoned})`, `DELETE FROM swaps WHERE id IN (${abandoned})`]) {
       db().prepare(sql).run(user.id, now - 30 * 86_400_000);
     }
     const position = db().prepare("SELECT units, cost_cents FROM positions WHERE account_id = ? AND index_id = ?").get(user.id, input.indexId);
@@ -166,7 +173,7 @@ export function settleFill(user: UserRow, swap: Swap, legIndex: number, hash: He
     const moved = connection.prepare("UPDATE fills SET state = ?, usdc = ?, fee = ?, stock = ? WHERE tx = ? AND swap_id = ? AND state = 'sent'")
       .run(fill ? "filled" : "failed", fill ? String(fill.usdc) : null, fill ? String(fill.fee) : null, fill ? String(fill.stock) : null,
         hash.toLowerCase(), swap.id);
-    if (moved.changes) connection.prepare("DELETE FROM holds WHERE swap_id = ? AND symbol = ?").run(swap.id, leg.symbol);
+    if (moved.changes) connection.prepare("DELETE FROM leg_holds WHERE swap_id = ? AND symbol = ? AND dropped = 0").run(swap.id, leg.symbol);
     if (!moved.changes || !fill) return;
 
     const before = connection.prepare("SELECT cents, fee FROM orders WHERE id = ?").get(swap.id);
@@ -213,15 +220,6 @@ export function swapOrder(user: UserRow, id: string) {
   const row = db().prepare(`SELECT o.*, json_extract(i.document, '$.name') AS index_name FROM orders o JOIN indexes i ON i.id = o.index_id
     WHERE o.id = ? AND o.account_id = ?`).get(id, user.id);
   return row ? asOrder(row) : null;
-}
-
-/** The wallet whose USDC the app shows and spends: the last one traded from, or the last one linked. */
-export function tradingWallet(accountId: string): Address | null {
-  const row = db().prepare(`
-    SELECT w.address FROM wallets w LEFT JOIN swaps s ON s.account_id = w.account_id AND s.wallet = w.address
-    WHERE w.account_id = ? GROUP BY w.address ORDER BY MAX(s.created_at) DESC NULLS LAST, w.linked_at DESC LIMIT 1
-  `).get(accountId);
-  return row ? String(row.address) as Address : null;
 }
 
 /**
@@ -273,9 +271,10 @@ export function withWalletHoldings(desk: Desk, lots: Lot[], usdc: number, stocks
   const prices = pricesFrom(stocks, {});
   const held = Object.fromEntries(Object.entries(desk.held).flatMap(([id, holding]) => {
     const index = desk.indexes.find((item) => item.id === id);
-    const value = lots.filter((lot) => lot.indexId === id).reduce((sum, lot) => sum + tokenUsd(lot.amount, prices[lot.symbol] ?? 0), 0);
+    const own = lots.filter((lot) => lot.indexId === id && lot.amount > BigInt(0));
+    const value = own.reduce((sum, lot) => sum + tokenUsd(lot.amount, prices[lot.symbol] ?? 0), 0);
     const nav = index ? index.locked?.nav ?? valueOf(index.positions, index.cash, prices).nav : 0;
-    return value > 0 && nav > 0 ? [[id, { tokens: value / nav, cost: holding.cost }]] : [];
+    return value > 0 && nav > 0 ? [[id, { tokens: value / nav, cost: holding.cost, wallets: [...new Set(own.map((lot) => lot.wallet))] }]] : [];
   }));
   return { ...desk, usdc, held };
 }

@@ -10,8 +10,8 @@ import { buildSwap, findRoute } from "./kyber";
 import { ROUTER, USDC } from "./network";
 import { fitsLeg, MIN_LEG_CENTS, readFill, splitBuy, splitSell, toCents, tokenUsd, type Fill, type Leg, type SwapReview } from "./swaps";
 import {
-  clampLots, committedCents, dropSale, feeTerms, fillState, holdLeg, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, SEND_WINDOW_MS, settleFill,
-  startSwap, swapOrder, tradingWallet, unsettled, withWalletHoldings, type Lot, type Swap,
+  clampLots, committedCents, dropLeg, feeTerms, fillState, holdLeg, lotsOf, readSwap, reconcileLots, recordSent, requireOpenLeg, SEND_WINDOW_MS, settleFill,
+  startSwap, swapOrder, unsettled, withWalletHoldings, type Lot, type Swap,
 } from "./swaps-db";
 import { isTradable, maxGap, pooled } from "./tradable";
 import type { Stock } from "./universe";
@@ -163,8 +163,9 @@ async function prepareLeg(user: UserRow, id: string, at: number) {
   if (balance < amountIn) throw new DeskError(swap.side === "buy" ? "Your wallet doesn’t have enough USDC left." : `Your wallet no longer holds that much ${leg.symbol}.`, 409);
   const route = await findRoute(tokenIn, tokenOut, amountIn, swap.feeReceiver && fee > ZERO ? { receiver: swap.feeReceiver, amount: fee } : undefined).catch(unquoted);
   if (!route || Number(route.amountOut) < Number(leg.quoted) * (1 - MAX_DRIFT)) throw new DeskError("The price moved. Review the order again.", 409);
+  const tx = await buildSwap(route, swap.wallet, SLIPPAGE_BPS, Math.floor((Date.now() + SEND_WINDOW_MS) / 1000)).catch(unquoted);
   await syncedWrite(() => holdLeg(user, swap, at, LIMIT_USD * 100));
-  return buildSwap(route, swap.wallet, SLIPPAGE_BPS, Math.floor((Date.now() + SEND_WINDOW_MS) / 1000)).catch(unquoted);
+  return tx;
 }
 
 const REVIEW_MS = 30 * 60_000;
@@ -201,7 +202,7 @@ export async function trade(user: UserRow, command: Action, stocks: Stock[]) {
     return { review: command.side === "buy" ? await reviewBuy(user, command, stocks) : await reviewSell(user, command, stocks) };
   }
   if (command.action === "drop") {
-    await syncedWrite(() => dropSale(readSwap(user, command.id), command.leg));
+    await syncedWrite(() => dropLeg(readSwap(user, command.id), command.leg));
     return {};
   }
   return command.action === "leg" ? { tx: await prepareLeg(user, command.id, command.leg) } : confirmSent(user, command, stocks);
@@ -226,10 +227,11 @@ export async function liveDesk(user: UserRow, stocks: Stock[]): Promise<Desk> {
 }
 
 export async function withBalances(user: UserRow, desk: Desk, stocks: Stock[]): Promise<Desk> {
-  const { lots, wallet } = await syncedRead(() => ({ lots: lotsOf(user.id), wallet: tradingWallet(user.id) }));
+  const { lots, wallets } = await syncedRead(() => ({ lots: lotsOf(user.id), wallets: linkedWallets(user) }));
   try {
-    const [held, [usdc]] = await Promise.all([onlyHeld(lots), wallet ? readBalances([{ token: USDC, wallet }]) : [ZERO]]);
-    return withWalletHoldings(desk, held, Math.floor(Number(usdc) / 1e4) / 100, stocks);
+    const [held, balances] = await Promise.all([onlyHeld(lots), readBalances(wallets.map((wallet) => ({ token: USDC, wallet })))]);
+    const richest = balances.reduce((best, balance, i) => balance > balances[best] ? i : best, 0);
+    return { ...withWalletHoldings(desk, held, Math.floor(Number(balances[richest] ?? ZERO) / 1e4) / 100, stocks), payFrom: wallets[richest] };
   } catch {
     return { ...withWalletHoldings(desk, lots, 0, stocks), balancesUnknown: true };
   }

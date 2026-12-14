@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Address, Hex } from "viem";
-import { allow, describeError } from "@/lib/chain";
+import { allow, ChainError, describeError, hasWallet } from "@/lib/chain";
 import type { Order } from "@/lib/index-model";
 import { ROUTER } from "@/lib/network";
 import { askTrade, keepSent, reportSent } from "@/lib/sent-trades";
@@ -14,6 +14,10 @@ export type LegStatus = { state: "waiting" | "trading" | "confirming" | "done" |
 export type OrderInput = { side: "buy"; cents: number; copyOf?: string } | { side: "sell"; fraction: number };
 
 const cancelled = (error: unknown) => /user rejected|denied|cancel/i.test(error instanceof Error ? error.message : "");
+
+/** Whether a failed send certainly left nothing behind. After a timeout, for example, it may still go through. */
+const neverSent = (error: unknown) => error instanceof ChainError || cancelled(error)
+  || /insufficient funds|execution reverted/i.test(error instanceof Error ? error.message : "");
 
 /**
  * Runs one index order from the person's own wallet: a live review, then one swap per stock, each reported to the
@@ -28,10 +32,21 @@ export function useOrder(indexId: string) {
   const [error, setError] = useState("");
   const opened = useRef<Awaited<ReturnType<typeof wallet.open>> | null>(null);
 
+  /** Whether this order's money or stocks are in an outside wallet, not the Stockmix one. */
+  function inBrowserWallet(side: OrderInput["side"]) {
+    const { held, payFrom } = useStore.getState();
+    const holders = side === "sell" ? held[indexId]?.wallets ?? [] : payFrom ? [payFrom] : [];
+    const own = wallet.address?.toLowerCase();
+    if (!own || !holders.length || holders.some((address) => address === own)) return false;
+    if (hasWallet()) return true;
+    if (side === "sell") throw new ChainError(`These stocks are in your wallet ${holders[0].slice(0, 6)}…${holders[0].slice(-4)}. Open Stockmix in a browser that has it.`);
+    return false;
+  }
+
   async function start(input: OrderInput) {
     setBusy("reviewing"); setError("");
     try {
-      opened.current = await wallet.open();
+      opened.current = await wallet.open({ browser: inBrowserWallet(input.side) });
       const next = await askTrade<{ review: SwapReview }>({ action: "review", indexId, wallet: opened.current.address, ...input });
       setReview(next.review); setOrder(null);
       setLegs(next.review.legs.map(({ symbol }) => ({ state: "waiting", symbol })));
@@ -47,8 +62,8 @@ export function useOrder(indexId: string) {
     const total = plan.side === "buy" ? plan.legs.slice(at).reduce((sum, leg) => sum + BigInt(leg.spend.amount), BigInt(0)) : BigInt(amount);
     await allow(address, token, ROUTER, BigInt(amount), total, send);
     const { tx } = await askTrade<{ tx: { to: Address; data: Hex } }>({ action: "leg", id: plan.id, leg: at });
-    const trade = { account: useStore.getState().account!.id, id: plan.id, leg: at, hash: await send(tx).catch((cause) => {
-      if (plan.side === "sell" && cancelled(cause)) void askTrade({ action: "drop", id: plan.id, leg: at }).catch(() => {});
+    const trade = { account: useStore.getState().account!.id, id: plan.id, leg: at, hash: await send(tx).catch(async (cause) => {
+      if (neverSent(cause)) await askTrade({ action: "drop", id: plan.id, leg: at }).catch(() => {});
       throw cause;
     }) };
     keepSent(trade);

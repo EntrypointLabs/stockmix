@@ -173,7 +173,11 @@ export function settle(index: Index, prices: Prices): Index {
 }
 
 
-export type Holding = { tokens: number; cost: number };
+export type Holding = {
+  tokens: number; cost: number;
+  /** The linked wallets its stocks are in. Only set when the app trades real stocks. */
+  wallets?: `0x${string}`[];
+};
 export type Account = {
   id: string; handle: string; email: string;
   /** Display name and photo (a small data URL) from Profile or first-sign-in setup. */
@@ -208,6 +212,8 @@ export type Desk = {
   feedUnseen: number;
   /** True when the reader's country may not trade (the United States). Set by the API from the request. */
   restricted?: boolean;
+  /** The linked wallet `usdc` was read from, which buys are paid with. Only set when the app trades real stocks. */
+  payFrom?: `0x${string}`;
   /** True when the wallet balances couldn't be read, so `usdc` and `held` may be out of date. */
   balancesUnknown?: boolean;
 };

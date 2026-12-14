@@ -156,10 +156,11 @@ export function db() {
       state TEXT NOT NULL CHECK(state IN ('sent', 'filled', 'failed')), usdc TEXT, fee TEXT, stock TEXT, at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS fills_by_swap ON fills(swap_id);
-    CREATE TABLE IF NOT EXISTS holds (
+    CREATE TABLE IF NOT EXISTS leg_holds (
       swap_id TEXT NOT NULL REFERENCES swaps(id), symbol TEXT NOT NULL, usdc INTEGER NOT NULL, at INTEGER NOT NULL,
-      PRIMARY KEY(swap_id, symbol)
+      dropped INTEGER NOT NULL DEFAULT 0
     );
+    CREATE INDEX IF NOT EXISTS leg_holds_by_swap ON leg_holds(swap_id, symbol);
     CREATE TABLE IF NOT EXISTS lots (
       account_id TEXT NOT NULL REFERENCES accounts(id), wallet TEXT NOT NULL, index_id TEXT NOT NULL REFERENCES indexes(id),
       symbol TEXT NOT NULL, token TEXT NOT NULL, amount TEXT NOT NULL, PRIMARY KEY(account_id, wallet, index_id, symbol)
