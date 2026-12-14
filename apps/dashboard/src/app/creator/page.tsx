@@ -1,6 +1,6 @@
 import { CreatorStudio } from "@/components/creator-studio";
-import { getStocks } from "@/lib/stocks";
+import { forPage, getStocks } from "@/lib/stocks";
 
 export default async function Page() {
-  return <CreatorStudio stocks={await getStocks()} />;
+  return <CreatorStudio stocks={forPage(await getStocks())} />;
 }

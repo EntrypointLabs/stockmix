@@ -5,6 +5,8 @@ import { Nav } from "@/components/nav";
 import { SiteMain } from "@/components/site-main";
 import { MODE_BOOT } from "@/components/mode";
 import { PwaSetup } from "@/components/pwa";
+import { ResendTrades } from "@/components/resend-trades";
+import { LIVE } from "@/lib/network";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -42,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteMain>{children}</SiteMain>
         <SiteFooter />
         <PwaSetup />
+        {LIVE && <ResendTrades />}
       </body>
     </html>
   );

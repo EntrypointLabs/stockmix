@@ -1,15 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { LIGHT_ONLY } from "./mode";
+import { isLightOnly } from "./mode";
 import { SIDEBAR } from "./nav";
 
 /** Pages laid out edge to edge in panels split by hairlines, as Coinbase Advanced does. */
-const FULL_BLEED = new Set(["/portfolio", "/transfer", "/orders"]);
+const FULL_BLEED = new Set(["/portfolio", "/transfer", "/orders", "/feed", "/cards", "/cards/new"]);
 
 export function SiteMain({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  if (LIGHT_ONLY.has(path)) return <main className="w-full">{children}</main>;
+  if (isLightOnly(path)) return <main className="w-full">{children}</main>;
   if (FULL_BLEED.has(path)) return (
     <div className={`${SIDEBAR} overflow-x-clip`}>
       <main className="min-h-[calc(100dvh-184px)] w-full lg:min-h-[calc(100dvh-120px)]">{children}</main>

@@ -82,9 +82,9 @@ export function ExploreMarket({ stocks, initialIndexes }: {
 
   return (
     <>
-      <section className="flex flex-wrap items-center gap-x-10 gap-y-3 pb-5" aria-labelledby="explore-title">
+      <section className="flex flex-wrap items-center gap-x-10 gap-y-3 pb-3 sm:pb-5" aria-labelledby="explore-title">
         <h1 id="explore-title" className="sr-only">Markets</h1>
-        <p className="text-[15px] text-ink-2">{creatorMode ? "Pick an index to remix into your own." : "Explore stock baskets and compare their performance."}</p>
+        <p className={`text-[15px] text-ink-2 ${creatorMode ? "" : "hidden sm:block"}`}>{creatorMode ? "Pick an index to remix into your own." : "Explore stock baskets and compare their performance."}</p>
         <div className={`relative ml-auto w-full sm:w-[340px] ${view === "mine" ? "invisible" : ""}`}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-3">
             <circle cx="7" cy="7" r="4.6" stroke="currentColor" strokeWidth="1.6" /><path d="m10.6 10.6 3 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -95,22 +95,39 @@ export function ExploreMarket({ stocks, initialIndexes }: {
         </div>
       </section>
 
-      <div role="tablist" aria-label="Mix views" className="mb-5 flex gap-2">
-        {(["explore", "mine"] as const).map((tab) => (
-          <button key={tab} id={`basket-tab-${tab}`} type="button" role="tab"
-            aria-selected={view === tab} aria-controls={`basket-panel-${tab}`} tabIndex={view === tab ? 0 : -1}
-            onClick={() => setView(tab)}
-            onKeyDown={(event) => {
-              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              event.preventDefault();
-              const next = event.key === "Home" ? "explore" : event.key === "End" ? "mine" : tab === "mine" ? "explore" : "mine";
-              setView(next);
-              document.getElementById(`basket-tab-${next}`)?.focus();
-            }}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${view === tab ? "bg-tray text-brand" : "text-ink-2 hover:bg-tray"}`}>
-            {tab === "explore" ? "Explore" : "My Mix"}
-          </button>
-        ))}
+      <div className="mb-3 flex items-center justify-between gap-3 sm:mb-5">
+        <div role="tablist" aria-label="Mix views" className="flex shrink-0 gap-1 sm:gap-2">
+          {(["explore", "mine"] as const).map((tab) => (
+            <button key={tab} id={`basket-tab-${tab}`} type="button" role="tab"
+              aria-selected={view === tab} aria-controls={`basket-panel-${tab}`} tabIndex={view === tab ? 0 : -1}
+              onClick={() => setView(tab)}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? "explore" : event.key === "End" ? "mine" : tab === "mine" ? "explore" : "mine";
+                setView(next);
+                document.getElementById(`basket-tab-${next}`)?.focus();
+              }}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${view === tab ? "bg-tray text-brand" : "text-ink-2 hover:bg-tray"}`}>
+              {tab === "explore" ? "Explore" : "My Mix"}
+            </button>
+          ))}
+        </div>
+        {view === "explore" && (
+          <MarketSelect aria-label="Sort indexes" value={sort ? `${sort.key}:${sort.dir}` : ""}
+            onChange={(event) => {
+              const [key, dir] = event.target.value.split(":");
+              setSort(key ? { key: key as SortKey, dir: dir === "1" ? 1 : -1 } : null);
+            }}>
+            <option value="">Default order</option>
+            {SORT_OPTIONS.map(([key, label]) => (
+              <optgroup key={key} label={label}>
+                <option value={`${key}:-1`}>{label}: high to low</option>
+                <option value={`${key}:1`}>{label}: low to high</option>
+              </optgroup>
+            ))}
+          </MarketSelect>
+        )}
       </div>
 
       <section id="basket-panel-mine" role="tabpanel" aria-labelledby="basket-tab-mine" hidden={view !== "mine"} tabIndex={0}>
@@ -134,34 +151,18 @@ export function ExploreMarket({ stocks, initialIndexes }: {
       </section>
 
       <section id="basket-panel-explore" role="tabpanel" aria-labelledby="basket-tab-explore" hidden={view !== "explore"} tabIndex={0}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <Pills options={FILTERS} value={filter} onChange={setFilter} />
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="min-w-0"><Pills options={FILTERS} value={filter} onChange={setFilter} /></div>
+          {hasCommunity && (
             <MarketSelect aria-label="Index source" value={source}
               onChange={(event) => setSource(event.target.value as typeof source)}>
               <option value="all">All indexes</option>
               <option value="community">Community</option>
               <option value="sample">Samples</option>
             </MarketSelect>
-            <MarketSelect aria-label="Sort indexes" value={sort ? `${sort.key}:${sort.dir}` : ""}
-              onChange={(event) => {
-                const [key, dir] = event.target.value.split(":");
-                setSort(key ? { key: key as SortKey, dir: dir === "1" ? 1 : -1 } : null);
-              }}>
-              <option value="">Default order</option>
-              {SORT_OPTIONS.map(([key, label]) => (
-                <optgroup key={key} label={label}>
-                  <option value={`${key}:-1`}>{label}: high to low</option>
-                  <option value={`${key}:1`}>{label}: low to high</option>
-                </optgroup>
-              ))}
-            </MarketSelect>
-          </div>
+          )}
         </div>
-        {shown.length > 0 ? renderCards(shown) : source === "community" && !hasCommunity ? (
-          <EmptyState icon={EmptyIcons.users} title="No community indexes yet" body="Indexes people build and publish show up here."
-            action={<Link href="/create" className={PRIMARY_PILL}>Build the first one</Link>} />
-        ) : (
+        {shown.length > 0 ? renderCards(shown) : (
           <EmptyState icon={EmptyIcons.search} title="No matches" body="Try another index name, ticker or theme." />
         )}
         {shown.length > 0 && <p className="mt-4 text-xs text-ink-3">{hasRealHistory() ? "Charts backtest current holdings using historical stock closes. Assets without public trading history are held flat." : "Charts show simulated performance."}</p>}
@@ -226,9 +227,9 @@ export function ExploreMarket({ stocks, initialIndexes }: {
 
 function MarketSelect(props: ComponentProps<"select">) {
   return (
-    <span className="relative inline-flex max-w-full items-center">
+    <span className="relative inline-flex min-w-0 max-w-full items-center">
       <select {...props}
-        className="h-10 max-w-full cursor-pointer appearance-none rounded-full border border-line bg-tray pl-4 pr-9 text-[13px] font-medium text-ink transition-colors hover:bg-tray-hover forced-colors:appearance-auto forced-colors:pr-4" />
+        className="h-10 w-full min-w-0 cursor-pointer appearance-none text-ellipsis rounded-full border border-line bg-tray pl-4 pr-9 text-[13px] font-medium text-ink transition-colors hover:bg-tray-hover forced-colors:appearance-auto forced-colors:pr-4" />
       <svg aria-hidden viewBox="0 0 16 16" fill="none"
         className="pointer-events-none absolute right-3 size-4 text-ink-2 forced-colors:hidden">
         <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />

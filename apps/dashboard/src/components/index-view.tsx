@@ -1,9 +1,11 @@
 "use client";
 
 import { useMode } from "./mode";
+import { ShareTrade } from "./share-trade";
 import { indexSubject, ShareButton, ShareDialog } from "./share-card";
 import { DashboardSkeleton } from "./skeletons";
 import { OnchainPanel } from "./onchain-panel";
+import { LiveTradeCard } from "./live-ticket";
 import { LockIcon, RemixCard, remixHref } from "./remix-card";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -15,6 +17,7 @@ import { SignInLink } from "./auth-shell";
 import { hasRealHistory, HISTORY_DAYS, historyLabel } from "@/lib/history";
 import { compactUsd, exactPct, pct, usd } from "@/lib/format";
 import { shortName, useMarket } from "@/lib/market";
+import { LIVE } from "@/lib/network";
 import { useStore, type Index } from "@/lib/store";
 import { THEME_LABEL, type Stock } from "@/lib/universe";
 import { PriceChart, Spark } from "./chart";
@@ -41,7 +44,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
   const account = useStore((s) => s.account);
   const transact = useStore((s) => s.transact);
   const deskError = useStore((s) => s.error);
-  const market = useMarket(stocks);
+  const market = useMarket(stocks, shared?.positions.map((position) => position.symbol));
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -113,7 +116,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
 
   return (
     <div className="pb-40 pt-4 lg:pb-0">
-      <nav className="mb-4 flex items-center gap-2 text-[13px] font-medium text-ink-3">
+      <nav className="mb-4 hidden items-center gap-2 text-[13px] font-medium text-ink-3 sm:flex">
         <Link href="/explore" className="hover:text-ink">Markets</Link>
         <span aria-hidden>›</span>
         <span className="truncate text-ink">{index.name}</span>
@@ -121,11 +124,11 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
 
       {/* Ticker strip: the figures traders look for first, in one row. */}
       <section className="rounded-2xl border border-line bg-panel" aria-label="Index summary">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
+        <div className="flex items-center justify-between gap-x-3 gap-y-4 px-4 py-3 sm:flex-wrap sm:gap-x-8 sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <IndexMark weights={weights} hue={index.hue} size={44} />
             <div className="min-w-0">
-              <h1 className="truncate text-[20px] font-semibold tracking-[-0.01em]">{index.name}</h1>
+              <h1 className="truncate text-[20px] max-sm:sr-only font-semibold tracking-[-0.01em]">{index.name}</h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px]">
                 {index.snapshotPrices
                   ? <span className="text-ink-3">{index.creator === "you" ? "Shared by creator" : `@${index.creator}`}</span>
@@ -137,13 +140,16 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
               </div>
             </div>
           </div>
-          <dl className="num flex flex-1 flex-wrap items-center gap-x-7 gap-y-3">
+          <dl className="num hidden flex-1 flex-wrap items-center gap-x-7 gap-y-3 sm:flex">
             <Figure k="Price" v={<span className="text-[20px] font-semibold">{usd(nav)}</span>} />
             <Figure k="1D" v={<Delta value={d1} />} />
             <Figure k="1M" v={<Delta value={d30} />} />
             <Figure k="Fee" v={m.feeBps ? feePercent(m.feeBps) : "None"} info={`Creator fee ${fee}. It is shown in your order review and credited to the creator.`} />
           </dl>
-          <ShareButton onClick={() => setSharing(true)} />
+          <div className="flex shrink-0 gap-2">
+            {live && !LIVE && <Link href={`/cards/new?index=${index.id}`} className="flex h-9 items-center rounded-full border border-line px-3.5 text-[13px] font-semibold transition-colors hover:bg-tray">Gift</Link>}
+            <ShareButton onClick={() => setSharing(true)} />
+          </div>
         </div>
       </section>
       {sharing && (
@@ -237,6 +243,7 @@ export function IndexView({ id, shared, stocks }: { id: string; shared: Index | 
         <div id="trade" className="flex scroll-mt-4 flex-col gap-4 lg:sticky lg:top-4">
           {remixing
             ? <RemixCard index={index} bySymbol={bySymbol} ready={ready && !!saved} />
+            : LIVE ? <LiveTradeCard index={index} nav={nav} bySymbol={bySymbol} ready={ready && !!saved} />
             : <TradeCard index={index} nav={nav} weights={weights} cashWeight={cashWeight} ready={ready && !!saved} />}
           {(!remixing || mine) && <OnchainPanel index={index} mine={mine} />}
           {mine && !locked && (
@@ -703,7 +710,7 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
     <Tray>
       <div className="p-5">
         <h2 className="text-lg font-semibold">Not available in your region</h2>
-        <p className="mt-2 text-sm text-ink-2">Buying indexes isn’t available in the United States. You can still explore every index, its rules and its performance.</p>
+        <p className="mt-2 text-sm text-ink-2">Buying indexes isn’t available in your country. You can still explore every index, its rules and its performance.</p>
       </div>
     </Tray>
   );
@@ -729,8 +736,7 @@ function TradeCard({ index, nav, weights, cashWeight, ready }: {
           <Row k="Creator fee" v={usd(receipt.fee)} />
           <Row k={receipt.side === "buy" ? "Total paid" : "Proceeds"} v={usd(receipt.amount + receipt.fee)} />
         </dl>
-        <Link href="/portfolio" className={`${BUY_BUTTON} mt-4 grid place-items-center`}>View portfolio</Link>
-        <button type="button" onClick={() => { setReceipt(null); setAmount(""); setSide("buy"); setSellAll(false); }} className={QUIET_BUTTON}>Done</button>
+        <ShareTrade order={receipt} onDone={() => { setReceipt(null); setAmount(""); setSide("buy"); setSellAll(false); }} />
       </div>
     </Tray>
   );

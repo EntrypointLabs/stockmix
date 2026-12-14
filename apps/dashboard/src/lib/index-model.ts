@@ -173,7 +173,11 @@ export function settle(index: Index, prices: Prices): Index {
 }
 
 
-export type Holding = { tokens: number; cost: number };
+export type Holding = {
+  tokens: number; cost: number;
+  /** The linked wallets its stocks are in, the largest share first. Only set when the app trades real stocks. */
+  wallets?: { address: `0x${string}`; share: number }[];
+};
 export type Account = {
   id: string; handle: string; email: string;
   /** Display name and photo (a small data URL) from Profile or first-sign-in setup. */
@@ -184,6 +188,8 @@ export type Account = {
 export type Order = {
   id: string; indexId: string; indexName: string; side: "buy" | "sell";
   amount: number; fee: number; units: number; price: number; at: number;
+  /** True when the units came from a gift card, so the account paid nothing. */
+  gift?: boolean;
 };
 export type CreatorIndex = {
   indexId: string;
@@ -200,7 +206,17 @@ export type Desk = {
   indexes: Index[]; orders: Order[]; creator: CreatorIndex[];
   /** Wallets the account has linked by signature, lower-case. */
   wallets: `0x${string}`[];
+  /** Usernames the account follows. */
+  following: string[];
+  /** Posts from people the account follows that it hasn't seen yet. */
+  feedUnseen: number;
   /** True when the reader's country may not trade (the United States). Set by the API from the request. */
   restricted?: boolean;
+  /** The linked wallet `usdc` was read from, which buys are paid with. Only set when the app trades real stocks. */
+  payFrom?: `0x${string}`;
+  /** USDC in all the linked wallets together. Only set when the app trades real stocks. */
+  cash?: number;
+  /** True when the wallet balances couldn't be read, so `usdc` and `held` may be out of date. */
+  balancesUnknown?: boolean;
 };
 export const creatorFeeCents = (amount: number, bps: number) => Math.round(amount * bps / 10_000);

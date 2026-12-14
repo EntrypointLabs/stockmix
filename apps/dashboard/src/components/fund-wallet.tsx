@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Address, WalletClient } from "viem";
-import { CHAIN_ID, ChainError, MIN_GAS, connectWallet, describeError, faucet, gasBalance, onchainReady, usdcAddress, usdcBalance } from "@/lib/chain";
+import { CHAIN_ID, ChainError, MIN_GAS, connectWallet, describeError, faucet, gasBalance, usdcAddress, usdcReady, usdcBalance } from "@/lib/chain";
 import { usd } from "@/lib/format";
+import { chain, LIVE } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import QRCode from "qrcode";
 import { SignInLink } from "./auth-shell";
@@ -12,9 +13,9 @@ import { PrivyBadge } from "./privy-badge";
 import { WalletSkeleton } from "./skeletons";
 import { useEmbeddedWallet } from "./embedded-wallet";
 
-/** Networks a Stockmix wallet can be funded on. Only Base Sepolia is live; the picker is built for more. */
+/** Networks a Stockmix wallet can be funded on. Only Base is live; the picker is built for more. */
 const NETWORKS = [
-  { id: "base-sepolia", name: "Base Sepolia", logo: "/brand/base-square.svg", live: true },
+  { id: "base", name: chain.name, logo: "/brand/base-square.svg", live: true },
   { id: "solana", name: "Solana", logo: "/brand/solana-mark.svg", live: false },
 ] as const;
 
@@ -22,7 +23,7 @@ const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)
 
 /**
  * Funds the signed-in user's Privy wallet: pick a network, see the USDC balance and deposit address, then add funds
- * through Privy's sheet (card, exchange or another wallet) or mint test USDC. No outside wallet to connect.
+ * through Privy's sheet (card, exchange or another wallet) or, on the test network, mint test USDC. No outside wallet to connect.
  */
 export function FundWallet({ next = "/transfer", compact = false }: { next?: string; compact?: boolean }) {
   const wallet = useEmbeddedWallet();
@@ -30,7 +31,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
   const ready = useStore((s) => s.ready);
   const linked = useStore((s) => s.wallets);
   const transact = useStore((s) => s.transact);
-  const [network, setNetwork] = useState<(typeof NETWORKS)[number]["id"]>("base-sepolia");
+  const [network, setNetwork] = useState<(typeof NETWORKS)[number]["id"]>("base");
   const [balance, setBalance] = useState<number | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -40,8 +41,8 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
   const signedIn = Boolean(wallet?.signedIn && account);
 
   const refresh = useCallback(async (target: Address) => {
-    if (!onchainReady) return;
-    try { setBalance(await usdcBalance(target)); } catch { setError("Couldn’t reach Base Sepolia."); }
+    if (!usdcReady) return;
+    try { setBalance(await usdcBalance(target)); } catch { setError(`Couldn’t reach ${chain.name}.`); }
   }, []);
 
   // A new user may not have a wallet yet: open (and create) it so there is an address to show.
@@ -169,15 +170,17 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
       {balanceCard}
       {live && (
         <div className="grid gap-2">
-          <button type="button" className="auth-primary" disabled={!!busy || !onchainReady} onClick={() => void addFunds()}>
+          <button type="button" className="auth-primary" disabled={!!busy || !usdcReady} onClick={() => void addFunds()}>
             {busy === "add" ? "Opening…" : "Add funds"}
           </button>
-          <button type="button" className="auth-text-button mx-auto text-[13px] text-ink-2" disabled={!!busy || !onchainReady} onClick={() => void testUsdc()}>
-            {busy === "faucet" ? "Minting…" : "Get 1,000 test USDC"}
-          </button>
+          {!LIVE && (
+            <button type="button" className="auth-text-button mx-auto text-[13px] text-ink-2" disabled={!!busy || !usdcReady} onClick={() => void testUsdc()}>
+              {busy === "faucet" ? "Minting…" : "Get 1,000 test USDC"}
+            </button>
+          )}
         </div>
       )}
-      {address && <p className="text-center text-[13px] text-ink-3">Wallet {short(address)} · Base Sepolia</p>}
+      {address && <p className="text-center text-[13px] text-ink-3">Wallet {short(address)} · {chain.name}</p>}
       {error && <p role="alert" className="text-[13px] text-down">{error}</p>}
       <PrivyBadge />
     </div>
@@ -189,7 +192,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
         {balanceCard}
         {networkPicker}
         {live && (
-          <button type="button" className="auth-primary" disabled={!!busy || !onchainReady} onClick={() => void addFunds()}>
+          <button type="button" className="auth-primary" disabled={!!busy || !usdcReady} onClick={() => void addFunds()}>
             {busy === "add" ? "Opening…" : "Add funds"}
           </button>
         )}
@@ -218,7 +221,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
         </div>
         <p className="mt-3 flex gap-2 text-[13px] leading-snug text-ink-3">
           <span aria-hidden className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full bg-tray text-[10px] font-bold">!</span>
-          Only send USDC on Base Sepolia to this address. Other assets or networks can be lost.
+          Only send USDC on {chain.name} to this address. Other assets or networks can be lost.
         </p>
       </div>
     </div>

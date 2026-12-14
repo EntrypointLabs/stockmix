@@ -8,6 +8,7 @@ import { readHoldings } from "@/lib/chain";
 import { pct, signedPct, usd } from "@/lib/format";
 import { historyLabel } from "@/lib/history";
 import { useMarket } from "@/lib/market";
+import { LIVE } from "@/lib/network";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -21,7 +22,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
   const account = useStore((s) => s.account);
   const error = useStore((s) => s.error);
-  const usdc = useStore((s) => s.usdc);
+  const usdc = useStore((s) => s.cash ?? s.usdc);
   const held = useStore((s) => s.held);
   const indexes = useStore((s) => s.indexes);
   const { stats } = useMarket(stocks);
@@ -55,7 +56,8 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
     positions.reduce((total, position) => total + position.series[i] * held[position.index.id].tokens, 0),
   ).slice(-(range + 1));
   // Cash is held flat, so the line is today's account with its current holdings carried back over the range.
-  const chart = holdings.map((value) => value + usdc);
+  // With real money that would show gains and losses from before anything was bought, so only the real result is shown.
+  const chart = LIVE ? [] : holdings.map((value) => value + usdc);
   const invested = positions.reduce((a, p) => a + p.value, 0);
   const cost = positions.reduce((a, p) => a + p.cost, 0);
   const total = invested + usdc;
@@ -63,12 +65,14 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const change = chart.length > 1 ? shown - chart[0] : 0;
   const rangeLabel = RANGES.find((r) => r.value === range)?.long ?? "";
   const movers = positions.map((p) => {
+    if (LIVE) return { name: p.index.name, change: p.value - p.cost };
     const series = p.series.slice(-(range + 1));
     return { name: p.index.name, change: series.length > 1 ? (series[series.length - 1] - series[0]) * held[p.index.id].tokens : 0 };
   }).sort((a, b) => b.change - a.change);
   const moverMax = Math.max(1e-9, ...movers.map((m) => Math.abs(m.change)));
   const color = chart.length > 1 ? trendColor(chart.slice(0, (hover ?? chart.length - 1) + 1)) : undefined;
 
+  const balancesUnknown = useStore((s) => s.balancesUnknown);
   if (error) return <p role="alert" className="px-5 pt-6 text-down">{error}</p>;
   if (!ready) return <PortfolioSkeleton />;
   if (!account) return <EmptyState icon={EmptyIcons.lock} title="Sign in to see your portfolio" body="Your balance, holdings and transactions are private to your account."
@@ -132,6 +136,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
 
       {/* Main: balance, tabs, then a collapsible section per asset class */}
       <div id="overview" className="min-w-0">
+        {balancesUnknown && <p role="alert" className="border-b border-line bg-tray px-5 py-3 text-[14px]">Couldn’t reach Base, so these balances may be out of date. Refresh in a moment.</p>}
         <section className="flex flex-wrap items-end justify-between gap-4 border-b border-line px-5 pb-4 pt-5" aria-label="Total balance">
           <div>
             <h1 className="text-[14px] font-semibold text-ink-2">Total balance</h1>
@@ -141,6 +146,11 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
                 <>
                   <span style={{ color }}>{change >= 0 ? "+" : "−"}{usd(Math.abs(change))} ({signedPct(chart[0] ? change / chart[0] : 0)})</span>
                   <span className="text-ink-3">{hover === null ? rangeLabel : agoLabel(chart.length - 1 - hover)}</span>
+                </>
+              ) : cost > 0 ? (
+                <>
+                  <span className={returns >= 0 ? "text-up" : "text-down"}>{returns >= 0 ? "+" : "−"}{usd(Math.abs(returns))} ({signedPct(returns / cost)})</span>
+                  <span className="text-ink-3">Since you bought</span>
                 </>
               ) : <span className="text-ink-3">Buy an index to start tracking performance</span>}
             </div>
@@ -207,7 +217,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
             </Section>
 
             {movers.length > 0 && (
-              <Section id="movers" title="What moved it" value={rangeLabel} open={open.movers} onToggle={() => setOpen((o) => ({ ...o, movers: !o.movers }))}>
+              <Section id="movers" title="What moved it" value={LIVE ? "Since you bought" : rangeLabel} open={open.movers} onToggle={() => setOpen((o) => ({ ...o, movers: !o.movers }))}>
                 <ul className="space-y-2.5 px-5 pb-5">
                   {movers.map((m) => {
                     const up = m.change >= 0;
@@ -245,7 +255,7 @@ export function Transactions({ orders }: { orders: ReturnType<typeof useStore.ge
         <tr key={order.id} className="hover:bg-tray/50">
           <Cell muted phoneHidden>{new Date(order.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</Cell>
           <Cell><Link href={`/i/${order.indexId}`} className="font-semibold hover:underline">{order.indexName}</Link></Cell>
-          <Cell><span className={order.side === "buy" ? "font-semibold text-up" : "font-semibold text-down"}>{order.side === "buy" ? "Buy" : "Sell"}</span></Cell>
+          <Cell><span className={order.side === "buy" ? "font-semibold text-up" : "font-semibold text-down"}>{order.gift ? "Gift" : order.side === "buy" ? "Buy" : "Sell"}</span></Cell>
           <Cell right phoneHidden>{usd(order.price)}</Cell>
           <Cell right>{usd(order.amount)}</Cell>
           <Cell right muted phoneHidden>{order.fee > 0 ? usd(order.fee) : "—"}</Cell>

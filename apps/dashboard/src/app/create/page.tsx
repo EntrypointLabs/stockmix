@@ -6,7 +6,7 @@ import { PromptBox } from "@/components/prompt-box";
 import { RemixBuilder } from "@/components/remix-builder";
 import { WIZARD_COLUMN } from "@/components/steps";
 import { EXAMPLE_PROMPTS } from "@/lib/examples";
-import { getStocks } from "@/lib/stocks";
+import { forPage, getStocks } from "@/lib/stocks";
 
 export const instant = false;
 
@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: PageProps<"/create">) {
   const remixId = typeof remix === "string" && /^[\w-]{1,120}$/.test(remix) ? remix : null;
   const query = typeof q === "string" ? q.trim().slice(0, 1200) : "";
   const describe = !remixId && (Boolean(query) || mode === "prompt");
-  const stocks = !describe || query ? await getStocks() : null;
+  const stocks = !describe || query ? forPage(await getStocks()) : null;
 
   return (
     <div className="pt-4">

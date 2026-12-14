@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { readDraft, writeDraft } from "@/lib/draft";
 import { exactPct, usd } from "@/lib/format";
+import { LIVE } from "@/lib/network";
 import type { RemixSource } from "@/lib/remix";
 import type { Stock } from "@/lib/universe";
+import { LIKELY, useTradable } from "@/lib/use-tradable";
 import { Composer } from "./composer";
 import { Steps, StepBar, WIZARD_COLUMN } from "./steps";
 import { BUY_BUTTON, EmptyIcons, EmptyState, StockIcon, Tray } from "./ui";
@@ -26,6 +28,12 @@ function basisPoints(value: string) {
 
 function hasQuote(stock: Stock) {
   return stock.price !== null && Number.isFinite(stock.price) && stock.price > 0;
+}
+
+/** Names picks nobody sells on Base right now; an index with one couldn't be bought. */
+export function Unsold({ symbols }: { symbols: string[] }) {
+  if (!symbols.length) return null;
+  return <p role="alert" className="mt-3 text-sm text-down">{new Intl.ListFormat("en").format(symbols)} {symbols.length === 1 ? "isn’t" : "aren’t"} sold on Base right now. Remove {symbols.length === 1 ? "it" : "them"} to continue.</p>;
 }
 
 export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { source: RemixSource; seed: ManualSeed } }) {
@@ -52,16 +60,21 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
     : hasQuote(stock),
   ).sort((a, b) => {
     const exact = Number(b.symbol.toLowerCase() === query) - Number(a.symbol.toLowerCase() === query);
-    return exact || Number(hasQuote(b)) - Number(hasQuote(a)) || a.symbol.localeCompare(b.symbol);
+    const starts = (stock: Stock) => Number(!!query && (stock.symbol.toLowerCase().startsWith(query) || stock.name.toLowerCase().startsWith(query)));
+    const likely = LIVE ? Number(LIKELY.has(b.symbol)) - Number(LIKELY.has(a.symbol)) : 0;
+    return exact || Number(hasQuote(b)) - Number(hasQuote(a)) || likely || starts(b) - starts(a) ||
+      Number(!!a.lastClose) - Number(!!b.lastClose) || a.symbol.localeCompare(b.symbol);
   });
   const visibleStocks = matching;
+  const tradable = useTradable([...allocations.map((row) => row.stock.symbol), ...matching.slice(0, 10).map((stock) => stock.symbol)]);
+  const unsold = allocations.filter((row) => tradable[row.stock.symbol] === false).map((row) => row.stock.symbol);
   const cashPoints = basisPoints(cash);
   const capPoints = basisPoints(cap);
   const weights = allocations.map(({ weight }) => basisPoints(weight));
   const total = weights.reduce<number>((sum, weight) => sum + (weight ?? 0), cashPoints ?? 0);
   const allValid = cashPoints !== null && capPoints !== null && capPoints > 0 &&
     weights.every((weight) => weight !== null && weight > 0 && weight <= capPoints);
-  const canReview = allocations.length > 0 && allValid && total === TOTAL;
+  const canReview = allocations.length > 0 && !unsold.length && allValid && total === TOTAL;
   const remaining = TOTAL - total;
 
   function distributeEvenly() {
@@ -125,11 +138,13 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
                 ))}
               </ul>
             )}
+            <Unsold symbols={unsold} />
             <Tray className="mt-4">
               <ul className="max-h-[calc(100dvh-420px)] min-h-[260px] divide-y divide-line overflow-y-auto overscroll-contain">
                 {visibleStocks.map((stock) => {
                   const picked = selected(stock.symbol);
-                  const available = hasQuote(stock);
+                  const sold = tradable[stock.symbol] !== false;
+                  const available = hasQuote(stock) && sold;
                   return (
                     <li key={stock.symbol} className="flex items-center gap-3 px-4 py-2.5">
                       <StockIcon stock={stock} size={32} />
@@ -137,7 +152,11 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
                         <p className="truncate text-sm font-semibold">{stock.symbol}</p>
                         <p className="truncate text-[13px] text-ink-3">{stock.name}</p>
                       </div>
-                      <span className="num text-sm text-ink-2">{available ? usd(stock.price ?? 0) : "No price"}</span>
+                      <span className="num text-right text-sm text-ink-2">
+                        {hasQuote(stock) ? usd(stock.price ?? 0) : "No price"}
+                        {!sold ? <span className="block text-[12px] text-ink-3">Not sold on Base</span>
+                          : available && stock.lastClose && <span className="block text-[12px] text-ink-3">Last close</span>}
+                      </span>
                       <button type="button" aria-label={`${picked ? "Added" : "Add"} ${stock.symbol}`}
                         disabled={picked || !available || allocations.length >= MAX_HOLDINGS}
                         onClick={() => setAllocations((current) => [...current, { stock, weight: "" }])}
@@ -151,13 +170,14 @@ export function ManualBuilder({ stocks, remix }: { stocks: Stock[]; remix?: { so
               {!visibleStocks.length && <EmptyState icon={EmptyIcons.search} title="No stocks match" body="Try a ticker like AAPL or part of a company name." className="py-8" />}
             </Tray>
             <StepBar note={`${allocations.length} of ${MAX_HOLDINGS} selected`}>
-              <button type="button" disabled={!allocations.length} onClick={() => select(1)} className={`${BUY_BUTTON} !h-11 px-8`}>Continue</button>
+              <button type="button" disabled={!allocations.length || unsold.length > 0} onClick={() => select(1)} className={`${BUY_BUTTON} !h-11 px-8`}>Continue</button>
             </StepBar>
           </>
         ) : (
           <>
             <h2 className="text-xl font-semibold">Set weights</h2>
             <p className="mt-1 text-sm text-ink-2">Weights plus cash add up to 100%.</p>
+            <Unsold symbols={unsold} />
             <Tray className="mt-4">
               <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
                 <button type="button" onClick={distributeEvenly} disabled={cashPoints === null || cashPoints === TOTAL}

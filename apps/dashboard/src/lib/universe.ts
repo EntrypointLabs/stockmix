@@ -3,8 +3,10 @@ export type Stock = {
   token: string;
   name: string;
   address: string;
-  /** Live NAV from Coinbase. Null means the token is listed on Base but has no price feed yet. */
+  /** Null when neither Coinbase nor the stock market has a price for it. */
   price: number | null;
+  /** The price is the underlying share's latest close, because Coinbase publishes no live one for this token. */
+  lastClose?: boolean;
   icon: string | null;
   /** The underlying share's last 90 daily closes as multiples of the latest one, when a price history is available. */
   history?: number[];

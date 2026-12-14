@@ -113,3 +113,79 @@ export function BasketGridSkeleton() {
     </div>
   );
 }
+
+export function CardsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your cards">
+      <div className="flex gap-5 border-b border-line px-5 py-5"><Skeleton className="h-4 w-16" /><Skeleton className="h-4 w-12" /></div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 px-4 py-6 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] sm:gap-x-6 sm:px-8 sm:py-8">
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="aspect-[5/7] w-full rounded-xl" />)}
+      </div>
+    </div>
+  );
+}
+
+export function CardBuilderSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" className="grid grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100svh-60px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)]">
+      <div className="grid place-items-center border-line px-6 py-4 lg:border-r lg:py-10"><Skeleton className="aspect-[5/7] w-[116px] rounded-xl sm:w-[220px] lg:w-[min(360px,80%)]" /></div>
+      <div className="grid content-start gap-5 px-4 pt-5 sm:px-8">
+        <Skeleton className="mx-auto h-9 w-2/3 rounded-full" /><Skeleton className="h-7 w-1/2" />
+        {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}
+      </div>
+    </div>
+  );
+}
+
+/** The amount, shortcuts and button of the trade panel. */
+export function TicketSkeleton() {
+  return (
+    <div role="status" aria-label="Loading what you own">
+      <Skeleton className="mt-5 h-12 w-32" />
+      <div className="mt-5 flex gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 flex-1 rounded-full" />)}</div>
+      <Skeleton className="mt-4 h-12 w-full rounded-full" />
+    </div>
+  );
+}
+
+/** The next few posts of a grid of cards, for use inside its list. */
+export const PostCardsSkeleton = () => Array.from({ length: 3 }, (_, i) => (
+  <li key={i} className="rounded-2xl border border-line p-4">
+    <div className="flex items-center gap-2.5"><Skeleton className="h-10 w-10 rounded-full" /><Skeleton className="h-4 w-36" /></div>
+    <Skeleton className="mt-3 h-4 w-4/5" />
+    <Skeleton className="mt-3 h-[150px] w-full rounded-xl" />
+  </li>
+));
+
+/** The feed on a desktop: posts on the left, the chosen one on the right. */
+export const FEED_GRID = "lg:grid lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[420px_minmax(0,1fr)]";
+
+export function PostsSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div role="status" aria-label="Loading posts" className="divide-y divide-line">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="px-4 py-5 lg:px-5 lg:py-4">
+          <div className="flex items-center gap-2.5"><Skeleton className="h-10 w-10 rounded-full lg:h-8 lg:w-8" /><Skeleton className="h-4 w-36" /></div>
+          <Skeleton className="mt-3 h-4 w-4/5" />
+          <Skeleton className="mt-3 h-[150px] w-full rounded-xl lg:h-4 lg:w-3/5 lg:rounded-md" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function FeedSkeleton() {
+  return (
+    <div className={FEED_GRID}>
+      <div className="border-line lg:min-h-[calc(100dvh-60px)] lg:border-r">
+        <div className="flex gap-6 border-b border-line px-4 pb-3 pt-4"><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-20" /></div>
+        <PostsSkeleton />
+      </div>
+      <div className="hidden p-8 lg:block">
+        <div className="flex justify-between"><Skeleton className="h-8 w-56" /><Skeleton className="h-8 w-24" /></div>
+        <Skeleton className="mt-8 h-[260px] w-full rounded-xl" />
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)_300px] gap-8"><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-40 rounded-xl" /></div>
+      </div>
+    </div>
+  );
+}
