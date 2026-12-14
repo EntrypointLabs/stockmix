@@ -3,22 +3,15 @@
 import { useRef, useState } from "react";
 import type { Address, Hex } from "viem";
 import { allow, describeError } from "@/lib/chain";
-import type { Desk, Order } from "@/lib/index-model";
+import type { Order } from "@/lib/index-model";
 import { ROUTER } from "@/lib/network";
-import { ServerError } from "@/lib/server-error";
+import { askTrade, keepSent, reportSent } from "@/lib/sent-trades";
 import { useStore } from "@/lib/store";
 import type { SwapReview } from "@/lib/swaps";
 import { useLinkedWallet } from "./use-linked-wallet";
 
 export type LegStatus = { state: "waiting" | "trading" | "confirming" | "done" | "failed"; symbol?: string; error?: string };
 export type OrderInput = { side: "buy"; cents: number; copyOf?: string } | { side: "sell"; fraction: number };
-
-async function ask<T>(body: object): Promise<T> {
-  const response = await fetch("/api/trade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ServerError(payload.error ?? "Something went wrong. Try again.");
-  return payload as T;
-}
 
 const cancelled = (error: unknown) => /user rejected|denied|cancel/i.test(error instanceof Error ? error.message : "");
 
@@ -39,7 +32,7 @@ export function useOrder(indexId: string) {
     setBusy("reviewing"); setError("");
     try {
       opened.current = await wallet.open();
-      const next = await ask<{ review: SwapReview }>({ action: "review", indexId, wallet: opened.current.address, ...input });
+      const next = await askTrade<{ review: SwapReview }>({ action: "review", indexId, wallet: opened.current.address, ...input });
       setReview(next.review); setOrder(null);
       setLegs(next.review.legs.map(({ symbol }) => ({ state: "waiting", symbol })));
     } catch (cause) {
@@ -53,12 +46,12 @@ export function useOrder(indexId: string) {
     // A buy spends USDC on every stock, so one approval covers the rest of the order.
     const total = plan.side === "buy" ? plan.legs.slice(at).reduce((sum, leg) => sum + BigInt(leg.spend.amount), BigInt(0)) : BigInt(amount);
     await allow(address, token, ROUTER, BigInt(amount), total, send);
-    const { tx } = await ask<{ tx: { to: Address; data: Hex } }>({ action: "leg", id: plan.id, leg: at });
-    const hash = await send(tx);
+    const { tx } = await askTrade<{ tx: { to: Address; data: Hex } }>({ action: "leg", id: plan.id, leg: at });
+    const trade = { account: useStore.getState().account!.id, id: plan.id, leg: at, hash: await send(tx) };
+    keepSent(trade);
     mark({ state: "confirming" });
     for (let tries = 0; tries < 4; tries++) {
-      const sent = await ask<{ state: "sent" | "filled" | "failed"; order: Order | null; symbol: string; desk?: Desk }>({ action: "sent", id: plan.id, leg: at, hash })
-        .catch((cause) => { if (tries === 3) throw cause; return null; });
+      const sent = await reportSent(trade).catch((cause) => { if (tries === 3) throw cause; return null; });
       if (sent?.desk) useStore.getState().apply(sent.desk);
       if (sent?.order) setOrder(sent.order);
       if (sent?.state === "filled") return mark({ state: "done", symbol: sent.symbol });

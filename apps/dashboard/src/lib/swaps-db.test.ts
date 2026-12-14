@@ -108,7 +108,7 @@ it("sells part of a position, then all of it", () => {
   fill(half, 0, { usdc: 24e6, stock: worth("NVDA", 25) });
   fill(half, 1, { usdc: 24e6, stock: worth("TSLA", 25) });
   expect(Math.abs(investedCents(buyer) - 5_025)).toBeLessThanOrEqual(1);
-  const rest = start("sell", ["NVDA", "TSLA"].map((symbol) => ({ ...leg(symbol, 25), share: 0.5, last: true })));
+  const rest = start("sell", ["NVDA", "TSLA"].map((symbol) => ({ ...leg(symbol, 25), share: 0.5 })));
   fill(rest, 0, { usdc: 24e6, stock: worth("NVDA", 25) });
   fill(rest, 1, { usdc: 24e6, stock: worth("TSLA", 25) });
   expect(lotsOf(buyer.id)).toEqual([]);
@@ -184,4 +184,15 @@ it("keeps another index's share of a stock when some of it was sent away before 
   // The trade has only just landed, so a balance read that lags behind it changes nothing.
   reconcileLots(buyer, lotsOf(buyer.id), wallets(10));
   expect(amounts(lotsOf(buyer.id))).toEqual([25, 50]);
+});
+
+it("keeps what was bought after a sale of everything was reviewed", () => {
+  buyBoth();
+  const everything = start("sell", ["NVDA", "TSLA"].map((symbol) => ({ ...leg(symbol, 50), share: 0.5 })));
+  buyBoth();
+  fill(everything, 0, { usdc: 49e6, stock: worth("NVDA", 50) });
+  fill(everything, 1, { usdc: 49e6, stock: worth("TSLA", 50) });
+  expect(lotsOf(buyer.id).map((lot) => lot.amount)).toEqual([worth("NVDA", 50), worth("TSLA", 50)]);
+  expect(Math.abs(investedCents(buyer) - 10_050)).toBeLessThanOrEqual(1);
+  expect(desk().held[indexId].tokens).toBeGreaterThan(0);
 });

@@ -163,9 +163,11 @@ describe("cards for one person", () => {
 
   it("lets only an account that linked the named wallet claim", () => {
     const card = send(sender, { only: wallet });
+    expect(readCard(card.code, friend, stocks).only).toEqual({ kind: "wallet", label: "0xa1a1…a1a1", yours: false });
     expect(() => claimCard(friend, card.code, stocks)).toThrow(/wallet 0xa1a1…a1a1/);
     saveWalletChallenge(friend, wallet as `0x${string}`, "challenge", Date.now() + 1000);
     linkWallet(friend, wallet as `0x${string}`, "challenge", []);
+    expect(readCard(card.code, friend, stocks).only).toMatchObject({ yours: true, wallet });
     expect(listCards(friend, stocks).waiting).toHaveLength(1);
     expect(claimCard(friend, card.code, stocks).claim).not.toBeNull();
   });

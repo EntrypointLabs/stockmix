@@ -118,7 +118,7 @@ async function reviewSell(user: UserRow, input: Extract<Action, { side: "sell" }
     if (!route || !stock || Number(route.amountOut) / 1e6 < worth * (1 - maxGap(stock)) - 0.02) return lot.symbol;
     return {
       symbol: lot.symbol, token: lot.token, amountIn: String(amountIn), fee: "0", price, quoted: String(route.amountOut),
-      share: whole ? worth / whole : 0, ...(input.fraction >= 1 && { last: true }),
+      share: whole ? worth / whole : 0,
     };
   });
   const legs = quotes.filter((quote) => typeof quote !== "string");

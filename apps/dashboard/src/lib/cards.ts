@@ -74,7 +74,7 @@ export type GiftCardView = {
   /** True once the sender has taken back whatever was unclaimed. */
   closed: boolean;
   /** Who the card is for, when only one person may claim it. The sender sees it in full, anyone else a hint. */
-  only: { kind: "email" | "wallet"; label: string; yours: boolean } | null;
+  only: { kind: "email" | "wallet"; label: string; yours: boolean; /** In full, once the reader has proved it's theirs. */ wallet?: `0x${string}` } | null;
   /** The card's link key address, when its shares are held by the MandateCards contract. */
   link: `0x${string}` | null;
   /** True when the reader sent this card. */

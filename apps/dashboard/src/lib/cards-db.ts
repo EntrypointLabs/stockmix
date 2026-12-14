@@ -77,7 +77,10 @@ function viewCard(row: Row, user: UserRow | null, stocks: Stock[], identity: Ide
     design: String(row.design) as CardDesign, to: String(row.recipient), from: String(row.sender_name), sender: String(row.handle),
     message: open ? String(row.message) : "", details: open ? JSON.parse(String(row.details)) as CardDetail[] : [], faces,
     createdAt: Number(row.created_at), closed: row.closed_at !== null, mine, link: row.link as GiftCardView["link"],
-    only: only ? { kind: row.only_email ? "email" : "wallet", yours, label: row.only_wallet ? short(only) : mine ? only : masked(only) } : null,
+    only: only ? {
+      kind: row.only_email ? "email" : "wallet", yours, label: row.only_wallet ? short(only) : mine ? only : masked(only),
+      ...(row.only_wallet && yours && { wallet: only as `0x${string}` }),
+    } : null,
     claim: claim ? { indexId: String(claim.index_id), at: Number(claim.at) } : null,
   };
 }

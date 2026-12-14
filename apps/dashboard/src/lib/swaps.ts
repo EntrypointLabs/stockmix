@@ -13,8 +13,6 @@ export type Leg = {
   quoted: string;
   /** This leg's part of the position being sold, 0 to 1. */
   share?: number;
-  /** Sells everything left, so nothing of this stock stays in the position. */
-  last?: boolean;
 };
 
 export type SwapReview = {

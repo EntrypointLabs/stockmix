@@ -85,7 +85,7 @@ export function startSwap(user: UserRow, input: {
     storedIndex(input.indexId);
     const abandoned = "SELECT id FROM swaps WHERE account_id = ? AND created_at < ? AND id NOT IN (SELECT swap_id FROM fills)";
     for (const sql of [`DELETE FROM holds WHERE swap_id IN (${abandoned})`, `DELETE FROM swaps WHERE id IN (${abandoned})`]) {
-      db().prepare(sql).run(user.id, now - 86_400_000);
+      db().prepare(sql).run(user.id, now - 30 * 86_400_000);
     }
     const position = db().prepare("SELECT units, cost_cents FROM positions WHERE account_id = ? AND index_id = ?").get(user.id, input.indexId);
     const added = db().prepare("INSERT OR IGNORE INTO swaps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
@@ -154,7 +154,7 @@ export function settleFill(user: UserRow, swap: Swap, legIndex: number, hash: He
 
     const key = [user.id, swap.wallet, swap.indexId, leg.symbol] as const;
     const lot = connection.prepare("SELECT amount FROM lots WHERE account_id = ? AND wallet = ? AND index_id = ? AND symbol = ?").get(...key);
-    const amount = leg.last ? BigInt(0) : BigInt(String(lot?.amount ?? 0)) + (swap.side === "buy" ? fill.stock : -fill.stock);
+    const amount = BigInt(String(lot?.amount ?? 0)) + (swap.side === "buy" ? fill.stock : -fill.stock);
     if (amount > BigInt(0)) {
       connection.prepare(`INSERT INTO lots VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(account_id, wallet, index_id, symbol) DO UPDATE SET amount = excluded.amount`)
         .run(...key, leg.token, String(amount));

@@ -50,7 +50,9 @@ export function CardOpening({ initial, startOpen }: { initial: GiftCardView; sta
     }
     const key = readCardKey(card.code);
     if (!key) throw new ChainError("This link is incomplete. Ask the sender for the full link.");
-    const { address } = await wallet.open({ browser: needsWallet });
+    // The link's key signs the claim, so a wallet that's already proved only has to be named, not opened.
+    const named = card.only?.wallet;
+    const address = named && named !== wallet.address?.toLowerCase() ? named : (await wallet.open({ browser: needsWallet })).address;
     return { action: "card-claim", code: card.code, onchain: { recipient: address.toLowerCase(), signature: await signCardClaim(key, address) } };
   }
 
