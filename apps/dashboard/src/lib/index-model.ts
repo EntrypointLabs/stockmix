@@ -214,6 +214,8 @@ export type Desk = {
   restricted?: boolean;
   /** The linked wallet `usdc` was read from, which buys are paid with. Only set when the app trades real stocks. */
   payFrom?: `0x${string}`;
+  /** USDC in all the linked wallets together. Only set when the app trades real stocks. */
+  cash?: number;
   /** True when the wallet balances couldn't be read, so `usdc` and `held` may be out of date. */
   balancesUnknown?: boolean;
 };

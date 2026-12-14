@@ -110,8 +110,14 @@ export function listCards(user: UserRow, stocks: Stock[], identity = UNPROVEN, n
 
 export function createCard(user: UserRow, input: NewCard, stocks: Stock[], now = Date.now()) {
   return atomic(() => {
-    const previous = db().prepare("SELECT code FROM cards WHERE request_id = ? AND sender_id = ?").get(input.requestId, user.id);
-    if (previous) return readCard(String(previous.code), user, stocks, UNPROVEN, now);
+    const only = input.only ? parseRecipient(input.only) : null;
+    const terms = [JSON.stringify(input.indexIds), input.cents, input.copies, only && "email" in only ? only.email : null, only && "wallet" in only ? only.wallet : null, input.link ?? null];
+    const previous = db().prepare("SELECT code, index_ids, cents, copies, only_email, only_wallet, link FROM cards WHERE request_id = ? AND sender_id = ?").get(input.requestId, user.id);
+    if (previous) {
+      const { code, ...made } = previous;
+      if (Object.values(made).some((value, i) => value !== terms[i])) throw new DeskError("This card was already sent with other details. You’ll find it under Cards.", 409);
+      return readCard(String(code), user, stocks, UNPROVEN, now);
+    }
     const indexes = input.indexIds.map(storedIndex);
     if (indexes.some((index) => priceOf(index, stocks) === null)) throw new DeskError("A quote is temporarily unavailable.");
     // The dearest creator fee among the indexes is set aside per card; the difference comes back on each claim.
@@ -122,7 +128,6 @@ export function createCard(user: UserRow, input: NewCard, stocks: Stock[], now =
       const debit = db().prepare("UPDATE accounts SET cents = cents - ? WHERE id = ? AND cents >= ?").run(total, user.id, total);
       if (!debit.changes) throw new DeskError("This costs more than your buying power.");
     }
-    const only = input.only ? parseRecipient(input.only) : null;
     const code = randomBytes(12).toString("base64url");
     db().prepare(`
       INSERT INTO cards (code, request_id, sender_id, index_ids, cents, fee_cents, copies, remaining, design, recipient, sender_name, message, details, created_at,

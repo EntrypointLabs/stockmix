@@ -5,11 +5,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Address } from "viem";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 import { saveCardKey } from "@/lib/card-key";
-import { CARD_CENTS, CARD_DESIGNS, cardFace, MAX_CARD_COPIES, MAX_CARD_DETAILS, MAX_CARD_INDEXES, parseRecipient, type CardDesign, type CardDetail, type GiftCardView } from "@/lib/cards";
+import { CARD_CENTS, CARD_DESIGNS, cardFace, MAX_CARD_COPIES, MAX_CARD_DETAILS, MAX_CARD_INDEXES, parseRecipient, type CardDesign, type CardDetail, type GiftCardView, type NewCard } from "@/lib/cards";
 import { chainCardsReady, ChainError, createChainCard, describeError, readVault, usdcBalance, vaultFor, type VaultState } from "@/lib/chain";
 import { usd } from "@/lib/format";
 import { creatorFeeCents } from "@/lib/index-model";
 import { useMarket } from "@/lib/market";
+import { ServerError } from "@/lib/server-error";
 import { useStore } from "@/lib/store";
 import type { Stock } from "@/lib/universe";
 import { SignInLink } from "./auth-shell";
@@ -24,6 +25,9 @@ const STEPS = ["Fill it", "Make it theirs", "Send it"];
 const AMOUNTS = ["10", "25", "50"];
 const FIELD = "h-12 w-full rounded-xl border border-line bg-paper px-3.5 text-[15px] outline-none placeholder:text-ink-3 focus:border-brand";
 const NEXT = "h-11 rounded-full bg-brand px-6 text-[15px] font-semibold text-white transition-colors hover:bg-brand-deep disabled:bg-tray disabled:text-ink-3";
+
+/** Whether the server looked at the card and turned it down, so it doesn't exist. Any other failure leaves that unknown. */
+const refused = (error: unknown) => error instanceof ServerError && [400, 404, 409].includes(error.status ?? 0);
 
 export function CardBuilder({ stocks, startWith }: { stocks: Stock[]; startWith: string | null }) {
   const { ready, account, restricted, indexes, usdc, error: deskError } = useStore();
@@ -41,7 +45,8 @@ export function CardBuilder({ stocks, startWith }: { stocks: Stock[]; startWith:
   const [personal, setPersonal] = useState(false);
   const [person, setPerson] = useState("");
   const [payWith, setPayWith] = useState<"cash" | "wallet" | null>(null);
-  const [requestId, setRequestId] = useState("");
+  /** A payment whose answer never arrived, so the card may or may not exist. */
+  const [unsure, setUnsure] = useState<NewCard | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState<GiftCardView | null>(null);
@@ -82,22 +87,41 @@ export function CardBuilder({ stocks, startWith }: { stocks: Stock[]; startWith:
     window.scrollTo(0, 0);
   }
 
+  const create = async (card: NewCard) => (await transact<{ card: GiftCardView }>({ action: "card-create", card })).card;
+
+  /**
+   * Finds out what became of an unanswered payment by sending it again unchanged, which never pays twice. Returns that
+   * card if it's the one to show. If the sender has since changed it, it is taken back so a new one can be made.
+   */
+  async function settle(payment: NewCard, unchanged: boolean) {
+    const made = await create(payment).catch((cause) => { if (refused(cause)) return null; throw cause; });
+    if (made && !made.closed) {
+      if (unchanged || made.remaining < made.copies) return made;
+      await transact({ action: "card-take-back", code: made.code });
+    }
+    setUnsure(null);
+    return null;
+  }
+
   async function send() {
-    // A payment from the wallet is confirmed on Base, so each attempt is a new card with a new key.
-    const id = fromWallet ? crypto.randomUUID() : requestId || crypto.randomUUID();
-    if (!fromWallet) setRequestId(id);
     setBusy(true); setError("");
-    const create = (link: string | null) => transact<{ card: GiftCardView }>({ action: "card-create", card: {
-      requestId: id, indexIds: inside, cents, copies: people, design, to: card.to, from: card.from, message: card.message,
-      details: filledDetails, feeCents, only: personal ? person.trim() : null, link,
-    } });
+    const wanted: NewCard = {
+      requestId: crypto.randomUUID(), indexIds: inside, cents, copies: people, design, to: card.to, from: card.from, message: card.message,
+      details: filledDetails, feeCents, only: personal ? person.trim() : null, link: null,
+    };
     try {
-      if (!fromWallet) { finish((await create(null)).card); return; }
+      const earlier = unsure && await settle(unsure, !fromWallet && JSON.stringify({ ...wanted, requestId: "" }) === JSON.stringify({ ...unsure, requestId: "" }));
+      if (earlier) { finish(earlier); return; }
+      if (!fromWallet) {
+        try { finish(await create(wanted)); }
+        catch (cause) { if (!refused(cause)) setUnsure(wanted); throw cause; }
+        return;
+      }
       const key = generatePrivateKey();
       const link = privateKeyToAddress(key);
       const { client, address } = await wallet.open({ gas: true });
       if (await usdcBalance(address) * 100 < cents) throw new ChainError("Your wallet doesn’t have enough USDC for this card.");
-      const { card: draft } = await create(link);
+      const draft = await create({ ...wanted, link });
       // The key exists nowhere else, so a card paid for without it could never be opened.
       if (!saveCardKey(draft.code, key)) throw new ChainError("This browser can’t save the card’s link, so nothing was paid. Leave private browsing or free up space, then try again.");
       await createChainCard(client, { indexId: inside[0], vault: onchain!.vault, cents, link, design, details: filledDetails, only });

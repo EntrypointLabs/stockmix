@@ -231,7 +231,11 @@ export async function withBalances(user: UserRow, desk: Desk, stocks: Stock[]): 
   try {
     const [held, balances] = await Promise.all([onlyHeld(lots), readBalances(wallets.map((wallet) => ({ token: USDC, wallet })))]);
     const richest = balances.reduce((best, balance, i) => balance > balances[best] ? i : best, 0);
-    return { ...withWalletHoldings(desk, held, Math.floor(Number(balances[richest] ?? ZERO) / 1e4) / 100, stocks), payFrom: wallets[richest] };
+    const dollars = (amount: bigint) => Math.floor(Number(amount) / 1e4) / 100;
+    return {
+      ...withWalletHoldings(desk, held, dollars(balances[richest] ?? ZERO), stocks),
+      payFrom: wallets[richest], cash: dollars(balances.reduce((sum, balance) => sum + balance, ZERO)),
+    };
   } catch {
     return { ...withWalletHoldings(desk, lots, 0, stocks), balancesUnknown: true };
   }

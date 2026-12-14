@@ -42,7 +42,8 @@ export function useOrder(indexId: string) {
   async function open(side: OrderInput["side"]) {
     const { payFrom } = useStore.getState();
     const from = side === "sell" ? seller?.address : payFrom;
-    const outside = Boolean(own && from && from !== own);
+    const stockmix = (await wallet.ownAddress())?.toLowerCase();
+    const outside = Boolean(stockmix && from && from !== stockmix);
     if (outside && side === "sell" && !hasWallet()) throw new ChainError(`These stocks are in your wallet ${short(from!)}. Open Stockmix in a browser that has it.`);
     const next = await wallet.open({ browser: outside && hasWallet() });
     // The amount was worked out from this wallet's part of the position, so another one would sell the wrong amount.

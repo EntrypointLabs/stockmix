@@ -58,6 +58,8 @@ describe("gift cards", () => {
   it("pays for a retried request once", () => {
     const requestId = randomUUID();
     expect(send(sender, { requestId }).code).toBe(send(sender, { requestId }).code);
+    expect(() => send(sender, { requestId, only: "friend@example.com" })).toThrow("other details");
+    expect(() => send(sender, { requestId, cents: 1000 })).toThrow("other details");
     expect(cash(sender)).toBe(997_500);
   });
 

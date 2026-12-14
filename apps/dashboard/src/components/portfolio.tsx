@@ -22,7 +22,7 @@ export function Portfolio({ stocks }: { stocks: Stock[] }) {
   const ready = useStore((s) => s.ready);
   const account = useStore((s) => s.account);
   const error = useStore((s) => s.error);
-  const usdc = useStore((s) => s.usdc);
+  const usdc = useStore((s) => s.cash ?? s.usdc);
   const held = useStore((s) => s.held);
   const indexes = useStore((s) => s.indexes);
   const { stats } = useMarket(stocks);
