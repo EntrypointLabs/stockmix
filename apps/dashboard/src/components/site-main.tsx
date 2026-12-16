@@ -5,7 +5,7 @@ import { isLightOnly } from "./mode";
 import { SIDEBAR } from "./nav";
 
 /** Pages laid out edge to edge in panels split by hairlines, as Coinbase Advanced does. */
-const FULL_BLEED = new Set(["/portfolio", "/transfer", "/orders", "/feed", "/cards", "/cards/new"]);
+const FULL_BLEED = new Set(["/portfolio", "/transfer", "/orders", "/feed", "/cards", "/cards/new", "/solana"]);
 
 export function SiteMain({ children }: { children: React.ReactNode }) {
   const path = usePathname();

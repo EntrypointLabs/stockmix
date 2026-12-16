@@ -1,6 +1,10 @@
 "use client";
 
 import { PrivyProvider, useAddFunds, useCreateWallet, usePrivy, useSendTransaction, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
+import {
+  useCreateWallet as useCreateSolanaWallet, useSignTransaction, useWallets as useSolanaWallets,
+  type ConnectedStandardSolanaWallet,
+} from "@privy-io/react-auth/solana";
 import { useEffect, useRef } from "react";
 import type { Address, EIP1193Provider } from "viem";
 import { chain } from "@/lib/network";
@@ -32,15 +36,49 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
   const { sendTransaction } = useSendTransaction();
   const transact = useRef(sendTransaction);
   useEffect(() => { transact.current = sendTransaction; }, [sendTransaction]);
+  const { wallets: solanaWallets } = useSolanaWallets();
+  const solanaWallet = solanaWallets.find((item) => item.standardWallet.name === "Privy");
+  const solanaAddress = solanaWallet?.address ?? null;
+  const latestSolana = useRef<ConnectedStandardSolanaWallet | undefined>(solanaWallet);
+  useEffect(() => { latestSolana.current = solanaWallet; }, [solanaWallet]);
+  const { createWallet: createSolanaWallet } = useCreateSolanaWallet();
+  const createSolana = useRef(createSolanaWallet);
+  useEffect(() => { createSolana.current = createSolanaWallet; }, [createSolanaWallet]);
+  const { signTransaction } = useSignTransaction();
+  const signSolana = useRef(signTransaction);
+  useEffect(() => { signSolana.current = signTransaction; }, [signTransaction]);
+  const opening = useRef<Promise<ConnectedStandardSolanaWallet> | null>(null);
 
   const loaded = ready && walletsReady;
   const signedIn = loaded && authenticated;
   const address = (wallet?.address ?? null) as Address | null;
   useEffect(() => {
+    const openSolana = () => opening.current ??= (async () => {
+      // Creating fails when the wallet already exists and is still loading, which the wait below covers.
+      if (!latestSolana.current) await createSolana.current().catch(() => {});
+      for (let tries = 0; !latestSolana.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
+      if (!latestSolana.current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
+      return latestSolana.current;
+    })().finally(() => { opening.current = null; });
     report({
       ready: loaded, signedIn, address,
       logout: () => end.current(),
+      solana: {
+        address: solanaAddress,
+        open: async () => (await openSolana()).address,
+        async sign(transaction) {
+          const { signedTransaction } = await signSolana.current({ transaction, wallet: await openSolana(), chain: "solana:mainnet" });
+          return signedTransaction;
+        },
+      },
       async addFunds(network, asset) {
+        if (network.startsWith("solana:")) {
+          await fund.current({
+            destination: { address: (await openSolana()).address, chain: network, asset },
+            fiat: { environment: "production", source: { defaultAsset: "usd" } },
+          });
+          return;
+        }
         if (!latest.current) await create.current();
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
         if (!latest.current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
@@ -68,6 +106,6 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
         return { provider: await current.getEthereumProvider() as EIP1193Provider, address: current.address as Address };
       },
     });
-  }, [report, loaded, signedIn, address]);
+  }, [report, loaded, signedIn, address, solanaAddress]);
   return null;
 }

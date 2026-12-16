@@ -21,6 +21,14 @@ export type EmbeddedWallet = {
   logout: () => Promise<void>;
   /** Opens Privy's Add funds sheet (card, exchange or transfer) to send `asset` to this wallet on `chain` (CAIP-2). */
   addFunds: (chain: `${string}:${string}`, asset: string) => Promise<void>;
+  /** The same sign-in's wallet on Solana. */
+  solana: {
+    address: string | null;
+    /** Creates the Solana wallet if the user doesn't have one yet, and returns its address. */
+    open: () => Promise<string>;
+    /** Signs a serialized transaction and returns it signed. */
+    sign: (transaction: Uint8Array) => Promise<Uint8Array>;
+  };
 };
 
 /** On once gas sponsorship is set up for Base in the Privy dashboard. Until then the wallet pays its own fees in ETH. */
@@ -36,7 +44,7 @@ export function EmbeddedWalletProvider({ appId, children }: { appId: string; chi
   const [wallet, setWallet] = useState<EmbeddedWallet | null>(null);
   // Ignore reports that change nothing, so a noisy source can never loop the page.
   const report = useCallback((next: EmbeddedWallet) => setWallet((current) =>
-    current && current.ready === next.ready && current.signedIn === next.signedIn && current.address === next.address ? current : next), []);
+    current && current.ready === next.ready && current.signedIn === next.signedIn && current.address === next.address && current.solana.address === next.solana.address ? current : next), []);
   return <Context.Provider value={appId ? wallet : undefined}>{children}{appId && <Source appId={appId} report={report} />}{LIVE && appId && <AutoLink />}</Context.Provider>;
 }
 

@@ -18,7 +18,7 @@ const EVENT = "mandate-mode";
 /** Pages that belong to one section. Others keep whichever section the visitor was last in. */
 export function modeForPath(path: string): Mode | null {
   if (path === "/creator" || path.startsWith("/creator/") || path === "/create") return "creator";
-  if (path === "/portfolio" || path === "/orders" || path === "/feed" || path === "/transfer" || path === "/cards" || path.startsWith("/cards/")) return "invest";
+  if (path === "/portfolio" || path === "/orders" || path === "/feed" || path === "/transfer" || path === "/cards" || path.startsWith("/cards/") || path === "/solana") return "invest";
   return null;
 }
 
@@ -30,7 +30,7 @@ export const isLightOnly = (path: string) => LIGHT_ONLY.has(path) || path.starts
 /** Inline script for <head>: sets section and theme before first paint so a Creator page never flashes white. */
 export const MODE_BOOT = `(function(){try{var p=location.pathname,d=document.documentElement;
 if(p==="/"||p==="/account"||p==="/welcome"||p==="/offline"||p.indexOf("/c/")===0)return;
-var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":(p==="/portfolio"||p==="/orders"||p==="/feed"||p==="/transfer"||p==="/cards"||p.indexOf("/cards/")===0)?"invest":localStorage.getItem("${KEY}");
+var m=(p==="/create"||p==="/creator"||p.indexOf("/creator/")===0)?"creator":(p==="/portfolio"||p==="/orders"||p==="/feed"||p==="/transfer"||p==="/cards"||p.indexOf("/cards/")===0||p==="/solana")?"invest":localStorage.getItem("${KEY}");
 if(m==="creator"){d.dataset.mode="creator";d.dataset.theme="dark";}else d.dataset.theme="light";}catch(e){}})();`;
 
 function read(): Mode {

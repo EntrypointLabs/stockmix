@@ -21,6 +21,7 @@ const INVEST: Item[] = [
   { href: "/feed", label: "Feed", icon: <FeedIcon /> },
   ...(LIVE ? [] : [{ href: "/cards", label: "Cards", icon: <CardIcon /> }]),
   { href: "/orders", label: "Orders", icon: <ListIcon /> },
+  { href: "/solana", label: "Solana", icon: <SolanaMark /> },
 ];
 const CREATOR: Item[] = [
   { href: "/creator", label: "Studio", icon: <ChartIcon /> },
@@ -48,6 +49,7 @@ function title(path: string, indexName?: string) {
   if (path === "/feed") return "Feed";
   if (path === "/cards") return "Cards";
   if (path === "/cards/new") return "Send a card";
+  if (path === "/solana") return "Solana";
   if (path === "/transfer") return "Transfer";
   if (path === "/creator") return "Studio";
   if (path === "/create") return "New index";
@@ -200,6 +202,10 @@ export function Mark({ size = 20 }: { size?: number }) {
 }
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+function SolanaMark() {
+  // eslint-disable-next-line @next/next/no-img-element -- Solana's own mark, a static SVG
+  return <img src="/brand/solana-mark.svg" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />;
+}
 function PieIcon() { return <svg {...icon}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>; }
 function BarsIcon() { return <svg {...icon}><path d="M6 20V9M12 20V4M18 20v-7" /></svg>; }
 function ListIcon() { return <svg {...icon}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>; }
