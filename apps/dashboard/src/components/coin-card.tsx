@@ -26,7 +26,7 @@ export function CoinCard({ index, mine }: { index: Index; mine: boolean }) {
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       const next: Reply = document.hidden ? { stats: null, unavailable: true }
-        : await fetch(`/api/coin?indexId=${encodeURIComponent(index.id)}`).then((response) => response.json() as Promise<Reply>, () => ({ stats: null, unavailable: true }));
+        : await fetch(`/api/coin?indexId=${encodeURIComponent(index.id)}`).then((response) => response.json() as Promise<Reply>).catch((): Reply => ({ stats: null, unavailable: true }));
       if (!live) return;
       // A hidden tab skips the request, and a failed one keeps the figures already on screen.
       if (!document.hidden) setReply((current) => !next.stats && current?.stats ? current : next);
