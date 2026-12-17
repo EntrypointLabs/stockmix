@@ -24,7 +24,9 @@ export async function execute(signedTransaction: string, requestId: string) {
     cache: "no-store",
     signal: AbortSignal.timeout(60_000),
   });
-  const body = await response.json() as { status?: "Success" | "Failed"; signature?: string; error?: string };
+  const body = await response.json() as {
+    status?: "Success" | "Failed"; signature?: string; error?: string; totalInputAmount?: string; totalOutputAmount?: string;
+  };
   if (!response.ok) throw new Error(body.error ?? `Jupiter answered ${response.status}`);
   return body;
 }

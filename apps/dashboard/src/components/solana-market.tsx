@@ -31,7 +31,7 @@ export function SolanaMarket({ stocks }: { stocks: SolanaStock[] }) {
 
   async function build(event: FormEvent) {
     event.preventDefault();
-    if (!text.trim() || building || basketOrder.checking) return;
+    if (!text.trim() || building || basketOrder.busy || basketOrder.checking) return;
     setBuilding(true);
     const read = await fetch("/api/interpret", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, chain: "solana" }),
@@ -79,7 +79,7 @@ export function SolanaMarket({ stocks }: { stocks: SolanaStock[] }) {
           Token controls are read from Solana.
         </p>
       </div>
-      <SolanaTicket order={basketOrder} count={holdings.length} />
+      <SolanaTicket order={basketOrder} count={holdings.length} locked={building} />
     </div>
   );
 }
@@ -148,7 +148,6 @@ function Holdings({ holdings, cash, fills }: { holdings: Row[]; cash: number; fi
                   {fill?.state === "buying" ? "Buying…" : fill?.state === "checking" ? "Confirming…" : fill?.state === "done" ? "Bought" : fill?.state === "failed" ? "Failed" : VERDICT[verdict].label}
                 </span>
               </button>
-              {fill?.state === "checking" && <p role="status" className="px-4 pb-3 text-[13px] text-ink-3 sm:px-5">This swap may have gone through, so it’s confirmed on Solana before anything else is bought.</p>}
               {fill?.state === "failed" && <p role="alert" className="px-4 pb-3 text-[13px] text-down sm:px-5">{fill.error}</p>}
               {fill?.state === "done" && (
                 <p className="px-4 pb-3 text-[13px] text-ink-3 sm:px-5">

@@ -49,9 +49,24 @@ async function settle(signedTransaction: string) {
   return null;
 }
 
+type Sent = { signedTransaction: string; shares: number; price: number };
+
+// Swaps are saved per wallet before they're sent, so a reload while one is unconfirmed can't lead to buying it again.
+const savedKey = (owner: string) => `stockmix:solana:unconfirmed:${owner}`;
+
+function savedSwaps(owner: string): Record<string, Sent> {
+  try { return JSON.parse(localStorage.getItem(savedKey(owner)) ?? "{}") as Record<string, Sent>; } catch { return {}; }
+}
+
+function saveSwap(owner: string, symbol: string, sent: Sent | null) {
+  const all = savedSwaps(owner);
+  if (sent) all[symbol] = sent; else delete all[symbol];
+  try { localStorage.setItem(savedKey(owner), JSON.stringify(all)); } catch {}
+}
+
 /**
  * Buys a basket one swap at a time, stopping at the first failure so nothing is bought twice on a retry. A swap whose
- * result is unknown is followed until it lands or expires, and is checked again before anything else is bought.
+ * result is unknown is followed until it lands or expires, and is confirmed before anything else is bought.
  */
 export function useBasketOrder(holdings: Holding[]) {
   const wallet = useEmbeddedWallet();
@@ -75,6 +90,13 @@ export function useBasketOrder(holdings: Holding[]) {
   }, [wallet, address]);
 
   useEffect(() => {
+    if (!address) return;
+    const saved = Object.entries(savedSwaps(address)).map(([symbol, sent]) => [symbol, { state: "checking" as const, ...sent }]);
+    const restore = setTimeout(() => { if (saved.length) setFills((current) => ({ ...Object.fromEntries(saved), ...current })); }, 0);
+    return () => clearTimeout(restore);
+  }, [address]);
+
+  useEffect(() => {
     const poll = () => void refresh();
     const first = setTimeout(poll, 0);
     const timer = setInterval(poll, 15_000);
@@ -90,36 +112,48 @@ export function useBasketOrder(holdings: Holding[]) {
   const blocker = holdings.find((h) => !canBuy(verdictFor(h.stock).verdict));
 
   async function buy() {
-    if (busy || !wallet) return;
+    if (busy || !wallet || !address) return;
     setBusy(true);
-    for (const { symbol, weight, stock } of left) {
-      const set = (fill: Fill) => setFills((current) => ({ ...current, [symbol]: fill }));
-      const earlier = fills[symbol];
-      try {
-        let sent = earlier?.state === "checking" ? earlier : null;
-        if (!sent) {
-          set({ state: "buying" });
+    const owner = address;
+    const set = (symbol: string, fill: Fill) => setFills((current) => ({ ...current, [symbol]: fill }));
+    /** Waits for a sent swap's outcome; true only once it has landed. */
+    const confirm = async (symbol: string, sent: Sent) => {
+      set(symbol, { state: "checking", ...sent });
+      const status = await settle(sent.signedTransaction);
+      if (!status) return false;
+      saveSwap(owner, symbol, null);
+      set(symbol, status.state === "landed"
+        ? { state: "done", signature: status.signature, shares: sent.shares, price: sent.price }
+        : { state: "failed", error: "The swap didn’t go through. Nothing was charged for it." });
+      return status.state === "landed";
+    };
+
+    const unconfirmed = Object.entries(fills).flatMap(([symbol, fill]) => fill.state === "checking" ? [{ symbol, fill }] : []);
+    if (unconfirmed.length) {
+      for (const { symbol, fill: { signedTransaction, shares, price } } of unconfirmed) await confirm(symbol, { signedTransaction, shares, price });
+    } else {
+      for (const { symbol, weight, stock } of left) {
+        try {
+          set(symbol, { state: "buying" });
           const taker = await wallet.solana.open();
           const quote = await post<{ transaction: string; requestId: string; shares: number; price: number }>(
             "/api/solana/order", { mint: stock.address, usdc: Math.floor(total * weight * 1e6) / 1e6, taker });
-          const signedTransaction = toBase64(await wallet.solana.sign(toBytes(quote.transaction)));
+          const sent = { signedTransaction: toBase64(await wallet.solana.sign(toBytes(quote.transaction))), shares: quote.shares, price: quote.price };
+          saveSwap(owner, symbol, sent);
+          let filled: { signature: string; shares?: number; price?: number };
           try {
-            const { signature } = await post<{ signature: string }>("/api/solana/execute", { signedTransaction, requestId: quote.requestId });
-            set({ state: "done", signature, shares: quote.shares, price: quote.price });
-            continue;
+            filled = await post("/api/solana/execute", { signedTransaction: sent.signedTransaction, requestId: quote.requestId, mint: stock.address });
           } catch (error) {
-            if (!(error instanceof OrderError && error.unsure)) throw error;
-            sent = { state: "checking", signedTransaction, shares: quote.shares, price: quote.price };
+            if (!(error instanceof OrderError && error.unsure)) { saveSwap(owner, symbol, null); throw error; }
+            if (await confirm(symbol, sent)) continue;
+            break;
           }
+          saveSwap(owner, symbol, null);
+          set(symbol, { state: "done", signature: filled.signature, shares: filled.shares ?? sent.shares, price: filled.price ?? sent.price });
+        } catch (error) {
+          set(symbol, { state: "failed", error: error instanceof Error ? error.message : "Something went wrong. Try again." });
+          break;
         }
-        set(sent);
-        const status = await settle(sent.signedTransaction);
-        if (!status) break;
-        if (status.state === "failed") throw new Error("The swap didn’t go through. Nothing was charged for it.");
-        set({ state: "done", signature: status.signature, shares: sent.shares, price: sent.price });
-      } catch (error) {
-        set({ state: "failed", error: error instanceof Error ? error.message : "Something went wrong. Try again." });
-        break;
       }
     }
     setBusy(false);
@@ -134,7 +168,7 @@ export function useBasketOrder(holdings: Holding[]) {
   };
 }
 
-export function SolanaTicket({ order, count }: { order: ReturnType<typeof useBasketOrder>; count: number }) {
+export function SolanaTicket({ order, count, locked }: { order: ReturnType<typeof useBasketOrder>; count: number; locked: boolean }) {
   const wallet = useEmbeddedWallet();
   const account = useStore((s) => s.account);
   const ready = useStore((s) => s.ready);
@@ -161,7 +195,7 @@ export function SolanaTicket({ order, count }: { order: ReturnType<typeof useBas
           <label htmlFor="solana-amount" className="text-[13px] font-medium text-ink-3">Amount</label>
           <div className="mt-1.5 flex items-baseline gap-2 rounded-xl border border-line px-4 py-3 focus-within:border-brand">
             <span aria-hidden className="text-[28px] font-semibold text-ink-3">$</span>
-            <input id="solana-amount" inputMode="decimal" value={order.amount} disabled={busy || checking}
+            <input id="solana-amount" inputMode="decimal" value={order.amount} disabled={locked || busy || checking}
               onChange={(e) => { if (/^\d{0,5}(\.\d{0,2})?$/.test(e.target.value)) { order.setAmount(e.target.value); order.reset(); } }}
               className="num w-full min-w-0 bg-transparent text-[28px] font-semibold outline-none" />
             <span className="text-[13px] font-semibold text-ink-3">USDC</span>
@@ -173,10 +207,11 @@ export function SolanaTicket({ order, count }: { order: ReturnType<typeof useBas
           : wallet === undefined ? <button type="button" disabled className={BUY_BUTTON}>Sign-in isn’t set up here</button>
           : !signedIn ? <SignInLink next="/solana" className={`${BUY_BUTTON} grid place-items-center`}>Sign in to buy</SignInLink>
           : short && !complete && !checking ? <button type="button" className={BUY_BUTTON} aria-expanded={funding} onClick={() => setFunding(!funding)}>Add USDC</button>
-          : <button type="button" className={BUY_BUTTON} disabled={busy || complete || Boolean(problem) || !count || !balances} onClick={() => void order.buy()}>{label}</button>}
+          : <button type="button" className={BUY_BUTTON} disabled={locked || busy || (!checking && (complete || Boolean(problem) || !count || !balances))} onClick={() => void order.buy()}>{label}</button>}
         </div>
 
-        {problem && <p role="status" className="text-[13px] text-ink-3">{problem}</p>}
+        {checking && !busy ? <p role="status" className="text-[13px] text-ink-3">An earlier swap may have gone through, so it’s confirmed before anything else is bought.</p>
+          : problem && <p role="status" className="text-[13px] text-ink-3">{problem}</p>}
         {signedIn && balances && (
           <p className="num text-[13px] text-ink-3">
             You have {usd(balances.usdc)} USDC and {balances.sol.toFixed(4)} SOL for network fees.
