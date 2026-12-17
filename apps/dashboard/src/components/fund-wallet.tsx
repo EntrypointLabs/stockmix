@@ -6,6 +6,7 @@ import type { Address, WalletClient } from "viem";
 import { CHAIN_ID, ChainError, MIN_GAS, connectWallet, describeError, faucet, gasBalance, usdcAddress, usdcReady, usdcBalance } from "@/lib/chain";
 import { usd } from "@/lib/format";
 import { chain, LIVE } from "@/lib/network";
+import { USDC_MINT } from "@/lib/solana/config";
 import { useStore } from "@/lib/store";
 import QRCode from "qrcode";
 import { SignInLink } from "./auth-shell";
@@ -13,10 +14,10 @@ import { PrivyBadge } from "./privy-badge";
 import { WalletSkeleton } from "./skeletons";
 import { useEmbeddedWallet } from "./embedded-wallet";
 
-/** Networks a Stockmix wallet can be funded on. Only Base is live; the picker is built for more. */
+/** Networks a Stockmix wallet can be funded on. */
 const NETWORKS = [
   { id: "base", name: chain.name, logo: "/brand/base-square.svg", live: true },
-  { id: "solana", name: "Solana", logo: "/brand/solana-mark.svg", live: false },
+  { id: "solana", name: "Solana", logo: "/brand/solana-mark.svg", live: true },
 ] as const;
 
 const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -25,47 +26,60 @@ const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)
  * Funds the signed-in user's Privy wallet: pick a network, see the USDC balance and deposit address, then add funds
  * through Privy's sheet (card, exchange or another wallet) or, on the test network, mint test USDC. No outside wallet to connect.
  */
-export function FundWallet({ next = "/transfer", compact = false }: { next?: string; compact?: boolean }) {
+export function FundWallet({ next = "/transfer", compact = false, initial = "base" }: {
+  next?: string; compact?: boolean; initial?: (typeof NETWORKS)[number]["id"];
+}) {
   const wallet = useEmbeddedWallet();
   const account = useStore((s) => s.account);
   const ready = useStore((s) => s.ready);
   const linked = useStore((s) => s.wallets);
   const transact = useStore((s) => s.transact);
-  const [network, setNetwork] = useState<(typeof NETWORKS)[number]["id"]>("base");
-  const [balance, setBalance] = useState<number | null>(null);
+  const [network, setNetwork] = useState<(typeof NETWORKS)[number]["id"]>(initial);
+  const [read, setRead] = useState<{ owner: string; usdc: number } | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [qr, setQr] = useState("");
-  const address = wallet?.address ?? null;
+  const [qr, setQr] = useState<{ address: string; svg: string } | null>(null);
+  const solana = network === "solana";
+  const address = (solana ? wallet?.solana.address : wallet?.address) ?? null;
+  const balance = read && read.owner === address ? read.usdc : null;
+  const code = qr && qr.address === address ? qr.svg : "";
+  const chainName = NETWORKS.find((item) => item.id === network)!.name;
   const signedIn = Boolean(wallet?.signedIn && account);
 
-  const refresh = useCallback(async (target: Address) => {
+  const refresh = useCallback(async (target: string) => {
+    if (solana) {
+      const response = await fetch(`/api/solana/wallet?owner=${target}`).catch(() => null);
+      if (!response?.ok) { setError("Couldn’t reach Solana."); return; }
+      setRead({ owner: target, usdc: (await response.json() as { usdc: number }).usdc });
+      return;
+    }
     if (!usdcReady) return;
-    try { setBalance(await usdcBalance(target)); } catch { setError(`Couldn’t reach ${chain.name}.`); }
-  }, []);
+    try { setRead({ owner: target, usdc: await usdcBalance(target as Address) }); } catch { setError(`Couldn’t reach ${chain.name}.`); }
+  }, [solana]);
 
   // A new user may not have a wallet yet: open (and create) it so there is an address to show.
   useEffect(() => {
-    if (signedIn && !address && wallet) void wallet.connect().catch(() => {});
-  }, [signedIn, address, wallet]);
+    if (!signedIn || address || !wallet) return;
+    void (solana ? wallet.solana.open() : wallet.connect()).catch(() => {});
+  }, [signedIn, address, wallet, solana]);
 
   // The standard receive QR: the bare address, which every wallet and exchange app can scan.
   useEffect(() => {
     if (!address) return;
     let live = true;
     QRCode.toString(address, { type: "svg", margin: 0, errorCorrectionLevel: "H", color: { dark: "#0a0b0d", light: "#ffffff" } })
-      .then((svg) => { if (live) setQr(svg); }, () => {});
+      .then((svg) => { if (live) setQr({ address, svg }); }, () => {});
     return () => { live = false; };
   }, [address]);
 
   useEffect(() => {
     if (!address) return;
     let live = true;
-    const read = () => { if (live) void refresh(address); };
-    read();
+    const poll = () => { if (live) void refresh(address); };
+    poll();
     // Card and exchange deposits land a little later, so keep the balance fresh while the page is open.
-    const timer = setInterval(read, 15_000);
+    const timer = setInterval(poll, 15_000);
     return () => { live = false; clearInterval(timer); };
   }, [address, refresh]);
 
@@ -90,10 +104,11 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
   const live = NETWORKS.find((item) => item.id === network)!.live;
 
   async function addFunds() {
-    if (busy || !usdcAddress) return;
+    const asset = solana ? USDC_MINT : usdcAddress;
+    if (busy || !asset) return;
     setBusy("add"); setError("");
     try {
-      await wallet!.addFunds(CHAIN_ID, usdcAddress);
+      await wallet!.addFunds(solana ? "solana:mainnet" : CHAIN_ID, asset);
       if (address) await refresh(address);
     } catch (cause) {
       setError(cause instanceof Error && /closed|cancel/i.test(cause.message) ? "" : describeError(cause));
@@ -170,17 +185,17 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
       {balanceCard}
       {live && (
         <div className="grid gap-2">
-          <button type="button" className="auth-primary" disabled={!!busy || !usdcReady} onClick={() => void addFunds()}>
+          <button type="button" className="auth-primary" disabled={!!busy || !(solana || usdcReady)} onClick={() => void addFunds()}>
             {busy === "add" ? "Opening…" : "Add funds"}
           </button>
-          {!LIVE && (
+          {!LIVE && !solana && (
             <button type="button" className="auth-text-button mx-auto text-[13px] text-ink-2" disabled={!!busy || !usdcReady} onClick={() => void testUsdc()}>
               {busy === "faucet" ? "Minting…" : "Get 1,000 test USDC"}
             </button>
           )}
         </div>
       )}
-      {address && <p className="text-center text-[13px] text-ink-3">Wallet {short(address)} · {chain.name}</p>}
+      {address && <p className="text-center text-[13px] text-ink-3">Wallet {short(address)} on {chainName}</p>}
       {error && <p role="alert" className="text-[13px] text-down">{error}</p>}
       <PrivyBadge />
     </div>
@@ -192,7 +207,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
         {balanceCard}
         {networkPicker}
         {live && (
-          <button type="button" className="auth-primary" disabled={!!busy || !usdcReady} onClick={() => void addFunds()}>
+          <button type="button" className="auth-primary" disabled={!!busy || !(solana || usdcReady)} onClick={() => void addFunds()}>
             {busy === "add" ? "Opening…" : "Add funds"}
           </button>
         )}
@@ -204,9 +219,9 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
         <p className="mb-3 text-[13px] font-medium text-ink-3">Receive USDC</p>
         <div className="flex flex-col items-center gap-4">
           <div className="relative grid h-[184px] w-[184px] place-items-center rounded-xl border border-line bg-white p-3">
-            {qr ? <span className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-label="QR code of your deposit address" role="img" dangerouslySetInnerHTML={{ __html: qr }} />
+            {code ? <span className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-label="QR code of your deposit address" role="img" dangerouslySetInnerHTML={{ __html: code }} />
               : <span className="text-[12px] text-[#5b616e]">Creating your wallet…</span>}
-            {qr && <Image src="/brand/usdc.svg" alt="" width={36} height={36} className="absolute h-9 w-9 rounded-full ring-4 ring-white" />}
+            {code && <Image src="/brand/usdc.svg" alt="" width={36} height={36} className="absolute h-9 w-9 rounded-full ring-4 ring-white" />}
           </div>
           <div className="flex w-full items-center gap-2 rounded-xl bg-tray px-3 py-2.5">
             <span className="min-w-0 flex-1">
@@ -221,7 +236,7 @@ export function FundWallet({ next = "/transfer", compact = false }: { next?: str
         </div>
         <p className="mt-3 flex gap-2 text-[13px] leading-snug text-ink-3">
           <span aria-hidden className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full bg-tray text-[10px] font-bold">!</span>
-          Only send USDC on {chain.name} to this address. Other assets or networks can be lost.
+          Only send {solana ? "USDC or SOL" : "USDC"} on {chainName} to this address. Other assets or networks can be lost.
         </p>
       </div>
     </div>
