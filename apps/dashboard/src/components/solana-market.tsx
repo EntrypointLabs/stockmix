@@ -31,7 +31,7 @@ export function SolanaMarket({ stocks }: { stocks: SolanaStock[] }) {
 
   async function build(event: FormEvent) {
     event.preventDefault();
-    if (!text.trim() || building) return;
+    if (!text.trim() || building || basketOrder.checking) return;
     setBuilding(true);
     const read = await fetch("/api/interpret", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, chain: "solana" }),
@@ -49,9 +49,9 @@ export function SolanaMarket({ stocks }: { stocks: SolanaStock[] }) {
           <label htmlFor="solana-prompt" className="mb-2 block text-[13px] font-medium text-ink-3">What do you want to own?</label>
           <div className="flex items-center gap-2 rounded-full border border-line py-1.5 pl-5 pr-1.5 focus-within:border-brand">
             <input id="solana-prompt" value={text} maxLength={1200} onChange={(e) => setText(e.target.value)}
-              placeholder="Big tech, no social media, 10% cash" disabled={basketOrder.busy}
+              placeholder="Big tech, no social media, 10% cash" disabled={basketOrder.busy || basketOrder.checking}
               className="h-10 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink-3" />
-            <button type="submit" disabled={!text.trim() || building || basketOrder.busy}
+            <button type="submit" disabled={!text.trim() || building || basketOrder.busy || basketOrder.checking}
               className="h-10 shrink-0 rounded-full bg-tray px-4 text-[13px] font-semibold hover:bg-tray-hover disabled:text-ink-3">
               {building ? "Building…" : "Build"}
             </button>

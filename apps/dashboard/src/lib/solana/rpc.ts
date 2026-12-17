@@ -60,6 +60,10 @@ export async function mintControls(mints: string[]): Promise<Record<string, Cont
 
 type TokenAccounts = { value: { account: { data: { parsed: { info: { mint: string; tokenAmount: { uiAmount: number | null } } } } } }[] };
 
+/** A wallet can hold several token accounts for one mint, so balances are added up per mint. */
+export const balancesByMint = (items: { mint: string; tokenAmount: { uiAmount: number | null } }[]) =>
+  items.reduce<Record<string, number>>((sum, item) => ({ ...sum, [item.mint]: (sum[item.mint] ?? 0) + (item.tokenAmount.uiAmount ?? 0) }), {});
+
 /** The wallet's SOL, USDC and tokenized stock balances, read from Solana. */
 export async function walletBalances(owner: string) {
   const accounts = (filter: object) => rpc<TokenAccounts>("getTokenAccountsByOwner", [owner, filter, { encoding: "jsonParsed" }]);
@@ -72,7 +76,7 @@ export async function walletBalances(owner: string) {
   return {
     sol: sol.value / 1e9,
     usdc: amounts(usdc).reduce((sum, item) => sum + (item.tokenAmount.uiAmount ?? 0), 0),
-    tokens: Object.fromEntries(amounts(stocks).map((item) => [item.mint, item.tokenAmount.uiAmount ?? 0])),
+    tokens: balancesByMint(amounts(stocks)),
   };
 }
 

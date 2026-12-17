@@ -83,7 +83,7 @@ export function useBasketOrder(holdings: Holding[]) {
 
   const total = Number(amount) || 0;
   const left = holdings.filter((h) => fills[h.symbol]?.state !== "done");
-  const checking = left.some((h) => fills[h.symbol]?.state === "checking");
+  const checking = Object.values(fills).some((fill) => fill.state === "checking");
   const needed = left.filter((h) => fills[h.symbol]?.state !== "checking").reduce((sum, h) => sum + total * h.weight, 0);
   const smallest = holdings.length ? Math.min(...holdings.map((h) => h.weight)) : 0;
   const minimum = smallest ? Math.ceil(MIN_ORDER_USD / smallest) : MIN_ORDER_USD;
@@ -130,7 +130,7 @@ export function useBasketOrder(holdings: Holding[]) {
     amount, setAmount, total, minimum, needed, fills, busy, checking, balances, blocker, buy,
     bought: holdings.filter((h) => fills[h.symbol]?.state === "done").length,
     owned: holdings.filter((h) => balances?.tokens[h.stock.address]).map((h) => ({ token: h.stock.token, shares: balances!.tokens[h.stock.address] })),
-    reset: () => setFills({}),
+    reset: () => setFills((current) => Object.fromEntries(Object.entries(current).filter(([, fill]) => fill.state === "checking"))),
   };
 }
 

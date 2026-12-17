@@ -3,7 +3,7 @@ import { parsePrefs } from "@/lib/engine";
 import { basketHistory, solanaBasket } from "./basket";
 import { quotedPrice, verdictFor } from "./check";
 import { parseOnchainTokens } from "./coingecko";
-import { parseMint, type MintAccount } from "./rpc";
+import { balancesByMint, parseMint, type MintAccount } from "./rpc";
 import { ticker } from "./stocks";
 import type { Controls, SolanaStock } from "./types";
 
@@ -73,6 +73,11 @@ it("leaves out a stock asked for by name when it fails the check", () => {
   const basket = solanaBasket(parsePrefs("NVIDIA and Advanced Micro Devices", stocks), stocks);
   expect(basket.holdings.map((h) => h.symbol)).toEqual(["AMD"]);
   expect(basket.flags[0]).toMatchObject({ title: "Left out NVIDIA", detail: "The issuer has paused this token." });
+});
+
+it("adds up a stock held in several token accounts", () => {
+  const account = (mint: string, uiAmount: number | null) => ({ mint, tokenAmount: { uiAmount } });
+  expect(balancesByMint([account("a", 2), account("a", 0), account("b", null), account("a", 0.5)])).toEqual({ a: 2.5, b: 0 });
 });
 
 it("backtests a basket with its cash held flat", () => {
