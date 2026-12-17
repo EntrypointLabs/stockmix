@@ -39,10 +39,11 @@ export function FundWallet({ next = "/transfer", compact = false, initial = "bas
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [qr, setQr] = useState("");
+  const [qr, setQr] = useState<{ address: string; svg: string } | null>(null);
   const solana = network === "solana";
   const address = (solana ? wallet?.solana.address : wallet?.address) ?? null;
   const balance = read && read.owner === address ? read.usdc : null;
+  const code = qr && qr.address === address ? qr.svg : "";
   const chainName = NETWORKS.find((item) => item.id === network)!.name;
   const signedIn = Boolean(wallet?.signedIn && account);
 
@@ -68,7 +69,7 @@ export function FundWallet({ next = "/transfer", compact = false, initial = "bas
     if (!address) return;
     let live = true;
     QRCode.toString(address, { type: "svg", margin: 0, errorCorrectionLevel: "H", color: { dark: "#0a0b0d", light: "#ffffff" } })
-      .then((svg) => { if (live) setQr(svg); }, () => {});
+      .then((svg) => { if (live) setQr({ address, svg }); }, () => {});
     return () => { live = false; };
   }, [address]);
 
@@ -218,9 +219,9 @@ export function FundWallet({ next = "/transfer", compact = false, initial = "bas
         <p className="mb-3 text-[13px] font-medium text-ink-3">Receive USDC</p>
         <div className="flex flex-col items-center gap-4">
           <div className="relative grid h-[184px] w-[184px] place-items-center rounded-xl border border-line bg-white p-3">
-            {qr ? <span className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-label="QR code of your deposit address" role="img" dangerouslySetInnerHTML={{ __html: qr }} />
+            {code ? <span className="block h-full w-full [&>svg]:h-full [&>svg]:w-full" aria-label="QR code of your deposit address" role="img" dangerouslySetInnerHTML={{ __html: code }} />
               : <span className="text-[12px] text-[#5b616e]">Creating your wallet…</span>}
-            {qr && <Image src="/brand/usdc.svg" alt="" width={36} height={36} className="absolute h-9 w-9 rounded-full ring-4 ring-white" />}
+            {code && <Image src="/brand/usdc.svg" alt="" width={36} height={36} className="absolute h-9 w-9 rounded-full ring-4 ring-white" />}
           </div>
           <div className="flex w-full items-center gap-2 rounded-xl bg-tray px-3 py-2.5">
             <span className="min-w-0 flex-1">

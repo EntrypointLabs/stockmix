@@ -8,7 +8,8 @@ export function solanaBasket(prefs: Prefs, stocks: SolanaStock[]): Basket {
     const { verdict, reason } = verdictFor(s);
     return verdict === "blocked" ? [[s.symbol, { name: s.name, reason }] as const] : [];
   }));
-  const basket = buildBasket(prefs, stocks.filter((s) => !blocked.has(s.symbol)));
+  const allowed = (symbol: string) => !blocked.has(symbol);
+  const basket = buildBasket({ ...prefs, named: prefs.named.filter(allowed) }, stocks.filter((s) => allowed(s.symbol)));
   const leftOut = buildBasket(prefs, stocks).holdings.flatMap(({ symbol }) => {
     const found = blocked.get(symbol);
     return found ? [{ kind: "excluded" as const, title: `Left out ${found.name}`, detail: found.reason }] : [];

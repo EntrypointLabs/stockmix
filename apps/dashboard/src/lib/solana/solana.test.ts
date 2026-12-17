@@ -68,6 +68,13 @@ it("builds a basket without tokens that fail the check", () => {
   expect(basket.flags[0]).toMatchObject({ title: "Left out AMD", detail: "The issuer has paused this token." });
 });
 
+it("leaves out a stock asked for by name when it fails the check", () => {
+  const stocks = [stock({ controls: { ...controls, paused: true } }), stock({ symbol: "AMD", name: "Advanced Micro Devices" })];
+  const basket = solanaBasket(parsePrefs("NVIDIA and Advanced Micro Devices", stocks), stocks);
+  expect(basket.holdings.map((h) => h.symbol)).toEqual(["AMD"]);
+  expect(basket.flags[0]).toMatchObject({ title: "Left out NVIDIA", detail: "The issuer has paused this token." });
+});
+
 it("backtests a basket with its cash held flat", () => {
   const values = basketHistory([{ symbol: "A", weight: 0.5 }], 0.5, { A: [10, 20] });
   expect(values).toEqual([1, 1.5]);

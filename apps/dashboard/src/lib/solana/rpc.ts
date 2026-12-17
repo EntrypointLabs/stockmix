@@ -1,3 +1,4 @@
+import { getCompiledTransactionMessageDecoder, getSignatureFromTransaction, getTransactionDecoder } from "@solana/kit";
 import { cacheLife } from "next/cache";
 import { SOLANA_RPC_URL, USDC_MINT } from "./config";
 import type { Controls } from "./types";
@@ -73,4 +74,20 @@ export async function walletBalances(owner: string) {
     usdc: amounts(usdc).reduce((sum, item) => sum + (item.tokenAmount.uiAmount ?? 0), 0),
     tokens: Object.fromEntries(amounts(stocks).map((item) => [item.mint, item.tokenAmount.uiAmount ?? 0])),
   };
+}
+
+export type SwapStatus = { state: "landed" | "failed" | "pending"; signature: string };
+
+type SignatureStatus = { err: unknown; confirmationStatus: "processed" | "confirmed" | "finalized" | null } | null;
+
+/** Whether a signed swap landed, failed, or can still land because its blockhash hasn't expired. */
+export async function swapStatus(signedTransaction: string): Promise<SwapStatus> {
+  const transaction = getTransactionDecoder().decode(new Uint8Array(Buffer.from(signedTransaction, "base64")));
+  const signature = getSignatureFromTransaction(transaction);
+  const { lifetimeToken } = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
+  // The blockhash is read before the signature: once it has expired, a swap that still isn't found can never land.
+  const { value: live } = await rpc<{ value: boolean }>("isBlockhashValid", [lifetimeToken, { commitment: "confirmed" }]);
+  const { value: [status] } = await rpc<{ value: SignatureStatus[] }>("getSignatureStatuses", [[signature], { searchTransactionHistory: true }]);
+  if (status && status.confirmationStatus !== "processed") return { state: status.err ? "failed" : "landed", signature };
+  return { state: status || live ? "pending" : "failed", signature };
 }

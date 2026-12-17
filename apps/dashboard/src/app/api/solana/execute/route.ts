@@ -13,10 +13,10 @@ export async function POST(request: NextRequest) {
   try {
     const result = await execute(parsed.data.signedTransaction, parsed.data.requestId);
     if (result.status !== "Success" || !result.signature)
-      return json({ error: result.error ?? "The swap didn’t go through. Nothing was charged for it.", signature: result.signature }, 502);
+      return json({ error: result.error ?? "The swap didn’t go through. Nothing was charged for it.", signature: result.signature }, 422);
     return json({ signature: result.signature });
   } catch (error) {
     console.error(`solana execute: ${error instanceof Error ? error.message : error}`);
-    return json({ error: "Couldn’t confirm the swap. Check your wallet before trying again." }, 502);
+    return json({ error: "Couldn’t confirm the swap yet." }, 504);
   }
 }

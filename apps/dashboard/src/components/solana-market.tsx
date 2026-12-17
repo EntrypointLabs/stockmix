@@ -145,9 +145,10 @@ function Holdings({ holdings, cash, fills }: { holdings: Row[]; cash: number; fi
                 <span className="num hidden text-right text-[14px] sm:block">{usd(stock.price)}</span>
                 <span className="num hidden text-right text-[14px] sm:block">{stock.pool ? compactUsd(stock.pool.liquidity) : "—"}</span>
                 <span className={`text-right text-[13px] font-semibold ${fill?.state === "failed" ? "text-down" : fill?.state === "done" ? "text-up" : VERDICT[verdict].tone}`}>
-                  {fill?.state === "buying" ? "Buying…" : fill?.state === "done" ? "Bought" : fill?.state === "failed" ? "Failed" : VERDICT[verdict].label}
+                  {fill?.state === "buying" ? "Buying…" : fill?.state === "checking" ? "Confirming…" : fill?.state === "done" ? "Bought" : fill?.state === "failed" ? "Failed" : VERDICT[verdict].label}
                 </span>
               </button>
+              {fill?.state === "checking" && <p role="status" className="px-4 pb-3 text-[13px] text-ink-3 sm:px-5">This swap may have gone through, so it’s confirmed on Solana before anything else is bought.</p>}
               {fill?.state === "failed" && <p role="alert" className="px-4 pb-3 text-[13px] text-down sm:px-5">{fill.error}</p>}
               {fill?.state === "done" && (
                 <p className="px-4 pb-3 text-[13px] text-ink-3 sm:px-5">
