@@ -58,6 +58,7 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
   const walletLoading = embedded === null || embedded?.ready === false;
 
   const shortOfGas = review?.cost?.affordable === false;
+  const canFund = shortOfGas && useEmbedded;
   useEffect(() => {
     if (!review || !shortOfGas) return;
     const timer = setInterval(() => {
@@ -109,6 +110,14 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
       setError(describeLaunchError(cause));
     } finally {
       setBusy("");
+    }
+  }
+
+  async function addEth() {
+    try {
+      await embedded!.addFunds("eip155:8453", "native-currency");
+    } catch (cause) {
+      if (!(cause instanceof Error && /closed|cancel/i.test(cause.message))) throw cause;
     }
   }
 
@@ -199,14 +208,23 @@ export function CoinLauncher({ index, stocks }: { index: Index; stocks: Stock[] 
           {review.unavailable.length > 0 && <li>{list(review.unavailable)} can’t be paid as a dividend on Base yet, so {review.unavailable.length > 1 ? "they’re" : "it’s"} left out.</li>}
           {basket && !index.publicBasket && <li>The dividend basket is public on Base, so anyone can see these holdings.</li>}
           {cost && !cost.affordable
-            ? <li className="text-down">Add about {short_eth} on Base to <span className="num select-all break-all">{review.wallet}</span> to pay the network fee. This updates when it arrives.</li>
+            ? <li className="text-down">{canFund
+              ? <>Your wallet needs about {short_eth} on Base to pay the network fee. Launch unlocks when it arrives.</>
+              : <>Add about {short_eth} on Base to <span className="num select-all break-all">{review.wallet}</span> to pay the network fee. This updates when it arrives.</>}</li>
             : <li>This is a real transaction on Base. Once it’s sent it can’t be undone.</li>}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={!!busy || cost?.affordable === false} onClick={() => void run("launch", () => launch(review))}
-            className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>
-            {busy === "launch" ? (launched ? "Waiting for Base…" : "Confirm in your wallet…") : "Launch on Base"}
-          </button>
+          {canFund ? (
+            <button type="button" disabled={!!busy} onClick={() => void run("fund", addEth)}
+              className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>
+              {busy === "fund" ? "Opening…" : "Add ETH on Base"}
+            </button>
+          ) : (
+            <button type="button" disabled={!!busy || cost?.affordable === false} onClick={() => void run("launch", () => launch(review))}
+              className={`${ACTION} bg-brand text-white hover:bg-brand-deep disabled:bg-panel disabled:text-ink-3`}>
+              {busy === "launch" ? (launched ? "Waiting for Base…" : "Confirm in your wallet…") : "Launch on Base"}
+            </button>
+          )}
           <button type="button" disabled={!!busy} onClick={() => { setReview(null); setError(""); }} className={`${ACTION} bg-panel text-ink hover:bg-tray-hover`}>Back</button>
         </div>
         {error && <p role="alert" className="mt-3 text-down">{error}</p>}

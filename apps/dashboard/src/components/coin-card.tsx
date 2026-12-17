@@ -23,9 +23,17 @@ export function CoinCard({ index, mine }: { index: Index; mine: boolean }) {
   useEffect(() => {
     if (!coin) return;
     let live = true;
-    fetch(`/api/coin?indexId=${encodeURIComponent(index.id)}`).then((response) => response.json())
-      .then((next: Reply) => { if (live) setReply(next); }, () => { if (live) setReply({ stats: null, unavailable: true }); });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      const next: Reply = document.hidden ? { stats: null, unavailable: true }
+        : await fetch(`/api/coin?indexId=${encodeURIComponent(index.id)}`).then((response) => response.json() as Promise<Reply>, () => ({ stats: null, unavailable: true }));
+      if (!live) return;
+      // A hidden tab skips the request, and a failed one keeps the figures already on screen.
+      if (!document.hidden) setReply((current) => !next.stats && current?.stats ? current : next);
+      timer = setTimeout(() => void load(), next.stats ? 30_000 : 8_000);
+    }
+    void load();
+    return () => { live = false; clearTimeout(timer); };
   }, [coin, index.id]);
 
   if (!coin) {
