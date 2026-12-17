@@ -1,5 +1,7 @@
 import type { PrivyClientConfig } from "@privy-io/react-auth";
+import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { chain } from "./network";
+import { SOLANA_RPC_URL } from "./solana/config";
 
 /**
  * One Privy setup for sign-in and for the wallet Privy keeps for each user. The wallet is created at sign-in (or
@@ -10,5 +12,17 @@ export const PRIVY_CONFIG: PrivyClientConfig = {
   appearance: { theme: "light", accentColor: "#d1373d" },
   defaultChain: chain,
   supportedChains: [chain],
-  embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" }, showWalletUIs: false },
+  embeddedWallets: {
+    ethereum: { createOnLogin: "users-without-wallets" },
+    solana: { createOnLogin: "users-without-wallets" },
+    showWalletUIs: false,
+  },
+  solana: {
+    rpcs: {
+      "solana:mainnet": {
+        rpc: createSolanaRpc(SOLANA_RPC_URL),
+        rpcSubscriptions: createSolanaRpcSubscriptions(SOLANA_RPC_URL.replace(/^http/, "ws")),
+      },
+    },
+  },
 };

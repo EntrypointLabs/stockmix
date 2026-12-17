@@ -7,6 +7,65 @@ Programmable Stock Markets track ("Build-your-own stock indexes").
 
 ![The landing page](screenshots/landing-desktop.png)
 
+## Stockmix on Solana
+
+**Say what you want to own, see whether each stock can safely be bought, and buy the basket on Solana.** For
+someone who has never used crypto: sign in with an email, no extension and no seed phrase. Page: `/solana`.
+
+1. Type "AI and chips, max 20% per company". Stockmix builds the basket from xStocks, tokenized stocks on Solana.
+2. Every holding is checked before any money moves: pool liquidity, its price against the same company's tokens
+   from other issuers, and what the issuer can do to the token (freeze, pause, move, create more).
+3. Enter an amount and press Buy. Each stock is bought in turn with USDC, with a Solscan link per swap.
+
+A stock that is paused, has under $10,000 of liquidity or costs over 3% more than elsewhere is left out, and the
+server refuses any order quoted more than 3% over the market price. If liquidity can't be read, buying is off.
+
+### How Coingecko API is used
+
+All calls are made by the server, so the key never reaches the browser (`apps/dashboard/src/lib/solana/coingecko.ts`).
+
+| Endpoint | What it does in the product |
+|---|---|
+| `/coins/markets?category=xstocks-ecosystem` | The stocks you can pick, with price, logo and 24h volume |
+| `/coins/list?include_platform=true` | Each token's Solana mint address, which is what gets bought |
+| `/rwas/markets` | The reference price of each company across every issuer's token |
+| `/onchain/networks/solana/tokens/multi/{addresses}` | Pool price and liquidity, the pre-trade check (needs a key) |
+| `/coins/{id}/market_chart` | The 90 day backtest of the basket |
+
+Data provided by [CoinGecko](https://www.coingecko.com).
+
+### How Solana is used
+
+- A Solana wallet is created by Privy at sign-in, and signs each swap.
+- Token controls, share multipliers and wallet balances are read from mainnet over RPC (Token-2022 mint accounts).
+- Swaps from USDC are routed and landed by Jupiter. These are real mainnet transactions with real money.
+
+### Run it
+
+```bash
+pnpm install
+```
+
+```bash
+cp apps/dashboard/.env.example apps/dashboard/.env.local
+```
+
+Fill in the Privy values and `COINGECKO_API_KEY` (a free Demo key is enough), then:
+
+```bash
+pnpm dev:dashboard
+```
+
+Open http://localhost:3001/solana. To buy, send the wallet shown in the app a few USDC and a little SOL for fees.
+
+### What was built for this hackathon
+
+The repository was started on 1 December 2026. Everything under "Stockmix on Solana" is a separate feature added
+from 12 December: the `/solana` page, `lib/solana`, the `/api/solana` routes, the Solana wallet and CoinGecko
+integration. The basket builder is shared with the Base app described below.
+
+xStocks are not offered in the United States, United Kingdom, Canada or Australia, and orders from there are refused.
+
 ## What it does
 
 1. **Build.** Describe an index in plain words ("Robotics, no crypto, max 25% per company, keep 5% in cash") or
@@ -143,5 +202,5 @@ A code map, the demo script and known gaps are in [`HANDOFF.md`](HANDOFF.md).
 2. A licensed price-history source in place of the public chart data.
 3. Mainnet: real tokenized stocks, a production price feed and a trading venue, after an audit.
 
-Stockmix is a testnet demo and nothing here is investment advice. Buying and publishing are blocked for visitors
-in the United States (by the country Vercel reports for the request), which the competition rules also require.
+The Base app runs on the test network unless `NEXT_PUBLIC_STOCKMIX_LIVE` is set; the Solana page always trades real
+money on mainnet. Nothing here is investment advice. Buying and publishing are blocked for visitors in the United States (by the country Vercel reports for the request), which the competition rules also require.
