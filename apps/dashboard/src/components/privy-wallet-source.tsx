@@ -91,18 +91,20 @@ function Source({ report }: { report: (wallet: EmbeddedWallet) => void }) {
       },
       async send(tx) {
         if (!latest.current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
+        // Launching an index coin can leave the wallet on Base, so a send returns it to the app's network first.
+        await latest.current.switchChain(chain.id);
         const { hash } = await transact.current({ ...tx, chainId: chain.id }, {
           sponsor: SPONSOR_GAS, address: latest.current.address, uiOptions: { showWalletUIs: false },
         });
         return hash;
       },
-      async connect() {
+      async connect(chainId = chain.id) {
         if (!latest.current) await create.current();
         // The new wallet reaches `useWallets` on a later render.
         for (let tries = 0; !latest.current && tries < 50; tries++) await new Promise((resolve) => setTimeout(resolve, 100));
         const current = latest.current;
         if (!current) throw new Error("Couldn’t open your Stockmix wallet. Sign out and in again.");
-        await current.switchChain(chain.id);
+        await current.switchChain(chainId);
         return { provider: await current.getEthereumProvider() as EIP1193Provider, address: current.address as Address };
       },
     });

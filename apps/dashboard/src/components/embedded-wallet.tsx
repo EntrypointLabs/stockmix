@@ -13,8 +13,8 @@ export type EmbeddedWallet = {
   /** True when this browser holds a Privy session, so the wallet can be opened (or created). */
   signedIn: boolean;
   address: Address | null;
-  /** Opens the wallet on the app's network, creating it first if the user doesn't have one yet. */
-  connect: () => Promise<{ provider: EIP1193Provider; address: Address }>;
+  /** Opens the wallet on `chainId` (the app's network unless told otherwise), creating it first if the user doesn't have one yet. */
+  connect: (chainId?: number) => Promise<{ provider: EIP1193Provider; address: Address }>;
   /** Sends a transaction, with Stockmix paying its network fee when SPONSOR_GAS is on. */
   send: (tx: { to: Address; data: Hex }) => Promise<Hex>;
   /** Ends the Privy session, so signing out of Stockmix doesn't sign straight back in. */

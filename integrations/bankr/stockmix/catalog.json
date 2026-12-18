@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "slug": "stockmix",
+  "provider": "Stockmix",
+  "providerUrl": "https://mandate-ecru.vercel.app",
+  "logo": "logo.svg",
+  "demo": {
+    "title": "stockmix.sh",
+    "language": "bash",
+    "code": "STOCKMIX=https://mandate-ecru.vercel.app/api/agent/v1\n\n# Stock indexes you can buy in one order\ncurl -s \"$STOCKMIX/indexes\"\n\n# Design a basket from plain words\ncurl -s -X POST \"$STOCKMIX/build\" -H \"Content-Type: application/json\" \\\n  -d '{\"description\": \"AI and chips, max 20% per company\"}'\n\n# Unsigned approve + deposit transactions for a 25 USDC buy\ncurl -s -X POST \"$STOCKMIX/buy/prepare\" -H \"Content-Type: application/json\" \\\n  -d '{\"indexId\": \"robots-at-work\", \"amountUsdc\": 25}'"
+  },
+  "setup": [
+    "No Stockmix key or account is needed: the API is public",
+    "Ask your agent: \"what stock indexes are on Stockmix?\" or \"build me a robotics index, max 25% per company\"",
+    "To buy, the Bankr wallet needs a read-write API key, arbitrary contract calls enabled, USDC and a little ETH for gas",
+    "Vaults are on Base Sepolia today, which Bankr cannot send to; buy/prepare reports this as bankrCanExecute: false"
+  ],
+  "install": {
+    "type": "bankr",
+    "repoPath": "stockmix",
+    "command": "install the stockmix skill from https://github.com/BankrBot/skills/tree/main/stockmix"
+  }
+}

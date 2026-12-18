@@ -270,5 +270,6 @@ export const EmptyIcons = {
   wallet: <svg {...line}><rect x="3" y="6" width="18" height="14" rx="2" /><path d="M3 10h18M16 15h2" /><path d="M6 6V5a1 1 0 0 1 1-1h10" /></svg>,
   plus: <svg {...line}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></svg>,
   chart: <svg {...line}><path d="M3 17l5-5 4 4 8-8" /><path d="M15 8h5v5" /></svg>,
+  coin: <svg {...line}><circle cx="12" cy="12" r="9" /><path d="M14.8 9.3a3 3 0 0 0-2.8-1.6c-1.6 0-2.8.9-2.8 2.1 0 2.9 5.8 1.3 5.8 4.3 0 1.3-1.3 2.2-3 2.2a3.2 3.2 0 0 1-3-1.7M12 6v1.7M12 16.3V18" /></svg>,
   lock: <svg {...line}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
 };

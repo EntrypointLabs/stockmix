@@ -10,7 +10,7 @@ import { loadHistory } from "./history";
 import { LIVE } from "./network";
 import { tokenUsd } from "./swaps";
 import { canSeeBasket, redactIndex, withCurrentFee, type Reader } from "./gate";
-import { creatorFeeCents, draftIndex, LAUNCH_PRICE, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type Order } from "./index-model";
+import { creatorFeeCents, draftIndex, LAUNCH_PRICE, pricesFrom, settle, STARTING_USDC, type Account, type CreatorIndex, type Desk, type Index, type IndexCoin, type Order } from "./index-model";
 import { REMIX_UNLOCK_CENTS } from "./remix";
 import { seedIndexes } from "./seeds";
 import { snapshotSchema } from "./shared-index";
@@ -167,6 +167,10 @@ export function db() {
       symbol TEXT NOT NULL, token TEXT NOT NULL, amount TEXT NOT NULL, PRIMARY KEY(account_id, wallet, index_id, symbol)
     );
     CREATE TABLE IF NOT EXISTS gas_drips (account_id TEXT PRIMARY KEY REFERENCES accounts(id), count INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS index_coins (
+      index_id TEXT PRIMARY KEY REFERENCES indexes(id), address TEXT NOT NULL UNIQUE, symbol TEXT NOT NULL,
+      name TEXT NOT NULL, creator TEXT NOT NULL, tx TEXT NOT NULL, at INTEGER NOT NULL
+    );
   `);
   const insert = connection.prepare("INSERT OR IGNORE INTO indexes VALUES (?, NULL, ?)");
   seedIndexes().forEach((index) => insert.run(index.id, JSON.stringify(index)));
@@ -302,6 +306,41 @@ export function asOrder(row: Row): Order {
   };
 }
 
+const asCoin = (row: Row): IndexCoin => ({
+  address: String(row.address) as `0x${string}`, symbol: String(row.symbol), name: String(row.name),
+  creator: String(row.creator) as `0x${string}`, launchedAt: Number(row.at),
+});
+
+/** Every index's coin, by index id. */
+function indexCoins() {
+  return new Map(db().prepare("SELECT * FROM index_coins").all().map((row) => [String(row.index_id), asCoin(row)]));
+}
+
+/** The index with its full basket, for its creator only. */
+export function ownedIndex(user: UserRow, id: string) {
+  const index = storedIndex(id);
+  if (!index.ownerId || index.ownerId !== user.id) throw new DeskError("Only the creator can manage this index.", 403);
+  return index;
+}
+
+export function indexCoin(indexId: string) {
+  const row = db().prepare("SELECT * FROM index_coins WHERE index_id = ?").get(indexId);
+  return row ? asCoin(row) : null;
+}
+
+/** Records the coin the creator launched for their index. An index has one coin, and a coin belongs to one index. */
+export function saveIndexCoin(user: UserRow, indexId: string, coin: Omit<IndexCoin, "launchedAt"> & { tx: string }, now = Date.now()) {
+  atomic(() => {
+    const index = ownedIndex(user, indexId);
+    const address = coin.address.toLowerCase();
+    const existing = db().prepare("SELECT index_id, address FROM index_coins WHERE index_id = ? OR address = ?").get(index.id, address);
+    if (existing?.index_id === index.id && existing.address === address) return;
+    if (existing) throw new DeskError(existing.index_id === index.id ? "This index already has a coin." : "That coin belongs to another index.", 409);
+    db().prepare("INSERT INTO index_coins VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(index.id, address, coin.symbol, coin.name, coin.creator.toLowerCase(), coin.tx.toLowerCase(), now);
+  });
+}
+
 /** Who `user` is for gating: the indexes they hold now and the ones they have ever bought. */
 function readerOf(user: UserRow | null): Reader {
   if (!user) return null;
@@ -361,7 +400,8 @@ export function readPublicIndex(id: string, stocks: Stock[], now = Date.now()) {
     SELECT i.document, ${SUPPLY} FROM indexes i LEFT JOIN positions p ON p.index_id = i.id WHERE i.id = ? GROUP BY i.id
   `).get(id);
   if (!row) return null;
-  return viewIndex(readIndex(row, lotTotals(id), stocks), null, stocks, now);
+  const coin = indexCoin(id);
+  return viewIndex({ ...readIndex(row, lotTotals(id), stocks), ...(coin ? { coin } : {}) }, null, stocks, now);
 }
 
 /**
@@ -374,10 +414,12 @@ export const canRead = (user: UserRow, indexId: string) => canSeeBasket(storedIn
 export function readDesk(user: UserRow | null, stocks: Stock[], now = Date.now()): Desk {
   const connection = db();
   const reader = readerOf(user);
+  const coins = indexCoins();
+  const withCoin = (index: Index): Index => coins.has(index.id) ? { ...index, coin: coins.get(index.id) } : index;
   const totals = lotTotals();
   const stored = connection.prepare(`
     SELECT i.document, ${SUPPLY} FROM indexes i LEFT JOIN positions p ON p.index_id = i.id GROUP BY i.id
-  `).all().map((row) => readIndex(row, totals, stocks)).sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.createdAt - a.createdAt);
+  `).all().map((row) => withCoin(readIndex(row, totals, stocks))).sort((a, b) => Number(Boolean(a.sample)) - Number(Boolean(b.sample)) || b.createdAt - a.createdAt);
   const indexes = stored.map((index) => viewIndex(index, reader, stocks, now));
 
   if (!user) return { account: null, usdc: 0, held: {}, orders: [], creator: [], indexes, wallets: [], following: [], feedUnseen: 0 };
